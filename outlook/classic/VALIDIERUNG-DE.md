@@ -34,3 +34,21 @@ angegebenem Profil und „technisch nicht prüfbar“. Fehlende Werkzeuge,
 falsches XML-Profil oder Timeout sind kein gültiger Bericht. Regelhinweise
 stammen unverändert vom Validator, teilweise in englischer Sprache.
 Als Klartext lokal speicherbar, kein Zahlungs- oder Signatururteil.
+
+## Bericht weiterverwenden
+
+„Befunde als CSV …“ speichert lokal eine UTF-8-Datei mit Semikolon,
+Gesamtstatus, Prüfwerkzeug/Profil und den tatsächlich ausgegebenen Befunden
+(Regel-ID, Schweregrad, XML-Position soweit gemeldet, Originalmeldung).
+Verständliche Ergänzungen werden nur für eindeutig zugeordnete Regeln
+angezeigt, z. B. [BR-CO-16](https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-16/)
+(Zahlbetrag) und [BR-CO-17](https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-17/)
+(Umsatzsteuerbetrag). Nicht übersetzte Regeln behalten den Originaltext;
+die Ergänzungen ändern das Ergebnis der offiziellen Prüfung nicht.
+Fehlende Validatoren erzeugen keine fingierten Einzelbefunde. Inhalte,
+die Tabellenprogramme als Formeln interpretieren könnten, werden beim
+Export als Klartext behandelt. Der CSV-Export ist kein Regelwerkskatalog
+und kann Rechnungsdaten enthalten: Nur bewusst weitergeben.
+
+Keine Datei wird automatisch gespeichert, hochgeladen oder versendet.
+TXT und die lokale PDF-Ausgabe bleiben wie bisher verfügbar.

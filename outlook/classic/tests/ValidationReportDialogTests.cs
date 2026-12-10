@@ -59,6 +59,8 @@ internal static class ValidationReportDialogTests {
                         throw new InvalidOperationException("Missing TXT export.");
                     if(!all.Exists(c=>c is Button && c.Text.StartsWith("Als PDF drucken",StringComparison.Ordinal)))
                         throw new InvalidOperationException("Missing PDF export.");
+                    if(!all.Exists(c=>c is Button && c.Text.StartsWith("Befunde als CSV",StringComparison.Ordinal)))
+                        throw new InvalidOperationException("Missing CSV export.");
                     var close=all.Find(c=>c is Button && c.Text=="Schließen") as Button;
                     if(close==null) throw new InvalidOperationException("Missing Close button.");
                     close.PerformClick();

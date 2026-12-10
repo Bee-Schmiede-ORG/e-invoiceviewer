@@ -79,10 +79,13 @@ namespace EInvoiceViewer.OutlookClassic {
                 var save=new Button {Text="Prüfbericht speichern …",AutoSize=true};
                 var pdf=new Button {Text="Als PDF drucken …",AutoSize=true};
                 pdf.Click+=delegate {ValidationReportPrint.SavePdf(dialog,printBody);};
-                save.Click+=delegate {Save(dialog,export);};
+                save.Click+=delegate {Save(dialog,export,false);};
+                var csv=new Button {Text="Befunde als CSV …",AutoSize=true};
+                csv.Click+=delegate {Save(dialog,ValidationCsv.Write(report,metadata),true);};
                 buttons.Controls.Add(close);
                 buttons.Controls.Add(save);
                 buttons.Controls.Add(pdf);
+                buttons.Controls.Add(csv);
                 layout.Controls.Add(buttons,0,7);
                 dialog.CancelButton=close;
                 dialog.ShowDialog(owner);
@@ -109,14 +112,14 @@ namespace EInvoiceViewer.OutlookClassic {
             panel.Controls.Add(new Label {Text=value,AutoEllipsis=true,Dock=DockStyle.Fill,UseMnemonic=false,Margin=new Padding(4,4,4,4)},1,row);
         }
 
-        private static void Save(Form dialog,string contents) {
+        private static void Save(Form dialog,string contents,bool csv) {
             try {
                 using(var chooser=new SaveFileDialog {
-                    Title="Prüfbericht speichern (keine Überschreibung)",FileName="Prüfbericht.txt",
-                    Filter="Textdatei|*.txt",OverwritePrompt=false,RestoreDirectory=true
+                    Title="Prüfbericht speichern (keine Überschreibung)",FileName=csv?"Prüfbefunde.csv":"Prüfbericht.txt",
+                    Filter=csv?"CSV-Datei|*.csv":"Textdatei|*.txt",OverwritePrompt=false,RestoreDirectory=true
                 }) {
                     if(chooser.ShowDialog(dialog)!=DialogResult.OK) return;
-                    using(var file=new StreamWriter(new FileStream(chooser.FileName,FileMode.CreateNew))) file.Write(contents);
+                    using(var file=new StreamWriter(new FileStream(chooser.FileName,FileMode.CreateNew),new UTF8Encoding(csv))) file.Write(contents);
                 }
             } catch(Exception error) {
                 Diagnostics.Write("validation report save failed",error);
