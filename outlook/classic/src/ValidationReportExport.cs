@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace EInvoiceViewer.OutlookClassic {
+    internal static class ValidationReportExport {
+        internal const string ReportPdfSuffix="_Pruefbericht.pdf";
+        private const int DefaultMaxBaseLength=100;
+        private const int MaxWindowsPathLength=245;
+
+        private static readonly HashSet<string> ReservedDeviceNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+            "CON","PRN","AUX","NUL",
+            "COM1","COM2","COM3","COM4","COM5","COM6","COM7","COM8","COM9",
+            "LPT1","LPT2","LPT3","LPT4","LPT5","LPT6","LPT7","LPT8","LPT9"
+        };
+
+        internal static string OriginalExtension(string invoiceName,bool isHybrid) {
+            if(isHybrid || (!String.IsNullOrEmpty(invoiceName) && invoiceName.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase)))
+                return ".pdf";
+            if(!String.IsNullOrEmpty(invoiceName) && invoiceName.EndsWith(".p7m",StringComparison.OrdinalIgnoreCase))
+                return ".p7m";
+            return ".xml";
+        }
+
+        internal static string BuildBaseFileName(string[] metadata,string fallbackName,int maxLength=DefaultMaxBaseLength) {
+            if(maxLength<8) maxLength=8;
+            string seller=metadata!=null && metadata.Length>0 ? SanitizeSegment(metadata[0]) : "";
+            string number=metadata!=null && metadata.Length>1 ? SanitizeSegment(metadata[1]) : "";
+            string date=metadata!=null && metadata.Length>2 ? FormatDateSegment(metadata[2]) : "";
+
+            var parts=new List<string>(3);
+            if(date.Length>0) parts.Add(date);
+            if(seller.Length>0) parts.Add(seller);
+            if(number.Length>0) parts.Add(number);
+
+            string stem=parts.Count>0 ? String.Join("_",parts.ToArray()) : SanitizeFallback(fallbackName);
+            if(stem.Length==0) stem="Rechnung";
+            return ClampAndProtect(stem,maxLength);
+        }
+
+        internal static void BuildTargetPaths(string folder,string baseName,string originalExtension,out string originalPath,out string reportPath) {
+            if(String.IsNullOrWhiteSpace(folder))
+                throw new ArgumentException("Zielordner fehlt.",nameof(folder));
+            if(String.IsNullOrWhiteSpace(baseName)) baseName="Rechnung";
+            if(String.IsNullOrWhiteSpace(originalExtension)) originalExtension=".xml";
+
+            string ext=originalExtension.StartsWith(".",StringComparison.Ordinal) ? originalExtension : "."+originalExtension;
+            int longerSuffix=Math.Max(ext.Length,ReportPdfSuffix.Length);
+            int maxBaseForFolder=MaxWindowsPathLength-folder.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar).Length-1-longerSuffix;
+            if(maxBaseForFolder<8)
+                throw new PathTooLongException("Der gewählte Zielordnerpfad ist für die Dateinamen zu lang.");
+
+            string safeBase=ClampAndProtect(baseName,Math.Min(DefaultMaxBaseLength,maxBaseForFolder));
+            originalPath=Path.Combine(folder,safeBase+ext);
+            reportPath=Path.Combine(folder,safeBase+ReportPdfSuffix);
+        }
+
+        internal static void SavePair(string originalPath,string reportPath,byte[] originalBytes,Action<string> writeReportPdf) {
+            if(originalBytes==null || originalBytes.Length==0)
+                throw new InvalidOperationException("Originaldaten der Rechnung sind nicht vorhanden.");
+            if(writeReportPdf==null)
+                throw new ArgumentNullException(nameof(writeReportPdf));
+            if(File.Exists(originalPath) || File.Exists(reportPath))
+                throw new IOException("Mindestens eine Zieldatei existiert bereits.");
+
+            bool originalWritten=false;
+            try {
+                using(var stream=new FileStream(originalPath,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                    stream.Write(originalBytes,0,originalBytes.Length);
+                originalWritten=true;
+
+                writeReportPdf(reportPath);
+
+                var origInfo=new FileInfo(originalPath);
+                var pdfInfo=new FileInfo(reportPath);
+                if(!origInfo.Exists || origInfo.Length!=originalBytes.Length)
+                    throw new IOException("Die Originaldatei wurde nicht vollständig geschrieben.");
+                if(!pdfInfo.Exists || pdfInfo.Length==0)
+                    throw new IOException("Der PDF-Prüfbericht wurde nicht vollständig geschrieben.");
+            } catch(Exception ex) {
+                var cleanupErrors=new List<string>();
+                if(originalWritten) TryDelete(originalPath,cleanupErrors);
+                TryDelete(reportPath,cleanupErrors);
+                if(cleanupErrors.Count>0)
+                    throw new IOException(ex.Message+" Aufräumen unvollständiger Dateien fehlgeschlagen: "+String.Join("; ",cleanupErrors.ToArray()),ex);
+                throw;
+            }
+        }
+
+        private static void TryDelete(string path,List<string> errors) {
+            try {
+                if(!String.IsNullOrEmpty(path) && File.Exists(path)) File.Delete(path);
+            } catch(Exception ex) {
+                errors.Add(Path.GetFileName(path)+": "+ex.Message);
+            }
+        }
+
+        private static string FormatDateSegment(string raw) {
+            if(String.IsNullOrWhiteSpace(raw)) return "";
+            string trimmed=raw.Trim();
+            DateTime parsed;
+            if(DateTime.TryParseExact(trimmed,new[]{"dd.MM.yyyy","yyyy-MM-dd","yyyyMMdd"},CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))
+                return parsed.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+            return SanitizeSegment(trimmed);
+        }
+
+        private static string SanitizeFallback(string fallbackName) {
+            if(String.IsNullOrWhiteSpace(fallbackName)) return "";
+            string leaf=fallbackName;
+            int slash=leaf.LastIndexOfAny(new[]{'/','\\'});
+            if(slash>=0) leaf=leaf.Substring(slash+1);
+            int dot=leaf.LastIndexOf('.');
+            if(dot>0) leaf=leaf.Substring(0,dot);
+            string clean=SanitizeSegment(leaf);
+            return clean.Equals("Anhang",StringComparison.OrdinalIgnoreCase) ? "" : clean;
+        }
+
+        private static string SanitizeSegment(string raw) {
+            if(String.IsNullOrWhiteSpace(raw)) return "";
+            var invalid=new HashSet<char>(Path.GetInvalidFileNameChars());
+            foreach(char c in "<>:\"/\\|?*") invalid.Add(c);
+
+            var sb=new StringBuilder(raw.Length);
+            bool prevUnderscore=false;
+            bool prevSpace=false;
+            foreach(char ch in raw) {
+                if(invalid.Contains(ch) || Char.IsControl(ch) || Char.GetUnicodeCategory(ch)==UnicodeCategory.Format) {
+                    if(!prevUnderscore) {
+                        sb.Append('_');
+                        prevUnderscore=true;
+                        prevSpace=false;
+                    }
+                    continue;
+                }
+                if(Char.IsWhiteSpace(ch)) {
+                    if(!prevSpace && !prevUnderscore && sb.Length>0) {
+                        sb.Append(' ');
+                        prevSpace=true;
+                    }
+                    continue;
+                }
+                sb.Append(ch);
+                prevUnderscore=ch=='_';
+                prevSpace=false;
+            }
+            string clean=sb.ToString();
+            while(clean.Contains("..")) clean=clean.Replace("..","_");
+            clean=clean.Trim(' ','.','_');
+            return clean=="." ? "" : clean;
+        }
+
+        private static string ClampAndProtect(string stem,int maxLength) {
+            if(stem.Length>maxLength) stem=stem.Substring(0,maxLength);
+            stem=stem.Trim(' ','.','_');
+            if(stem.Length==0 || stem==".") stem="Rechnung";
+
+            if(IsReservedWindowsName(stem)) {
+                string prefixed="_"+stem;
+                if(prefixed.Length>maxLength) prefixed=prefixed.Substring(0,maxLength).TrimEnd(' ','.','_');
+                stem=prefixed.Length>0 && !IsReservedWindowsName(prefixed) ? prefixed : "Rechnung";
+            }
+            return stem;
+        }
+
+        private static bool IsReservedWindowsName(string name) {
+            if(String.IsNullOrEmpty(name)) return false;
+            if(ReservedDeviceNames.Contains(name)) return true;
+            int dot=name.IndexOf('.');
+            if(dot>0 && ReservedDeviceNames.Contains(name.Substring(0,dot))) return true;
+            return false;
+        }
+    }
+}

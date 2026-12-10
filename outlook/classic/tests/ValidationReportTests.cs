@@ -128,10 +128,92 @@ internal static class ValidationReportTests {
         Console.WriteLine("5 validation overview checks passed (valid, no double counting, no false green, container fail, restricted profile).");
     }
 
+    private static void TestBundleExport() {
+        string basic=ValidationReportExport.BuildBaseFileName(new[]{"Musterlieferant","RE-001","10.12.2026"},"raw.xml");
+        if(basic!="2026-12-10_Musterlieferant_RE-001")
+            throw new Exception("Unexpected base filename: "+basic);
+        if(ValidationReportExport.OriginalExtension("rechnung.pdf",true)!=".pdf" ||
+           ValidationReportExport.OriginalExtension("rechnung.xml.p7m",false)!=".p7m" ||
+           ValidationReportExport.OriginalExtension("rechnung.xml",false)!=".xml")
+            throw new Exception("Unexpected original extension mapping.");
+
+        string sanitized=ValidationReportExport.BuildBaseFileName(
+            new[]{"../../Muster:GmbH\u202E*","RE/2026\\01?<>|","2026-12-10"},"fallback.xml");
+        if(sanitized.Contains("..") || sanitized.Contains("/") || sanitized.Contains("\\") ||
+           sanitized.Contains(":") || sanitized.Contains("*") || sanitized.Contains("\u202E") ||
+           !sanitized.StartsWith("2026-12-10_",StringComparison.Ordinal))
+            throw new Exception("Filename sanitization failed: "+sanitized);
+
+        foreach(string reserved in new[]{"CON","prn","Aux","NUL","COM1","com9","LPT1","lpt9","NUL.test"}) {
+            string safe=ValidationReportExport.BuildBaseFileName(new[]{reserved,"",""},null);
+            if(safe.Equals(reserved,StringComparison.OrdinalIgnoreCase) || safe.StartsWith(reserved+".",StringComparison.OrdinalIgnoreCase))
+                throw new Exception("Reserved Windows device name was not neutralized: "+safe);
+        }
+
+        if(ValidationReportExport.BuildBaseFileName(new string[3],"..\\..\\Rechnung_42.xml")!="Rechnung_42")
+            throw new Exception("Fallback filename from invoice name failed.");
+        if(ValidationReportExport.BuildBaseFileName(null,"...")!="Rechnung")
+            throw new Exception("Default fallback filename failed.");
+
+        string longStem=ValidationReportExport.BuildBaseFileName(new[]{new string('A',140),new string('B',60),"2026-12-10"},null);
+        if(longStem.Length>100 || longStem.EndsWith(".",StringComparison.Ordinal) || longStem.EndsWith(" ",StringComparison.Ordinal))
+            throw new Exception("Length limit failed: "+longStem.Length);
+
+        string root=Path.Combine(Path.GetTempPath(),"test-bundle-export-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try {
+            string origPath, pdfPath;
+            ValidationReportExport.BuildTargetPaths(root,basic,".xml",out origPath,out pdfPath);
+            byte[] payload=new byte[]{0xEF,0xBB,0xBF,60,73,110,118,111,105,99,101,47,62};
+
+            // Collision: existing report PDF prevents writing original.
+            File.WriteAllText(pdfPath,"existing");
+            bool threwCollision=false;
+            try { ValidationReportExport.SavePair(origPath,pdfPath,payload,p=>{}); }
+            catch(IOException) { threwCollision=true; }
+            if(!threwCollision || File.Exists(origPath) || File.ReadAllText(pdfPath)!="existing")
+                throw new Exception("Collision check failed to protect existing files.");
+            File.Delete(pdfPath);
+
+            // Failure during PDF generation cleans up the already-written original.
+            bool threwPdfFail=false;
+            try { ValidationReportExport.SavePair(origPath,pdfPath,payload,p=>{throw new IOException("PDF failed");}); }
+            catch(IOException) { threwPdfFail=true; }
+            if(!threwPdfFail || File.Exists(origPath) || File.Exists(pdfPath))
+                throw new Exception("Failed PDF generation left an incomplete original file behind.");
+
+            // Empty (0-byte) PDF is rejected and cleaned up.
+            bool threwEmptyPdf=false;
+            try { ValidationReportExport.SavePair(origPath,pdfPath,payload,p=>File.WriteAllBytes(p,new byte[0])); }
+            catch(IOException) { threwEmptyPdf=true; }
+            if(!threwEmptyPdf || File.Exists(origPath) || File.Exists(pdfPath))
+                throw new Exception("Empty PDF was not rejected and cleaned up.");
+
+            // Missing original bytes rejected.
+            bool threwEmptyOrig=false;
+            try { ValidationReportExport.SavePair(origPath,pdfPath,new byte[0],p=>File.WriteAllBytes(p,new byte[]{1})); }
+            catch(InvalidOperationException) { threwEmptyOrig=true; }
+            if(!threwEmptyOrig)
+                throw new Exception("Missing original bytes were not rejected.");
+
+            // Successful pair write preserves exact bytes.
+            ValidationReportExport.SavePair(origPath,pdfPath,payload,p=>File.WriteAllBytes(p,new byte[]{37,80,68,70}));
+            byte[] written=File.ReadAllBytes(origPath);
+            if(written.Length!=payload.Length) throw new Exception("Original byte length mismatch.");
+            for(int i=0;i<payload.Length;i++)
+                if(written[i]!=payload[i]) throw new Exception("Original bytes were altered.");
+            if(!File.Exists(pdfPath) || new FileInfo(pdfPath).Length==0)
+                throw new Exception("Report PDF missing after successful SavePair.");
+        } finally { Directory.Delete(root,true); }
+
+        Console.WriteLine("6 bundle export checks passed (naming, sanitization, reserved names, fallback, collision, integrity/cleanup).");
+    }
+
     internal static void Run(string[] args) {
         TestRules();
         TestCsv();
         TestOverview();
+        TestBundleExport();
         const string malwareNotice="Auch eine erfolgreiche E-Rechnungsvalidierung ersetzt keine Prüfung auf Schadsoftware (Virenscan).";
         foreach(CheckStatus status in Enum.GetValues(typeof(CheckStatus))) {
             var report=new CheckReport(status,"Testprofil","Synthetische Prüfung");

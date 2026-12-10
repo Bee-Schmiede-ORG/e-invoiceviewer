@@ -14,7 +14,7 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="src/BridgeSupport.cs;src/OutlookCheckStatus.cs;src/InvoiceEngine.cs;src/GermanInvoice.cs;src/HybridInvoice.cs;src/HybridStructure.cs;src/HybridContainer.cs;src/HybridCompare.cs;src/BoundedPdfWorker.cs;src/BoundedPdfWorker.Java.cs;src/PdfRaster.cs;src/InvoiceValidation.cs;src/HybridValidation.cs;src/HybridXmlResult.cs;src/ValidationFinding.cs;src/KositRuleFiles.cs;src/Preview.cs;src/ViewerForm.cs;src/ValidationReportDialog.cs;src/ValidationReportPrint.cs;src/WindowBranding.cs;src/ProductInfo.cs;src/ReleaseUpdates.cs" />
+    <Compile Include="src/BridgeSupport.cs;src/OutlookCheckStatus.cs;src/InvoiceEngine.cs;src/GermanInvoice.cs;src/HybridInvoice.cs;src/HybridStructure.cs;src/HybridContainer.cs;src/HybridCompare.cs;src/BoundedPdfWorker.cs;src/BoundedPdfWorker.Java.cs;src/PdfRaster.cs;src/InvoiceValidation.cs;src/HybridValidation.cs;src/HybridXmlResult.cs;src/ValidationFinding.cs;src/KositRuleFiles.cs;src/Preview.cs;src/ViewerForm.cs;src/ValidationReportDialog.cs;src/ValidationReportExport.cs;src/ValidationReportPrint.cs;src/WindowBranding.cs;src/ProductInfo.cs;src/ReleaseUpdates.cs" />
     <EmbeddedResource Include="artwork/invoice.ico" LogicalName="EInvoiceViewer.Invoice.ico" />
     <Reference Include="System.Windows.Forms" /><Reference Include="System.Drawing" /><Reference Include="System.Web.Extensions" /><Reference Include="System.Security" /><Reference Include="System.Net.Http" /><Reference Include="System.Runtime.Serialization" />
     <Reference Include="Microsoft.Web.WebView2.Core"><HintPath>$(WebViewSdk)/Microsoft.Web.WebView2.Core.dll</HintPath></Reference>

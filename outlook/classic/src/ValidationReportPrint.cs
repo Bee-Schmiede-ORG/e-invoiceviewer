@@ -9,19 +9,29 @@ namespace EInvoiceViewer.OutlookClassic {
     internal static class ValidationReportPrint {
         private const string PdfPrinter="Microsoft Print to PDF";
 
+        internal static bool IsPdfPrinterAvailable() {
+            using(var probe=new PrintDocument()) {
+                probe.PrinterSettings.PrinterName=PdfPrinter;
+                return probe.PrinterSettings.IsValid;
+            }
+        }
+
+        internal static void PrintToPdfFile(string body,string targetPath) {
+            if(String.IsNullOrWhiteSpace(targetPath))
+                throw new ArgumentException("Zielpfad für PDF fehlt.",nameof(targetPath));
+            PrintDocumentCore(body,targetPath);
+        }
+
         internal static void SavePdf(Form owner,string body) {
             PrintPdf(owner,body,null);
         }
 
         internal static void SavePdfFile(Form owner,string body,string defaultName="Prüfbericht.pdf") {
             try {
-                using(var probe=new PrintDocument()) {
-                    probe.PrinterSettings.PrinterName=PdfPrinter;
-                    if(!probe.PrinterSettings.IsValid) {
-                        MessageBox.Show(owner,"Microsoft Print to PDF ist nicht verfügbar. Sie können den Prüfbericht stattdessen als Textdatei speichern.",
-                            "Als PDF speichern",MessageBoxButtons.OK,MessageBoxIcon.Information);
-                        return;
-                    }
+                if(!IsPdfPrinterAvailable()) {
+                    MessageBox.Show(owner,"Microsoft Print to PDF ist nicht verfügbar. Sie können den Prüfbericht stattdessen als Textdatei speichern.",
+                        "Als PDF speichern",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                    return;
                 }
                 using(var chooser=new SaveFileDialog {
                     Title="Prüfbericht als PDF speichern (keine Überschreibung)",FileName=defaultName,
@@ -44,43 +54,49 @@ namespace EInvoiceViewer.OutlookClassic {
 
         private static void PrintPdf(Form owner,string body,string targetPath) {
             try {
-                using(var document=new PrintDocument {
-                    DocumentName=ProductInfo.Title+" · Validierungsbericht",PrintController=new StandardPrintController()
-                })
-                using(var font=new Font(SystemFonts.MessageBoxFont.FontFamily,10))
-                using(var title=new Font(SystemFonts.MessageBoxFont.FontFamily,15,FontStyle.Bold)) {
-                    // Do not fall back to the default printer or to a network queue.
-                    document.PrinterSettings.PrinterName=PdfPrinter;
-                    if(!document.PrinterSettings.IsValid) {
-                        MessageBox.Show(owner,"Microsoft Print to PDF ist nicht verfügbar. Sie können den Prüfbericht stattdessen als Textdatei speichern.",
-                            "Als PDF drucken",MessageBoxButtons.OK,MessageBoxIcon.Information);
-                        return;
-                    }
-                    if(!String.IsNullOrEmpty(targetPath)) {
-                        document.PrinterSettings.PrintToFile=true;
-                        document.PrinterSettings.PrintFileName=targetPath;
-                    }
-                    document.DefaultPageSettings.Margins=new Margins(60,60,55,55);
-                    int offset=0, page=0;
-                    document.BeginPrint+=(sender,e)=>{offset=0;page=0;};
-                    document.PrintPage+=(sender,e)=>{
-                        offset=DrawPage(e.Graphics,e.MarginBounds,title,font,body,offset,++page);
-                        e.HasMorePages=offset<body.Length;
-                    };
-                    // Microsoft Print to PDF's own save dialog chooses the path when targetPath is null.
-                    document.Print();
-                    if(!String.IsNullOrEmpty(targetPath)) {
-                        var info=new FileInfo(targetPath);
-                        if(!info.Exists || info.Length==0)
-                            throw new IOException("Die PDF-Datei wurde nicht vollständig geschrieben.");
-                    }
+                if(!IsPdfPrinterAvailable()) {
+                    MessageBox.Show(owner,"Microsoft Print to PDF ist nicht verfügbar. Sie können den Prüfbericht stattdessen als Textdatei speichern.",
+                        "Als PDF drucken",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                    return;
                 }
+                PrintDocumentCore(body,targetPath);
             } catch(System.ComponentModel.Win32Exception error) when(error.NativeErrorCode==1223) {
                 // User cancelled the Windows save dialog.
             } catch(Exception error) {
                 Diagnostics.Write("validation report PDF print failed",error);
                 MessageBox.Show(owner,"Der Prüfbericht konnte nicht als PDF erzeugt werden. Sie können ihn als Textdatei speichern.",
                     "Als PDF drucken",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }
+        }
+
+        private static void PrintDocumentCore(string body,string targetPath) {
+            using(var document=new PrintDocument {
+                DocumentName=ProductInfo.Title+" · Validierungsbericht",PrintController=new StandardPrintController()
+            })
+            using(var font=new Font(SystemFonts.MessageBoxFont.FontFamily,10))
+            using(var title=new Font(SystemFonts.MessageBoxFont.FontFamily,15,FontStyle.Bold)) {
+                // Do not fall back to the default printer or to a network queue.
+                document.PrinterSettings.PrinterName=PdfPrinter;
+                if(!document.PrinterSettings.IsValid)
+                    throw new InvalidOperationException("Microsoft Print to PDF ist nicht verfügbar.");
+                if(!String.IsNullOrEmpty(targetPath)) {
+                    document.PrinterSettings.PrintToFile=true;
+                    document.PrinterSettings.PrintFileName=targetPath;
+                }
+                document.DefaultPageSettings.Margins=new Margins(60,60,55,55);
+                int offset=0, page=0;
+                document.BeginPrint+=(sender,e)=>{offset=0;page=0;};
+                document.PrintPage+=(sender,e)=>{
+                    offset=DrawPage(e.Graphics,e.MarginBounds,title,font,body,offset,++page);
+                    e.HasMorePages=offset<body.Length;
+                };
+                // Microsoft Print to PDF's own save dialog chooses the path when targetPath is null.
+                document.Print();
+                if(!String.IsNullOrEmpty(targetPath)) {
+                    var info=new FileInfo(targetPath);
+                    if(!info.Exists || info.Length==0)
+                        throw new IOException("Die PDF-Datei wurde nicht vollständig geschrieben.");
+                }
             }
         }
 

@@ -69,6 +69,8 @@ internal static class ValidationReportDialogTests {
                         throw new InvalidOperationException("Missing readable details.");
                     if(!all.Exists(c=>c is Button && c.Text.StartsWith("Prüfbericht speichern",StringComparison.Ordinal)))
                         throw new InvalidOperationException("Missing TXT export.");
+                    if(!all.Exists(c=>c is Button && c.Text=="Rechnung & Prüfbericht speichern …"))
+                        throw new InvalidOperationException("Missing combined invoice + report export.");
                     if(!all.Exists(c=>c is Button && c.Text.StartsWith("Als PDF speichern",StringComparison.Ordinal)))
                         throw new InvalidOperationException("Missing direct PDF export.");
                     if(!all.Exists(c=>c is Button && c.Text.StartsWith("Als PDF drucken",StringComparison.Ordinal)))

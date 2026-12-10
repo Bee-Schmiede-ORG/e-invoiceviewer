@@ -125,12 +125,15 @@ namespace EInvoiceViewer.OutlookClassic {
                 var pdf=new Button {Text="Als PDF drucken …",AutoSize=true};
                 var xml=new Button {Text="Validator-XML speichern …",AutoSize=true};
                 var csv=new Button {Text="Befunde als CSV …",AutoSize=true};
+                var saveBundle=new Button {Text="Rechnung & Prüfbericht speichern …",AutoSize=true};
+                saveBundle.Click+=delegate {SaveInvoiceAndReport(dialog,invoice,identity,isHybrid,printBody);};
                 savePdf.Click+=delegate {ValidationReportPrint.SavePdfFile(dialog,printBody);};
                 pdf.Click+=delegate {ValidationReportPrint.SavePdf(dialog,printBody);};
                 save.Click+=delegate {Save(dialog,export,false);};
                 xml.Click+=delegate {SaveRawReports(dialog,report.RawReports);};
                 csv.Click+=delegate {Save(dialog,ValidationCsv.Write(report,metadata),true);};
                 buttons.Controls.Add(close);
+                buttons.Controls.Add(saveBundle);
                 buttons.Controls.Add(save);
                 buttons.Controls.Add(savePdf);
                 buttons.Controls.Add(pdf);
@@ -246,6 +249,53 @@ namespace EInvoiceViewer.OutlookClassic {
             }
             if(countLabel!=null) countLabel.Text=shown+" von "+findings.Count+" Befunden";
             grid.ClearSelection();
+        }
+
+        private static void SaveInvoiceAndReport(Form dialog,Invoice invoice,string[] identity,bool isHybrid,string printBody) {
+            const string title="Rechnung & Prüfbericht speichern";
+            byte[] originalBytes=invoice!=null ? (invoice.OriginalBytes??invoice.OriginalPdf) : null;
+            if(originalBytes==null || originalBytes.Length==0) {
+                MessageBox.Show(dialog,"Für diese Rechnung liegen keine Originaldaten zum Speichern vor.",
+                    title,MessageBoxButtons.OK,MessageBoxIcon.Information);
+                return;
+            }
+            try {
+                if(!ValidationReportPrint.IsPdfPrinterAvailable()) {
+                    MessageBox.Show(dialog,"Microsoft Print to PDF ist nicht verfügbar. Originalrechnung und Prüfbericht können daher nicht gemeinsam als Paar gespeichert werden.",
+                        title,MessageBoxButtons.OK,MessageBoxIcon.Information);
+                    return;
+                }
+                using(var folderDialog=new FolderBrowserDialog {
+                    Description="Zielordner für Originalrechnung und PDF-Prüfbericht wählen",
+                    ShowNewFolderButton=true
+                }) {
+                    if(folderDialog.ShowDialog(dialog)!=DialogResult.OK) return;
+                    if(String.IsNullOrWhiteSpace(folderDialog.SelectedPath) || !Directory.Exists(folderDialog.SelectedPath)) {
+                        MessageBox.Show(dialog,"Der gewählte Zielordner ist nicht verfügbar.",
+                            title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                        return;
+                    }
+                    string baseName=ValidationReportExport.BuildBaseFileName(identity,invoice.Name);
+                    string ext=ValidationReportExport.OriginalExtension(invoice.Name,isHybrid);
+                    string originalPath, reportPath;
+                    ValidationReportExport.BuildTargetPaths(folderDialog.SelectedPath,baseName,ext,out originalPath,out reportPath);
+                    if(File.Exists(originalPath) || File.Exists(reportPath)) {
+                        MessageBox.Show(dialog,"Mindestens eine der Zieldateien existiert im gewählten Ordner bereits:\r\n\r\n"+
+                            Path.GetFileName(originalPath)+"\r\n"+Path.GetFileName(reportPath)+
+                            "\r\n\r\nEs wurde nichts überschrieben. Bitte einen anderen Ordner wählen oder vorhandene Dateien umbenennen.",
+                            title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                        return;
+                    }
+                    ValidationReportExport.SavePair(originalPath,reportPath,originalBytes,target=>ValidationReportPrint.PrintToPdfFile(printBody,target));
+                    MessageBox.Show(dialog,"Originalrechnung und Prüfbericht wurden gespeichert:\r\n\r\n"+
+                        Path.GetFileName(originalPath)+"\r\n"+Path.GetFileName(reportPath),
+                        title,MessageBoxButtons.OK,MessageBoxIcon.Information);
+                }
+            } catch(Exception error) {
+                Diagnostics.Write("validation bundle save failed",error);
+                MessageBox.Show(dialog,"Originalrechnung und Prüfbericht konnten nicht vollständig gespeichert werden. "+error.Message,
+                    title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }
         }
 
         private static void SaveRawReports(Form dialog,IList<KeyValuePair<string,byte[]>> rawReports) {
