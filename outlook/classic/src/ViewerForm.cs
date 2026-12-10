@@ -15,6 +15,7 @@ namespace EInvoiceViewer.OutlookClassic {
         private readonly ComboBox invoices = new ComboBox();
         private readonly ComboBox files = new ComboBox();
         private readonly Button print = new Button { Text="Rechnung drucken", AutoSize=true, Enabled=false };
+        private readonly Button saveOriginal = new Button { Text="Original speichern", AutoSize=true, Enabled=false };
         private readonly Button open = new Button { Text="PDF öffnen / Anhang speichern", AutoSize=true, Enabled=false };
         private readonly Label status = new Label {AutoSize=true, MaximumSize=new Size(1000,0)};
         private readonly string stylesheet;
@@ -40,7 +41,7 @@ namespace EInvoiceViewer.OutlookClassic {
             FlowLayoutPanel toolbar=new FlowLayoutPanel {Dock=DockStyle.Top,AutoSize=true,Padding=new Padding(8),WrapContents=true};
             invoices.DropDownStyle=ComboBoxStyle.DropDownList; invoices.Width=360;
             files.DropDownStyle=ComboBoxStyle.DropDownList; files.Width=250;
-            toolbar.Controls.AddRange(new Control[]{invoices,print,files,open,update,automatic,status});
+            toolbar.Controls.AddRange(new Control[]{invoices,print,saveOriginal,files,open,update,automatic,status});
             using(var settings=Registry.CurrentUser.OpenSubKey(ProductInfo.Settings))
                 automatic.Checked=settings!=null && (int)settings.GetValue("UpdateOptIn",0)==1;
             automatic.CheckedChanged+=delegate {
@@ -56,7 +57,9 @@ namespace EInvoiceViewer.OutlookClassic {
             };
             Controls.Add(web); Controls.Add(toolbar);
             invoices.DataSource=data;
-            invoices.SelectedIndexChanged+=delegate { if (ready) ShowInvoice(); };
+            UpdateOriginalButton();
+            invoices.SelectedIndexChanged+=delegate { UpdateOriginalButton(); if (ready) ShowInvoice(); };
+            saveOriginal.Click+=delegate { SaveSelectedOriginal(); };
             files.SelectedIndexChanged+=delegate {open.Enabled=files.SelectedItem!=null;};
             print.Click+=delegate {
                 try { if (ready && print.Enabled) web.CoreWebView2.ShowPrintUI(CoreWebView2PrintDialogKind.Browser); }
@@ -176,6 +179,32 @@ namespace EInvoiceViewer.OutlookClassic {
             // Authorize exactly our current generated document, never arbitrary data URLs.
             expectedDocumentUri="data:text/html;charset=utf-8;base64,"+Convert.ToBase64String(Encoding.UTF8.GetBytes(html));
             web.CoreWebView2.Navigate(expectedDocumentUri);
+        }
+        private void UpdateOriginalButton() {
+            Invoice selected = invoices.SelectedItem as Invoice;
+            saveOriginal.Enabled = selected != null && selected.OriginalBytes != null;
+        }
+        private void SaveSelectedOriginal() {
+            Invoice selected = invoices.SelectedItem as Invoice;
+            if (selected == null || selected.OriginalBytes == null) return;
+            try {
+                using (SaveFileDialog dialog = new SaveFileDialog {
+                    Title="Originalrechnung speichern (keine Überschreibung)",
+                    FileName=InvoiceEngine.SafeName(selected.Name),
+                    Filter="Originaldatei|*.*", AddExtension=false, OverwritePrompt=false,
+                    CheckPathExists=true, ValidateNames=true, RestoreDirectory=true
+                }) {
+                    if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                    InvoiceEngine.SaveOriginal(selected, dialog.FileName);
+                    MessageBox.Show(this,"Originaldatei unverändert gespeichert. Dies ist keine Archivierung.","Original speichern");
+                }
+            } catch (IOException) {
+                MessageBox.Show(this,"Datei konnte nicht gespeichert werden. Prüfen Sie den Zielordner und wählen Sie bei einer vorhandenen Datei einen anderen Namen.","Original speichern");
+            } catch (UnauthorizedAccessException) {
+                MessageBox.Show(this,"Keine Schreibberechtigung am gewählten Ziel.","Original speichern");
+            } catch (ArgumentException) {
+                MessageBox.Show(this,"Ungültiger Dateiname oder Speicherort.","Original speichern");
+            }
         }
         private void SaveOrOpen() {
             EmbeddedFile attachment=files.SelectedItem as EmbeddedFile;
