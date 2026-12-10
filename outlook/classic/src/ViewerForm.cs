@@ -183,13 +183,40 @@ namespace EInvoiceViewer.OutlookClassic {
                     if(manual) MessageBox.Show(this,"Keine neuere passende Version gefunden. Installiert: "+ProductInfo.Version,"Updates");
                     return;
                 }
-                if(OfferUpdate(cached)) Process.Start(new ProcessStartInfo(cached.Url){UseShellExecute=true});
+                var choice=OfferUpdate(cached);
+                if(choice==DialogResult.OK) {
+                    Process.Start(new ProcessStartInfo(cached.Url){UseShellExecute=true});
+                } else if(choice==DialogResult.Yes) {
+                    string prevStatus=status.Text;
+                    status.Text="Lade Update "+cached.Version+" herunter und prüfe SHA-256...";
+                    try {
+                        string setupPath=await ReleaseUpdates.DownloadVerifiedSetupAsync(cached);
+                        if(IsDisposed) return;
+                        LaunchUpdateAfterOutlookExit(setupPath);
+                        MessageBox.Show(this,
+                            "Das Update auf Version "+cached.Version+" wurde heruntergeladen und per SHA-256 geprüft.\r\n\r\nBitte schließen Sie jetzt Outlook – die Installation startet danach automatisch.",
+                            "Update bereit",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                    } finally {
+                        if(!IsDisposed) status.Text=prevStatus;
+                    }
+                }
             } catch(Exception error) {
                 Diagnostics.Write("update check failed",error);
-                if(manual && !IsDisposed) MessageBox.Show(this,"Updateprüfung nicht möglich. Die Rechnungsansicht bleibt verfügbar.","Updates");
+                if(manual && !IsDisposed) MessageBox.Show(this,"Updateprüfung oder Download nicht möglich: "+error.Message,"Updates");
             } finally {checking=false;if(!IsDisposed) update.Enabled=true;}
         }
-        private bool OfferUpdate(ReleaseItem release) {
+        private static void LaunchUpdateAfterOutlookExit(string setupPath) {
+            string escaped=setupPath.Replace("'","''");
+            string script="$end=(Get-Date).AddMinutes(10); while((Get-Process -Name OUTLOOK -ErrorAction SilentlyContinue) -and (Get-Date) -lt $end){ Start-Sleep -Seconds 1 }; Start-Sleep -Seconds 1; Start-Process -FilePath '"+escaped+"'";
+            string encoded=Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+            Process.Start(new ProcessStartInfo {
+                FileName="powershell.exe",
+                Arguments="-NoProfile -WindowStyle Hidden -EncodedCommand "+encoded,
+                CreateNoWindow=true,
+                UseShellExecute=false
+            });
+        }
+        private DialogResult OfferUpdate(ReleaseItem release) {
             using(var dialog=new Form {Text="Update verfügbar", Width=565, Height=295, StartPosition=FormStartPosition.CenterParent,
                 FormBorderStyle=FormBorderStyle.FixedDialog, MinimizeBox=false, MaximizeBox=false}) {
                 var layout=new TableLayoutPanel {Dock=DockStyle.Fill, Padding=new Padding(12), ColumnCount=1, RowCount=3};
@@ -200,14 +227,16 @@ namespace EInvoiceViewer.OutlookClassic {
                 layout.Controls.Add(new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,
                     Text=ReleaseUpdates.PlainNotes(release.Notes)},0,1);
                 var buttons=new FlowLayoutPanel {AutoSize=true,Dock=DockStyle.Fill};
-                var openPage=new Button {Text="Update herunterladen",AutoSize=true,DialogResult=DialogResult.OK};
+                var installNow=new Button {Text="Jetzt installieren",AutoSize=true,DialogResult=DialogResult.Yes};
+                var openPage=new Button {Text="Release-Seite öffnen",AutoSize=true,DialogResult=DialogResult.OK};
                 var later=new Button {Text="Später",AutoSize=true,DialogResult=DialogResult.Cancel};
-                buttons.Controls.Add(openPage);buttons.Controls.Add(later);
+                buttons.Controls.Add(installNow);buttons.Controls.Add(openPage);buttons.Controls.Add(later);
                 layout.Controls.Add(buttons,0,2);
+                dialog.AcceptButton=installNow;
                 dialog.CancelButton=later;
                 dialog.Controls.Add(layout);
-                dialog.Shown+=delegate {later.Select();};
-                return dialog.ShowDialog(this)==DialogResult.OK;
+                dialog.Shown+=delegate {installNow.Select();};
+                return dialog.ShowDialog(this);
             }
         }
         private void ShowInvoice() {
