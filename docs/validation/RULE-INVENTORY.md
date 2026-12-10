@@ -51,7 +51,7 @@ Quellen und Zuordnung der CSV-Teile:
   KoSIT 1.6.3 ist Apache-2.0. Die in KoSIT enthaltenen CEN-Regelartefakte
   stammen aus dem EUPL-1.2-EN16931-Projekt, die Szenarien aus der KoSIT-Konfiguration.
 - [CEN EN 16931 1.3.17](https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/tag/validation-1.3.17),
-  [EUPL-1.2 Lizenz](https://github.com/ConnectingEurope/eInvoicing-EN16931/blob/validation-1.3.17/LICENSE).
+  [EUPL-1.2 Lizenz](https://github.com/ConnectingEurope/eInvoicing-EN16931/blob/validation-1.3.17/LICENSE.txt).
   Die Zeilen für 1.3.17 stammen aus den offiziellen präprozessierten
   Schematron-Dateien und sind separate Referenzen, kein ungeprüftes Upgrade.
 - [FNFE v1.4.0.03](https://github.com/fnfempe/France_RFE/releases/tag/v1.4.0.03),
