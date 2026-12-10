@@ -13,13 +13,19 @@ namespace EInvoiceViewer.OutlookClassic {
     public sealed class ViewerForm : Form {
         private readonly WebView2 web = new WebView2();
         private readonly SplitContainer comparePane=new SplitContainer {Dock=DockStyle.Fill};
-        private readonly TextBox pdfText=new TextBox {Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Both,WordWrap=true};
-        private readonly Button compare=new Button {Text="PDF-Text gegenüberstellen",AutoSize=true,Enabled=false};
-        private int comparisonGeneration;
+        private readonly PictureBox pdfImage=new PictureBox {Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,BackColor=Color.WhiteSmoke,TabStop=false,AccessibleName="Original-PDF als Bild"};
+        private readonly Label pdfPageInfo=new Label {AutoSize=true,Margin=new Padding(8,7,8,0)};
+        private readonly Button pdfPrevious=new Button {Text="Zurück",AutoSize=true,Enabled=false};
+        private readonly Button pdfNext=new Button {Text="Weiter",AutoSize=true,Enabled=false};
+        private readonly Button compare=new Button {Text="Original-PDF gegenüberstellen",AutoSize=true,Enabled=false};
+        private int comparisonGeneration,pdfPage,pdfPages;
+        private bool pdfBusy,pdfClosePending;
         private bool validationRunning;
         private readonly Button validate=new Button {Text="Rechnung prüfen",AutoSize=true};
         private readonly Label validationState=new Label {Text="Validierung: nicht geprüft",AutoSize=true};
         private readonly ComboBox invoices = new ComboBox();
+        private readonly Button previousInvoice=new Button {Text="Vorherige Rechnung",AutoSize=true,Enabled=false};
+        private readonly Button nextInvoice=new Button {Text="Nächste Rechnung",AutoSize=true,Enabled=false};
         private readonly ComboBox files = new ComboBox();
         private readonly Button print = new Button { Text="Rechnung drucken", AutoSize=true, Enabled=false };
         private readonly Button saveOriginal = new Button { Text="Original speichern", AutoSize=true, Enabled=false };
@@ -50,7 +56,7 @@ namespace EInvoiceViewer.OutlookClassic {
             files.DropDownStyle=ComboBoxStyle.DropDownList; files.Width=250;
             var help=new Button {Text="Hilfe",AutoSize=true};
             help.Click+=delegate {ShowHelp();};
-            toolbar.Controls.AddRange(new Control[]{invoices,print,saveOriginal,files,open,compare,validate,validationState,update,automatic,help,status});
+            toolbar.Controls.AddRange(new Control[]{previousInvoice,invoices,nextInvoice,print,saveOriginal,files,open,compare,validate,validationState,update,automatic,help,status});
             using(var settings=Registry.CurrentUser.OpenSubKey(ProductInfo.Settings))
                 automatic.Checked=settings!=null && (int)settings.GetValue("UpdateOptIn",0)==1;
             automatic.CheckedChanged+=delegate {
@@ -64,9 +70,12 @@ namespace EInvoiceViewer.OutlookClassic {
                 UserDataFolder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"e-InvoiceViewer","Outlook","WebView2"),
                 IsInPrivateModeEnabled=true
             };
-            comparePane.Panel1.Controls.Add(pdfText);
-            comparePane.Panel1.Controls.Add(new Label {Text="PDF-Text (ohne Layout, kein automatischer Abgleich)",
-                AutoSize=false,Dock=DockStyle.Top,Height=30});
+            var pdfToolbar=new FlowLayoutPanel {Dock=DockStyle.Bottom,AutoSize=true,WrapContents=true};
+            pdfToolbar.Controls.AddRange(new Control[]{pdfPrevious,pdfNext,pdfPageInfo});
+            comparePane.Panel1.Controls.Add(pdfImage);
+            comparePane.Panel1.Controls.Add(pdfToolbar);
+            comparePane.Panel1.Controls.Add(new Label {Text="Original-PDF (Bildvorschau, kein automatischer Abgleich)",
+                AutoSize=false,Dock=DockStyle.Top,Height=36});
             comparePane.Panel2.Controls.Add(web);
             var structuredLabel=new Label {Text="Strukturierte Rechnungsdaten",Dock=DockStyle.Top,Height=30,Visible=false};
             comparePane.Panel2.Controls.Add(structuredLabel);
@@ -75,9 +84,17 @@ namespace EInvoiceViewer.OutlookClassic {
             Controls.Add(comparePane); Controls.Add(toolbar);
             invoices.DataSource=data;
             UpdateOriginalButton();
-            invoices.SelectedIndexChanged+=delegate { UpdateOriginalButton(); ResetComparison(); validationState.Text="Validierung: nicht geprüft"; if (ready) ShowInvoice(); };
+            invoices.SelectedIndexChanged+=delegate { UpdateOriginalButton(); ResetComparison(); validationState.Text="Validierung: nicht geprüft"; UpdateInvoiceNavigation(); if (ready) ShowInvoice(); };
+            previousInvoice.Click+=delegate {if(invoices.SelectedIndex>0) invoices.SelectedIndex--;};
+            nextInvoice.Click+=delegate {if(invoices.SelectedIndex+1<invoices.Items.Count) invoices.SelectedIndex++;};
+            UpdateInvoiceNavigation();
             ResetComparison();
-            compare.Click+=async delegate {await CompareSelected();};
+            compare.Click+=async delegate {
+                if(!comparePane.Panel1Collapsed) {ResetComparison();return;}
+                await ShowPdfPage(0);
+            };
+            pdfPrevious.Click+=async delegate {await ShowPdfPage(pdfPage-1);};
+            pdfNext.Click+=async delegate {await ShowPdfPage(pdfPage+1);};
             validate.Click+=async delegate {await ValidateSelected();};
             saveOriginal.Click+=delegate { SaveSelectedOriginal(); };
             files.SelectedIndexChanged+=delegate {open.Enabled=files.SelectedItem!=null;};
@@ -115,7 +132,11 @@ namespace EInvoiceViewer.OutlookClassic {
                     status.Text="Vorschau nicht verfügbar ("+error.GetType().Name+"). Bitte Microsoft Edge WebView2 Runtime prüfen.";
                 }
             };
+            FormClosing+=(sender,args)=>{
+                if(pdfBusy && args.CloseReason==CloseReason.UserClosing) {pdfClosePending=true;args.Cancel=true;}
+            };
             FormClosed+=delegate {
+                SetPdfImage(null);
                 validInvoice=false;
                 web.Dispose();
                 // Delete only files created in this exact session; do not recurse.
@@ -200,32 +221,61 @@ namespace EInvoiceViewer.OutlookClassic {
             expectedDocumentUri="data:text/html;charset=utf-8;base64,"+Convert.ToBase64String(Encoding.UTF8.GetBytes(html));
             web.CoreWebView2.Navigate(expectedDocumentUri);
         }
+        private void UpdateInvoiceNavigation() {
+            previousInvoice.Enabled=invoices.SelectedIndex>0;
+            nextInvoice.Enabled=invoices.SelectedIndex>=0 && invoices.SelectedIndex+1<invoices.Items.Count;
+        }
+        private void SetPdfImage(Image image) {
+            Image old=pdfImage.Image;
+            pdfImage.Image=image;
+            if(old!=null) old.Dispose();
+        }
         private void ResetComparison() {
             comparisonGeneration++;
             comparePane.Panel1Collapsed=true;
-            pdfText.Clear();
-            compare.Enabled=(invoices.SelectedItem as Invoice)?.OriginalPdf!=null;
-            compare.Text="PDF-Text gegenüberstellen";
+            SetPdfImage(null);
+            pdfPage=0;pdfPages=0;pdfPageInfo.Text="";
+            pdfPrevious.Enabled=false;pdfNext.Enabled=false;
+            compare.Enabled=!pdfBusy && (invoices.SelectedItem as Invoice)?.OriginalPdf!=null;
+            compare.Text="Original-PDF gegenüberstellen";
         }
-        private async System.Threading.Tasks.Task CompareSelected() {
-            if(!comparePane.Panel1Collapsed) {ResetComparison();return;}
+        private async System.Threading.Tasks.Task ShowPdfPage(int index) {
             var invoice=invoices.SelectedItem as Invoice;
-            if(invoice==null || invoice.OriginalPdf==null) return;
-            int request=++comparisonGeneration;
-            compare.Enabled=false;
+            if(pdfBusy || index<0 || invoice?.OriginalPdf==null || (pdfPages>0 && index>=pdfPages)) return;
+            int request=comparisonGeneration;
+            pdfBusy=true;compare.Enabled=false;pdfPrevious.Enabled=false;pdfNext.Enabled=false;
+            bool first=comparePane.Panel1Collapsed;
+            comparePane.Panel1Collapsed=false;
+            if(first && comparePane.Width>=160) comparePane.SplitterDistance=comparePane.Width/2;
+            compare.Text="PDF-Vorschau ausblenden";
+            pdfPageInfo.Text="PDF-Seite wird geladen …";
+            Bitmap result=null;
             try {
-                string text=await System.Threading.Tasks.Task.Run(()=>HybridCompare.ReadVisibleText(invoice.OriginalPdf));
-                if(IsDisposed || request!=comparisonGeneration) return;
-                pdfText.Text=String.IsNullOrWhiteSpace(text)
-                    ? "Kein auslesbarer PDF-Text. Bitte Original-PDF separat visuell prüfen." : text;
-                comparePane.Panel1Collapsed=false;
-                comparePane.SplitterDistance=Math.Max(80,comparePane.Width/2);
-                compare.Text="PDF-Text ausblenden";
+                int pages=0;
+                result=await System.Threading.Tasks.Task.Run(()=>PdfRaster.ReadPage(invoice.OriginalPdf,index,out pages));
+                if(IsDisposed || request!=comparisonGeneration || pdfClosePending) return;
+                SetPdfImage(result);result=null;
+                pdfPage=index;pdfPages=pages;
+                pdfPageInfo.Text="Seite "+(pdfPage+1)+" von "+pdfPages;
             } catch(Exception error) {
-                Diagnostics.Write("PDF comparison failed",error);
-                if(!IsDisposed && request==comparisonGeneration)
-                    MessageBox.Show(this,"PDF-Text konnte nicht gelesen werden. Das Original-PDF kann separat geöffnet werden.","PDF-Vergleich");
-            } finally {if(!IsDisposed && request==comparisonGeneration) compare.Enabled=true;}
+                Diagnostics.Write("PDF raster preview failed",error);
+                if(!IsDisposed && request==comparisonGeneration) {
+                    if(pdfImage.Image!=null) pdfPageInfo.Text="Seite "+(pdfPage+1)+" von "+pdfPages;
+                    else pdfPageInfo.Text="Bildvorschau nicht verfügbar.";
+                    if(!pdfClosePending) MessageBox.Show(this,"Die PDF-Seite konnte nicht dargestellt werden. Die XML-Ansicht bleibt verfügbar. Das Original kann separat geöffnet werden.","PDF-Vorschau");
+                }
+            } finally {
+                if(result!=null) result.Dispose();
+                pdfBusy=false;
+                if(!IsDisposed) {
+                    if(pdfClosePending) Close();
+                    else {
+                        compare.Enabled=(invoices.SelectedItem as Invoice)?.OriginalPdf!=null;
+                        pdfPrevious.Enabled=pdfPage>0;
+                        pdfNext.Enabled=pdfPages>0 && pdfPage<pdfPages-1;
+                    }
+                }
+            }
         }
         private async System.Threading.Tasks.Task ValidateSelected() {
             if(validationRunning) return;

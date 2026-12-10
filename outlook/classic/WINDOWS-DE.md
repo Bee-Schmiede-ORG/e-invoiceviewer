@@ -20,9 +20,12 @@ durchführen. Dieses Programm archiviert nicht; Originalanhänge unverändert se
 ## Benutzen
 
 - XRechnung UBL/CII und verbreitete ZUGFeRD-/Factur-X-PDFs lokal anzeigen und drucken.
-  Bei hybriden Rechnungen werden strukturierte Daten angezeigt; PDF-Text mit
-  „PDF-Text gegenüberstellen“ vergleichen. Für Layout/Scans das PDF separat
-  nach Bestätigung öffnen. Keine automatische Aussage zur Übereinstimmung.
+  Bei hybriden Rechnungen „Original-PDF gegenüberstellen“ wählen. Links steht
+  das Original seitenweise als Bild (auch bei Scans ohne PDF-Text), rechts die
+  strukturierten Rechnungsdaten. „Zurück“ und „Weiter“ wechseln die PDF-Seite,
+  „Vorherige Rechnung“ und „Nächste Rechnung“ den Rechnungsanhang.
+  Keine automatische Aussage zur Übereinstimmung. Wenn die Bildvorschau nicht
+  möglich ist, lässt sich das Original nach Bestätigung separat öffnen.
 - „Original speichern“ speichert unveränderte Bytes der ausgewählten Rechnung.
   Bestehende Zieldateien werden nicht überschrieben; keine Archivierung.
 - „Rechnung prüfen“ ist eine **optionale** Offline-Regelprüfung; siehe

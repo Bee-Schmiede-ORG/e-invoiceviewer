@@ -59,10 +59,10 @@ Weitere ältere Outlook-Versionen nur als Best-effort mit tatsächlichem Nachwei
 
 | ID | Voraussetzungen | Durchführung | Erwartetes Ergebnis | Status |
 |---|---|---|---|---|
-| W19 | Hybridrechnungen mit gleichen und abweichenden Beträgen; ein PDF mit reinem Scan | PDF-Text gegenüberstellen, Beträge vergleichen, Rechnung wechseln, Hinweis beim Scan lesen und PDF separat öffnen | Beide Datenquellen eindeutig, kein Gleichheitsurteil, keine alte Vergleichsansicht. PDF-Text ohne Layout; externe Anzeige nur nach Bestätigung. | Offen |
+| W19 | Synthetische Hybridrechnungen mit gleichen und abweichenden Beträgen; ein PDF mit reinem Scan; ein mehrseitiges PDF; mehrere Rechnungen in derselben Mail | „Original-PDF gegenüberstellen“ öffnen, PDF-Seiten und Rechnungen mit den getrennten Pfeilaktionen wechseln; während eines Seitenwechsels eine andere Rechnung auswählen. PDF separat öffnen und Abbruch der Bestätigung prüfen. | Links Originallayout auch beim Scan, rechts strukturierte Daten; eindeutige Quellen und Seitenzahlen, keine alte Vergleichsansicht oder automatische Gleichheitsbehauptung. Externe Anzeige nur nach Bestätigung. | Offen |
 | W20 | Mehrseitige Hybridrechnung, Offline-Modus, 125/150 % Anzeige | Vergleich ein-/ausblenden, Text scrollen, Druck auslösen, Original speichern und Hash vergleichen | Strukturansicht bleibt druckbar, Vergleich löst keine Netzverbindung aus, Originalbytefolge unverändert. Textgrenze wird angezeigt. | Offen |
 
-Die Textansicht führt keine PDF-Skripte oder Links aus; kein PDF-Plugin eingebettet. Für Layout, Scan oder vollständige Sichtprüfung das PDF bewusst separat öffnen. PdfPig bleibt ein Parser außerhalb des Outlook-Prozesses.
+Die Bildvorschau reicht ausschließlich Seitenbilder an die Benutzeroberfläche weiter. Windows-PDF-Rasterung arbeitet pro Seite im ressourcenbegrenzten Kindprozess; kein PDF-Plugin oder aktiver PDF-Inhalt in WebView2. Die manuelle Windows-/Outlook-Abnahme prüft das Verhalten einschließlich Offline-Betrieb und Fehlschlägen.
 
 ## Ergänzung #24 – lokale formale Validierung
 

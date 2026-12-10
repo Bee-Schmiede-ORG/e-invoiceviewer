@@ -8,6 +8,23 @@ namespace EInvoiceViewer.OutlookClassic {
         [STAThread] private static int Main(string[] args) {
             int workerStatus;
             if(BoundedPdfWorker.TryRun(args,out workerStatus)) return workerStatus;
+            if(args.Length==3 && args[0]=="--render-pdf") {
+                try {PdfRaster.Render(args[1],args[2]);return 0;}
+                catch(Exception error) {Diagnostics.Write("PDF raster worker failed",error);return 1;}
+            }
+            if(args.Length==2 && args[0]=="--pdf-preview-test") {
+                try {
+                    byte[] pdf=File.ReadAllBytes(args[1]);
+                    int pages;
+                    using(var first=PdfRaster.ReadPage(pdf,0,out pages))
+                        if(pages!=2 || first.Height<=first.Width || first.GetPixel(first.Width/2,first.Height/2).R<200 ||
+                           first.GetPixel(first.Width/2,first.Height/2).G>50) return 1;
+                    using(var second=PdfRaster.ReadPage(pdf,1,out pages))
+                        if(pages!=2 || second.Width<=second.Height) return 1;
+                    try {using(var ignored=PdfRaster.ReadPage(pdf,2,out pages)) {} return 1;}
+                    catch(InvalidDataException) {return 0;}
+                } catch(Exception error) {Diagnostics.Write("PDF raster smoke failed",error);return 1;}
+            }
             try {
                 bool jobMode=args.Length>=2 && args[0]=="--job";
                 bool renderOnly=(args.Length==3 && args[1]=="--render") || (jobMode && args.Length==4 && args[2]=="--render");

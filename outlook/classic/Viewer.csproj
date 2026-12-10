@@ -10,11 +10,13 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="src/BridgeSupport.cs;src/InvoiceEngine.cs;src/GermanInvoice.cs;src/HybridInvoice.cs;src/HybridCompare.cs;src/BoundedPdfWorker.cs;src/InvoiceValidation.cs;src/Preview.cs;src/ViewerForm.cs;src/WindowBranding.cs;src/ProductInfo.cs;src/ReleaseUpdates.cs" />
+    <Compile Include="src/BridgeSupport.cs;src/InvoiceEngine.cs;src/GermanInvoice.cs;src/HybridInvoice.cs;src/HybridCompare.cs;src/BoundedPdfWorker.cs;src/PdfRaster.cs;src/InvoiceValidation.cs;src/Preview.cs;src/ViewerForm.cs;src/WindowBranding.cs;src/ProductInfo.cs;src/ReleaseUpdates.cs" />
     <EmbeddedResource Include="artwork/invoice.ico" LogicalName="EInvoiceViewer.Invoice.ico" />
     <Reference Include="System.Windows.Forms" /><Reference Include="System.Drawing" /><Reference Include="System.Web.Extensions" /><Reference Include="System.Security" /><Reference Include="System.Net.Http" /><Reference Include="System.Runtime.Serialization" />
     <Reference Include="Microsoft.Web.WebView2.Core"><HintPath>$(WebViewSdk)/Microsoft.Web.WebView2.Core.dll</HintPath></Reference>
     <Reference Include="Microsoft.Web.WebView2.WinForms"><HintPath>$(WebViewSdk)/Microsoft.Web.WebView2.WinForms.dll</HintPath></Reference>
+    <!-- Official Windows Runtime API metadata and framework references; no renderer DLL is shipped. -->
+    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.19041.1" />
     <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
