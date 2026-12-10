@@ -32,7 +32,9 @@ Spezifikationstexte.
 CI-Artefakt `official-validation-evidence`: `catalog.csv` (eine Zeile pro
 Vorkommen, mit Kontext und Test), `coverage.csv` (je Version und Syntax die
 Anzahl der Vorkommen und verschiedener IDs getrennt), `scenarios.csv` (passende
-Profilkennung und konfigurierte XSD-/XSL-Ressourcen) und `regressions.csv`.
+Profilkennung und konfigurierte XSD-/XSL-Ressourcen), `cen-version-gap.csv`
+(IDs und Vorkommen pro CEN-Version, ohne Gleichwertigkeitsbehauptung) und
+`regressions.csv`.
 `python tools/validation/rule_inventory.py --help` beschreibt die Dateieingaben;
 `--fnfe` nutzt das öffentliche Archiv mit drei Basisprofilen, alternativ nimmt
 `--ferd` mit `--ferd-sha256` ein überprüftes lokales Archiv der Version 1.09.2.
