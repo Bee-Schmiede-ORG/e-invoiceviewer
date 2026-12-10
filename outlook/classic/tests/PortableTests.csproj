@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="PortableTests.cs;GermanInvoiceSmoke.cs;HybridSmoke.cs;ValidationReportTests.cs;HybridResultTests.cs" />
+    <Compile Include="../src/GermanInvoice.cs;../src/HybridInvoice.cs;../src/ProductInfo.cs;../src/ReleaseUpdates.cs;../src/InvoiceValidation.cs;../src/HybridXmlResult.cs;../src/ValidationFinding.cs;../src/ValidationReportExport.cs;../src/KositRuleFiles.cs" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+  </ItemGroup>
+</Project>

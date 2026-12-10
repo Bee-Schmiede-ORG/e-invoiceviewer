@@ -2,20 +2,22 @@
 import json
 from pathlib import Path
 import os
+import re
 import subprocess
 import tempfile
 import uuid
 
 project = Path(__file__).resolve().parents[1]
 root = project.parents[1]
-base = Path(tempfile.gettempdir()) / "e-invoiceviewer-outlook"
+version = re.search(r'Version="([0-9]+\.[0-9]+\.[0-9]+)"', (project / "src/ProductInfo.cs").read_text(encoding="utf-8")).group(1)
+base = Path(tempfile.gettempdir()) / "beeschmiede-einvoice-outlook"
 base.mkdir(exist_ok=True)
 xml = (root / "tests/fixtures/IT00000000000_TEST01.xml").read_bytes()
 eml = (root / "tests/fixtures/synthetic-invoice.eml").read_bytes()
 vendor_eml = eml.replace(b"sdi01@pec.fatturapa.it", b"vendor@example.org")
 assert vendor_eml != eml
 for arch in ("x86", "x64"):
-    exe = root / "dist/outlook-classic-0.1.7" / arch / "OutlookPreview.exe"
+    exe = root / "dist" / ("viewer-" + version) / arch / "OutlookPreview.exe"
     for label, payload, allow, sender, nested, expected in (
         ("trusted", xml, False, True, False, True),
         ("blocked", xml, False, False, False, False),

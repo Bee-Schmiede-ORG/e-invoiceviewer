@@ -23,3 +23,47 @@ Il runtime WebView2 è un requisito esterno installato da Microsoft e non viene 
 ## Codice originale
 
 Codice originale e configurazione: licenza ISC, vedi LICENSE.
+
+## PDF-Auslesung für ZUGFeRD/Factur-X
+
+[PdfPig 0.1.16](https://www.nuget.org/packages/PdfPig/0.1.16) (Apache-2.0) liest
+eingebettete Dateien. Es führt keinen PDF-Inhalt aus. Paket und transitive
+Abhängigkeiten sind in `packages.lock.json` festgeschrieben. Quellen:
+[PdfPig](https://github.com/UglyToad/PdfPig),
+[Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0),
+[.NET-Bibliotheken](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT).
+Die zugehörigen Lizenztexte werden beim Paketbau mitgeliefert.
+
+## Bildvorschau von PDF-Seiten unter Windows
+
+Die lokale Rasterdarstellung verwendet die unter Windows vorhandene API
+[`Windows.Data.Pdf`](https://learn.microsoft.com/de-de/uwp/api/windows.data.pdf).
+Die API-Verträge aus dem offiziellen NuGet-Paket
+[Microsoft.Windows.SDK.Contracts 10.0.19041.1](https://www.nuget.org/packages/Microsoft.Windows.SDK.Contracts/10.0.19041.1)
+und dessen Runtime-Referenzen dienen der Kompilierung und sind in
+`packages.lock.json` festgehalten. Der Windows-PDF-Renderer wird nicht gebündelt.
+
+## Private Java-21-Laufzeit (Eclipse Temurin)
+
+Für die optionale lokale Rechnungsprüfung wird eine per `jlink` erzeugte private
+Java-21-Laufzeit (Eclipse Temurin 21.0.13.1+2) mitgeliefert, ohne `JAVA_HOME`
+oder `PATH` zu verändern. Lizenz: GNU General Public License v2 mit Classpath
+Exception (`licenses/Temurin-GPLv2-CE.txt`, `licenses/Temurin-NOTICE.txt`).
+Quellcode: https://github.com/adoptium/jdk21u
+
+## Validatoren & Regelwerke (Offline-Bündelung)
+
+- **KoSIT Validator 1.6.3** (`validator-1.6.3-standalone.jar`): Apache-2.0
+  (`licenses/PdfPig-Apache-2.0.txt`), enthält **Saxon-HE 12.9** unter MPL-2.0
+  (`licenses/veraPDF-MPL-2.0.txt`). Quellcode:
+  https://github.com/itplr-kosit/validator/releases/tag/v1.6.3 und
+  https://github.com/Saxonica/Saxon-HE
+- **XRechnung-Regelwerk 2026-08-31** (XRechnung 3.0.2 / CEN EN 16931):
+  https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31
+- **veraPDF 1.30.4** (`cli-1.30.4.jar`): Dual-lizenziert unter GPL-3.0-or-later
+  oder MPL-2.0 (`licenses/veraPDF-MPL-2.0.txt`). In diesem Paket unter MPL-2.0
+  als unveränderte externe CLI verwendet. Quellcode:
+  https://github.com/veraPDF/veraPDF-library/releases/tag/v1.30.4 und
+  https://github.com/veraPDF/veraPDF-apps/releases/tag/v1.30.4
+- **FeRD ZUGFeRD 2.5.2 / Factur-X 1.09.2** (`ZUGFeRD_2.5.2_DE.zip`):
+  Unverändertes offizielles FeRD-Paket (https://www.ferd-net.de).

@@ -67,6 +67,26 @@ internal static class InvoiceEngineTests {
                 Reject(()=>InvoiceEngine.ReadInvoice(Bytes(xml),"fake.p7m",false));
                 Reject(()=>InvoiceEngine.ReadInvoice(valid.Take(valid.Length-8).ToArray(),"truncated.p7m",false));
             });
+            Test("original XML and CMS bytes are exported without overwrite",delegate {
+                string folder=Path.Combine(Path.GetTempPath(), "invoice-original-test-"+Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(folder);
+                try {
+                    byte[] xmlBytes=new UTF8Encoding(true).GetPreamble().Concat(Bytes(xml.Replace("\r\n","\n").Replace("\n","\r\n"))).ToArray();
+                    byte[] cmsBytes=Cms(Bytes(xml));
+                    Invoice first=InvoiceEngine.ReadInvoice(xmlBytes,"invoice.xml",false);
+                    Invoice second=InvoiceEngine.ReadInvoice(cmsBytes,"invoice.p7m",false);
+                    string target=Path.Combine(folder,"invoice.xml");
+                    string other=Path.Combine(folder,"invoice.p7m");
+                    InvoiceEngine.SaveOriginal(first,target);
+                    Check(File.ReadAllBytes(target).SequenceEqual(xmlBytes),"XML original bytes");
+                    Reject(()=>InvoiceEngine.SaveOriginal(second,target));
+                    Check(File.ReadAllBytes(target).SequenceEqual(xmlBytes),"existing target preserved");
+                    InvoiceEngine.SaveOriginal(second,other);
+                    Check(File.ReadAllBytes(other).SequenceEqual(cmsBytes),"CMS original bytes");
+                    Reject(()=>InvoiceEngine.SaveOriginal(first,Path.Combine(folder,"missing","test.xml")));
+                    Check(Directory.GetFiles(folder).Length==2,"no staging files after success or collision");
+                } finally {Directory.Delete(folder,true);}
+            });
             Test("synthetic email, folded MIME headers and repeated Received headers",delegate {
                 byte[] message=File.ReadAllBytes(Path.Combine(root,"tests/fixtures/synthetic-invoice.eml"));
                 Check(InvoiceEngine.ReadEml(message,false).Count==1,"fixture");
@@ -94,6 +114,13 @@ internal static class InvoiceEngineTests {
                 foreach(string message in new[]{trusted,inner}) siblings+="--siblings\r\nContent-Type: message/rfc822\r\n\r\n"+message+"\r\n";
                 siblings+="--siblings--\r\n";
                 Check(InvoiceEngine.ReadEml(Bytes(siblings),false).Count==1,"sibling context isolated");
+            });
+            Test("ordinary PDF must not hide a valid sibling invoice",delegate {
+                string message=Eml("vendor@example.org","invoice.xml",Convert.ToBase64String(Bytes(xml)),"base64");
+                string pdf="--outer_test\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=ordinary.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n"+
+                    Convert.ToBase64String(Bytes("%PDF-1.7\n%%EOF\n"))+"\r\n";
+                message=message.Replace("--outer_test--",pdf+"--outer_test--");
+                Check(InvoiceEngine.ReadEml(Bytes(message),true).Count==1,"invoice sibling retained");
             });
             Test("quoted-printable preserves accented invoice text",delegate {
                 string value=String.Concat(Bytes(xml).Select(b=>"="+b.ToString("X2")).ToArray());
@@ -131,6 +158,13 @@ internal static class InvoiceEngineTests {
                     job.Attachments.Add(new InvoiceJobAttachment {File=name,Name="test.xml",SenderMatches=true});
                     string path=JobProtocol.Write(folder,job);
                     Check(JobProtocol.Read(path).Attachments.Count==1,"job round trip");
+                    Check(!JobProtocol.Read(path).CanCheckImmediately(1),"view-only request never starts validation");
+                    job.CheckOnOpen=true;
+                    var check=JobProtocol.Read(JobProtocol.Write(folder,job));
+                    Check(check.CanCheckImmediately(1) && !check.CanCheckImmediately(0) && !check.CanCheckImmediately(2),
+                        "explicit validation requires exactly one displayed invoice");
+                    check.Attachments.Add(check.Attachments[0]);
+                    Check(!check.CanCheckImmediately(1),"ambiguous input requires selection even when only one invoice loaded");
                     job.Attachments[0].File="../outside.xml";
                     JobProtocol.Write(folder,job);Reject(()=>JobProtocol.Read(path));
                     job.Attachments[0].File=name;job.ProtocolVersion=9;
@@ -138,7 +172,7 @@ internal static class InvoiceEngineTests {
                 } finally {JobProtocol.Clean(folder);}
                 Check(!Directory.Exists(folder),"temporary cleanup");
             });
-            Assembly addinAssembly=Assembly.LoadFrom(Path.Combine(root,"dist/outlook-classic-0.1.7/x64/EInvoiceViewer.Outlook.dll"));
+            Assembly addinAssembly=Assembly.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"EInvoiceViewer.Outlook.dll"));
             object addin=Activator.CreateInstance(addinAssembly.GetType("EInvoiceViewer.OutlookClassic.Addin",true));
             Test("COM entry supports the Office add-in and ribbon interfaces",delegate {
                 IntPtr unknown=Marshal.GetIUnknownForObject(addin);
@@ -156,10 +190,41 @@ internal static class InvoiceEngineTests {
                 foreach(string context in new[]{"Microsoft.Outlook.Explorer","Microsoft.Outlook.Mail.Read"}) {
                     string markup=(string)method.Invoke(addin,new object[]{context});
                     XmlDocument ribbon=new XmlDocument(); ribbon.LoadXml(markup);
-                    Check(ribbon.GetElementsByTagName("button","http://schemas.microsoft.com/office/2009/07/customui").Count==1,"ribbon button");
-                    Check(markup.Contains("OpenInvoice") && markup.Contains("Consenti qualsiasi mittente"),"callbacks");
+                    const string ui="http://schemas.microsoft.com/office/2009/07/customui";
+                    var tabs=ribbon.GetElementsByTagName("tab",ui);
+                    Check(tabs.Count==1 && ((XmlElement)tabs[0]).GetAttribute("id")=="beeInvoiceTab" &&
+                          ((XmlElement)tabs[0]).GetAttribute("label")=="E-Rechnungen" &&
+                          !((XmlElement)tabs[0]).HasAttribute("idMso"),"own invoice tab, not a group in the standard tab");
+                    var groups=ribbon.GetElementsByTagName("group",ui);
+                    Check(groups.Count==3,"commands, status, help");
+                    var buttons=ribbon.GetElementsByTagName("button",ui);
+                    string[] actions={"OpenInvoice","CheckInvoice","SaveInvoiceNote","CopyInvoiceNote","ShowInvoiceHelp","ShowInvoiceInfo","CheckInvoiceUpdates"};
+                    Check(buttons.Count==actions.Length,"ribbon buttons");
+                    for(int i=0;i<actions.Length;i++) Check(((XmlElement)buttons[i]).GetAttribute("onAction")==actions[i],"ribbon command "+actions[i]);
+                    for(int i=0;i<2;i++) Check(((XmlElement)buttons[i]).GetAttribute("size")=="large" &&
+                        ((XmlElement)buttons[i]).HasAttribute("image"),"large icon command "+actions[i]);
+                    var labels=ribbon.GetElementsByTagName("labelControl",ui);
+                    Check(labels.Count==1 && ((XmlElement)labels[0]).GetAttribute("getLabel")=="GetInvoiceStatus","ribbon validation state callback");
+                    Check(markup.Contains("OpenInvoice") && markup.Contains("Rechnung anzeigen") && !markup.Contains("Consenti qualsiasi mittente"),"callbacks");
                 }
                 Check(method.Invoke(addin,new object[]{"Microsoft.Outlook.Mail.Compose"})==null,"compose should be excluded");
+            });
+            Test("private jre ignores JAVA_HOME",()=>{
+                string prev=Environment.GetEnvironmentVariable("JAVA_HOME");
+                string fake=Path.Combine(Path.GetTempPath(),"fake-java-home-"+Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(Path.Combine(fake,"bin"));
+                File.WriteAllBytes(Path.Combine(fake,"bin","java.exe"),new byte[]{0x4d,0x5a});
+                try {
+                    Environment.SetEnvironmentVariable("JAVA_HOME",fake);
+                    var validationType=typeof(ViewerForm).Assembly.GetType("EInvoiceViewer.OutlookClassic.InvoiceValidation",true);
+                    var resolve=validationType.GetMethod("ResolveJavaExecutable",BindingFlags.Static|BindingFlags.NonPublic);
+                    string resolved=(string)resolve.Invoke(null,null);
+                    Check(resolved==null || !resolved.StartsWith(fake,StringComparison.OrdinalIgnoreCase),
+                        "ResolveJavaExecutable must never fall back to JAVA_HOME");
+                } finally {
+                    Environment.SetEnvironmentVariable("JAVA_HOME",prev);
+                    try {Directory.Delete(fake,true);} catch {}
+                }
             });
             Console.WriteLine(passed+" native tests passed.");
             return 0;

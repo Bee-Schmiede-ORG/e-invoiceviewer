@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -8,8 +9,12 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("e-Invoice Viewer for classic Outlook")]
-[assembly: AssemblyVersion("0.1.7.0")]
+[assembly: AssemblyTitle(EInvoiceViewer.OutlookClassic.ProductInfo.Title)]
+[assembly: AssemblyVersion(EInvoiceViewer.OutlookClassic.ProductInfo.Version+".0")]
+[assembly: AssemblyProduct(EInvoiceViewer.OutlookClassic.ProductInfo.Title)]
+[assembly: AssemblyCompany(EInvoiceViewer.OutlookClassic.ProductInfo.Publisher)]
+[assembly: AssemblyDescription(EInvoiceViewer.OutlookClassic.ProductInfo.Description)]
+[assembly: AssemblyFileVersion(EInvoiceViewer.OutlookClassic.ProductInfo.Version+".0")]
 [assembly: ComVisible(false)]
 
 namespace EInvoiceViewer.OutlookClassic {
@@ -26,6 +31,14 @@ namespace EInvoiceViewer.OutlookClassic {
     }
     [ComVisible(true), Guid("A2C61CEC-C980-4D4B-BF02-430FE42C373E"), InterfaceType(ComInterfaceType.InterfaceIsIDispatch)]
     public interface IRibbonCallbacks {
+        [DispId(105)] void LoadStatusRibbon([In,MarshalAs(UnmanagedType.IDispatch)] object ribbon);
+        [DispId(106)] [return:MarshalAs(UnmanagedType.BStr)] string GetInvoiceStatus([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(107)] void SaveInvoiceNote([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(109)] void CheckInvoice([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(110)] void ShowInvoiceHelp([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(111)] void ShowInvoiceInfo([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(112)] void CheckInvoiceUpdates([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(108)] void CopyInvoiceNote([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(104)] [return:MarshalAs(UnmanagedType.IDispatch)] object LoadRibbonImage([In,MarshalAs(UnmanagedType.BStr)] string imageId);
         [DispId(101)] void OpenInvoice([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(102)] [return:MarshalAs(UnmanagedType.VariantBool)] bool GetAnySender([In,MarshalAs(UnmanagedType.IDispatch)] object control);
@@ -35,43 +48,115 @@ namespace EInvoiceViewer.OutlookClassic {
     public interface IRibbonExtensibility {
         [DispId(1)] [return: MarshalAs(UnmanagedType.BStr)] string GetCustomUI([MarshalAs(UnmanagedType.BStr)] string ribbonId);
     }
-    [ComVisible(true), Guid("8440B89B-1D14-4C0F-9EB8-6483F99A5932"),
-     ProgId("Ghedy.EInvoiceViewer.Outlook"), ClassInterface(ClassInterfaceType.None), ComDefaultInterface(typeof(IRibbonCallbacks))]
+    [ComVisible(true), Guid(ProductInfo.Clsid),
+     ProgId(ProductInfo.ProgId), ClassInterface(ClassInterfaceType.None), ComDefaultInterface(typeof(IRibbonCallbacks))]
     public sealed class Addin : IDTExtensibility2, IRibbonExtensibility, IRibbonCallbacks {
         private sealed class RibbonPicture : AxHost {
             private RibbonPicture() : base(Guid.Empty.ToString()) {}
             public static object FromImage(Image image) {return GetIPictureDispFromPicture(image);}
         }
-        private object ribbonPicture;
+        private object ribbonPicture, checkPicture;
         private object application;
         private bool busy;
-        private const string SettingsKey=@"Software\Ghedy\e-InvoiceViewer\Outlook";
+        private Timer statusTimer;
+        private const string ChangeKeyProperty="http://schemas.microsoft.com/mapi/proptag/0x65E20102";
+        private const string AccessProperty="http://schemas.microsoft.com/mapi/proptag/0x0FF40003";
+        private sealed class StatusTicket : IDisposable {
+            internal string MailVersion;
+            internal OutlookStatusPipe Pipe;
+            internal HashSet<string> Fingerprints=new HashSet<string>(StringComparer.Ordinal);
+            internal ConcurrentQueue<KeyValuePair<string,byte>> Incoming=new ConcurrentQueue<KeyValuePair<string,byte>>();
+            internal Dictionary<string,byte> Results=new Dictionary<string,byte>(StringComparer.Ordinal);
+            internal Process Process;
+            internal DateTime Expires=DateTime.UtcNow.AddMinutes(30);
+            public void Dispose() {
+                if(Pipe!=null) {Pipe.Dispose();Pipe=null;}
+                if(Process!=null) {Process.Dispose();Process=null;}
+            }
+        }
+        private readonly List<StatusTicket> runningChecks=new List<StatusTicket>();
+        private readonly Dictionary<string,StatusTicket> knownChecks=new Dictionary<string,StatusTicket>(StringComparer.Ordinal);
+        private const string SettingsKey=ProductInfo.Settings;
         public Addin() {Diagnostics.Write("construct");}
         public void OnConnection(object app,ConnectMode mode,object addin,ref Array custom) {
             Diagnostics.Write("OnConnection enter");
             try {application=app;} catch(Exception error) {Diagnostics.Write("OnConnection failed",error);}
             Diagnostics.Write("OnConnection exit");
         }
-        public void OnDisconnection(DisconnectMode mode,ref Array custom) {Diagnostics.Write("OnDisconnection");application=null;}
+        public void OnDisconnection(DisconnectMode mode,ref Array custom) {Diagnostics.Write("OnDisconnection");StopStatus();application=null;}
         public void OnAddInsUpdate(ref Array custom) {Diagnostics.Write("OnAddInsUpdate");}
         public void OnStartupComplete(ref Array custom) {Diagnostics.Write("OnStartupComplete");}
-        public void OnBeginShutdown(ref Array custom) {Diagnostics.Write("OnBeginShutdown");application=null;}
+        public void OnBeginShutdown(ref Array custom) {Diagnostics.Write("OnBeginShutdown");StopStatus();application=null;}
         public string GetCustomUI(string ribbonId) {
             Diagnostics.Write("GetCustomUI");
-            string tab;
-            if(ribbonId=="Microsoft.Outlook.Explorer") tab="TabMail";
-            else if(ribbonId=="Microsoft.Outlook.Mail.Read") tab="TabReadMessage";
+            string after;
+            if(ribbonId=="Microsoft.Outlook.Explorer") after="TabMail";
+            else if(ribbonId=="Microsoft.Outlook.Mail.Read") after="TabReadMessage";
             else return null;
-            return "<customUI xmlns=\"http://schemas.microsoft.com/office/2009/07/customui\" loadImage=\"LoadRibbonImage\"><ribbon><tabs><tab idMso=\""+tab+
-                "\"><group id=\"ghedyInvoiceGroup\" label=\"Fatture elettroniche\"><button id=\"ghedyOpenInvoice\" label=\"Visualizza fatture\" size=\"large\" image=\"InvoiceSearch\" onAction=\"OpenInvoice\"/>"+
-                "<checkBox id=\"ghedyAnySender\" label=\"Consenti qualsiasi mittente\" getPressed=\"GetAnySender\" onAction=\"SetAnySender\"/></group></tab></tabs></ribbon></customUI>";
+            return "<customUI xmlns=\"http://schemas.microsoft.com/office/2009/07/customui\" loadImage=\"LoadRibbonImage\" onLoad=\"LoadStatusRibbon\">"+
+                "<ribbon><tabs><tab id=\"beeInvoiceTab\" label=\"E-Rechnungen\" insertAfterMso=\""+after+"\">"+
+                "<group id=\"beeInvoiceActions\" label=\"Anzeige und Prüfung\">"+
+                "<button id=\"ghedyOpenInvoice\" label=\"Rechnung anzeigen\" size=\"large\" image=\"InvoiceSearch\" onAction=\"OpenInvoice\" "+
+                "screentip=\"Rechnung anzeigen\" supertip=\"Öffnet die Rechnungsanhänge der ausgewählten Mail im lokalen Viewer.\"/>"+
+                "<button id=\"beeCheckInvoice\" label=\"Rechnung prüfen\" size=\"large\" image=\"InvoiceCheck\" onAction=\"CheckInvoice\" "+
+                "screentip=\"Rechnung prüfen\" supertip=\"Startet die lokale formale Prüfung. Bei mehreren Anhängen wählen Sie die Rechnung im Viewer.\"/>"+
+                "</group><group id=\"beeInvoiceResult\" label=\"Prüfstatus und Vermerk\">"+
+                "<labelControl id=\"beeInvoiceStatus\" getLabel=\"GetInvoiceStatus\"/>"+
+                "<button id=\"beeSaveInvoiceNote\" label=\"Vermerk in E-Mail schreiben\" onAction=\"SaveInvoiceNote\" "+
+                "screentip=\"Vermerk in E-Mail schreiben\" supertip=\"Ändert nach Bestätigung nur eine bearbeitbare, ungeschützte Nur-Text-Mail.\"/>"+
+                "<button id=\"beeCopyInvoiceNote\" label=\"Vermerk kopieren\" onAction=\"CopyInvoiceNote\"/>"+
+                "</group><group id=\"beeInvoiceHelp\" label=\"Hilfe\">"+
+                "<button id=\"beeInvoiceGuide\" label=\"Kurzanleitung\" onAction=\"ShowInvoiceHelp\"/>"+
+                "<button id=\"beeInvoiceAbout\" label=\"Info\" onAction=\"ShowInvoiceInfo\"/>"+
+                "<button id=\"beeInvoiceUpdates\" label=\"Nach Updates suchen\" onAction=\"CheckInvoiceUpdates\"/>"+
+                "</group></tab></tabs></ribbon></customUI>";
+        }
+        public void ShowInvoiceHelp(object control) {
+            MessageBox.Show("1. Eine E-Mail auswählen.\r\n"+
+                "2. „Rechnung anzeigen“ öffnet die Anlage im Viewer.\r\n"+
+                "3. „Rechnung prüfen“ führt eine lokale Regelprüfung aus. Bei mehreren Anhängen wählen Sie im Viewer.\r\n\r\n"+
+                "Ohne eingerichtetes oder unterstütztes Prüfwerkzeug bleibt die Anzeige verfügbar. Eine formale Prüfung bestätigt weder Echtheit noch Zahlung.\r\n\r\n"+
+                "Ein Prüfvermerk wird nur auf Wunsch übernommen. Bei HTML-Mails verwenden Sie „Vermerk kopieren“.",
+                "Kurzanleitung · "+ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Information);
+        }
+        public void ShowInvoiceInfo(object control) {
+            MessageBox.Show(ProductInfo.Title+" "+ProductInfo.Version+"\r\n"+ProductInfo.Description+"\r\n"+
+                ProductInfo.Subtitle+"\r\n"+ProductInfo.Website+"\r\n\r\n"+
+                "Für Outlook Classic unter Windows. Die Darstellung und Regelprüfung erfolgen lokal.\r\n"+
+                "Der Viewer ist kein Rechnungsarchiv. Originalanhänge separat aufbewahren.",
+                "Info · E-Rechnungen",MessageBoxButtons.OK,MessageBoxIcon.Information);
+        }
+        public void CheckInvoiceUpdates(object control) {
+            try {
+                string folder=Path.GetDirectoryName(typeof(Addin).Assembly.Location);
+                Process.Start(new ProcessStartInfo(Path.Combine(folder,"OutlookPreview.exe"),"--check-updates"){UseShellExecute=false});
+            } catch(Exception error) {
+                Diagnostics.Write("ribbon update launch failed",error);
+                MessageBox.Show("Die Updateprüfung konnte nicht gestartet werden.","Updates · "+ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }
         }
         public object LoadRibbonImage(string imageId) {
-            if(imageId!="InvoiceSearch") return null;
             try {
+                if(imageId=="InvoiceCheck") {
+                    if(checkPicture==null) {
+                        using(var image=new Bitmap(32,32))
+                        using(var graphics=Graphics.FromImage(image))
+                        using(var background=new SolidBrush(Color.FromArgb(21,100,63)))
+                        using(var pen=new Pen(Color.White,3.8f)) {
+                            graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                            graphics.FillEllipse(background,2,2,28,28);
+                            pen.StartCap=pen.EndCap=System.Drawing.Drawing2D.LineCap.Round;
+                            pen.LineJoin=System.Drawing.Drawing2D.LineJoin.Round;
+                            graphics.DrawLines(pen,new[]{new PointF(8,16),new PointF(13.5f,22),new PointF(24,10)});
+                            checkPicture=RibbonPicture.FromImage(image);
+                        }
+                    }
+                    return checkPicture;
+                }
+                if(imageId!="InvoiceSearch") return null;
                 if(ribbonPicture==null) {
                     using(Stream source=typeof(Addin).Assembly.GetManifestResourceStream("EInvoiceViewer.InvoiceSearch.png")) {
-                        if(source==null) throw new InvalidDataException("Icona non disponibile.");
+                        if(source==null) throw new InvalidDataException("Symbol nicht verfügbar.");
                         using(Bitmap image=new Bitmap(source)) ribbonPicture=RibbonPicture.FromImage(image);
                     }
                 }
@@ -86,14 +171,17 @@ namespace EInvoiceViewer.OutlookClassic {
         }
         public void SetAnySender(object control,bool pressed) {
             try {using(RegistryKey key=Registry.CurrentUser.CreateSubKey(SettingsKey)) key.SetValue("AllowAnySender",pressed?1:0,RegistryValueKind.DWord);}
-            catch {MessageBox.Show("Impossibile salvare la preferenza.","e-Invoice Viewer");}
+            catch {MessageBox.Show("Einstellung konnte nicht gespeichert werden.",ProductInfo.Title);}
         }
-        public void OpenInvoice(object control) {
+        public void OpenInvoice(object control) {OpenSelectedInvoice(control,false);}
+        public void CheckInvoice(object control) {OpenSelectedInvoice(control,true);}
+        private void OpenSelectedInvoice(object control,bool checkOnOpen) {
             if(busy || application==null) return;
             busy=true;
             object context=null, item=null, selection=null;
             string temp=null;
             bool launched=false;
+            StatusTicket ticket=null;
             Diagnostics.Write("OpenInvoice enter");
             try {
                 // Use the clicked ribbon's context, not a global last-message cache.
@@ -104,38 +192,266 @@ namespace EInvoiceViewer.OutlookClassic {
                     if((int)((dynamic)selection).Count==1) item=((dynamic)selection).Item(1);
                 }
                 if(item==null || (int)((dynamic)item).Class!=43) {
-                    MessageBox.Show("Seleziona un solo messaggio di posta.","e-Invoice Viewer"); return;
+                    MessageBox.Show("Bitte genau eine E-Mail auswählen.",ProductInfo.Title); return;
                 }
+                string mailVersion=MailVersion(item);
                 temp=JobProtocol.CreateFolder();
-                InvoiceJob job=new InvoiceJob {AllowAnySender=GetAnySender(null)};
+                InvoiceJob job=new InvoiceJob {AllowAnySender=true,CheckOnOpen=checkOnOpen};
                 List<string> failures=new List<string>();
                 int budget=200;
                 long bytesRemaining=64L*1024*1024;
-                Collect(item,temp,job.AllowAnySender,false,0,ref budget,ref bytesRemaining,job.Attachments,failures);
+                var fingerprints=mailVersion==null ? null : new HashSet<string>(StringComparer.Ordinal);
+                Collect(item,temp,job.AllowAnySender,false,0,ref budget,ref bytesRemaining,job.Attachments,failures,fingerprints);
                 if(job.Attachments.Count==0) {
-                    string message="Nessuna fattura leggibile trovata. Il filtro consente solo mittenti dichiarati nel dominio pec.fatturapa.it; puoi ampliarlo dalla barra Fatture elettroniche.";
-                    if(failures.Count>0) message+="\n\nUno o più allegati non sono stati letti: "+String.Join("; ",failures.ToArray());
-                    MessageBox.Show(message,"e-Invoice Viewer"); return;
+                    string message="Keine passenden Anhänge gefunden. Unterstützte Dateitypen: XML, P7M, PDF und eingebettete Nachrichten.";
+                    if(failures.Count>0) message+="\n\nMindestens ein Anhang konnte nicht gelesen werden: "+String.Join("; ",failures.ToArray());
+                    MessageBox.Show(message,ProductInfo.Title); return;
                 }
                 string directory=Path.GetDirectoryName(typeof(Addin).Assembly.Location);
                 string exe=Path.Combine(directory,"OutlookPreview.exe");
-                if(!File.Exists(exe)) throw new FileNotFoundException("Visualizzatore non disponibile.");
+                if(!File.Exists(exe)) throw new FileNotFoundException("Vorschauprogramm nicht verfügbar.");
+                if(failures.Count>0) job.CheckOnOpen=false;
                 string manifest=JobProtocol.Write(temp,job);
-                Process process=Process.Start(new ProcessStartInfo(exe,"--job \""+manifest+"\"") {UseShellExecute=false,WorkingDirectory=directory});
-                if(process==null) throw new InvalidOperationException("Avvio non riuscito.");
-                process.Dispose();launched=true;
+                if(fingerprints!=null && fingerprints.Count>0 && mailVersion==MailVersion(item))
+                    ticket=StartTicket(mailVersion,fingerprints);
+                string args="--job \""+manifest+"\""+(ticket==null?"":" --status-token "+ticket.Pipe.Token.ToString("N"));
+                Process process=Process.Start(new ProcessStartInfo(exe,args) {UseShellExecute=false,WorkingDirectory=directory});
+                if(process==null) throw new InvalidOperationException("Vorschau konnte nicht gestartet werden.");
+                if(ticket==null) process.Dispose();
+                else {ticket.Pipe.Expect(process.Id);ticket.Process=process;runningChecks.Add(ticket);}
+                launched=true;
                 Diagnostics.Write("viewer launched");
-                if(failures.Count>0) MessageBox.Show("Alcuni allegati non sono stati letti: "+String.Join("; ",failures.ToArray()),"e-Invoice Viewer");
+                if(failures.Count>0) MessageBox.Show("Einige Anhänge konnten nicht gelesen werden: "+String.Join("; ",failures.ToArray())+
+                    (checkOnOpen?"\n\nBitte den gewünschten Anhang im Viewer wählen und „Rechnung prüfen“ klicken.":""),ProductInfo.Title);
             } catch(Exception error) {
                 Diagnostics.Write("OpenInvoice failed",error);
-                MessageBox.Show("Impossibile leggere il messaggio. Verifica che sia selezionata una sola email e che gli allegati siano disponibili localmente.","e-Invoice Viewer");
+                MessageBox.Show("Die Nachricht konnte nicht gelesen werden. Bitte eine einzelne E-Mail mit lokal verfügbaren Anhängen auswählen.",ProductInfo.Title);
             } finally {
                 Release(selection); Release(item); Release(context);
+                if(!launched && ticket!=null) ticket.Dispose();
                 if(!launched && temp!=null) JobProtocol.Clean(temp);
                 busy=false;Diagnostics.Write("OpenInvoice exit");
             }
         }
-        private void Collect(object item,string temp,bool any,bool containerMatches,int depth,ref int budget,ref long bytesRemaining,List<InvoiceJobAttachment> attachmentsToOpen,List<string> failures) {
+        // Outlook PIA ExplorerEvents_10 and InspectorEvents_10, no additional interop DLL needed.
+        private static readonly Guid ExplorerEvents=new Guid("0006300F-0000-0000-C000-000000000046");
+        private static readonly Guid InspectorEvents=new Guid("0006302A-0000-0000-C000-000000000046");
+        private sealed class StatusWindow {
+            internal object Context;
+            internal Guid Events;
+            internal Action Change,Close;
+            internal int ChangeId;
+        }
+        private readonly List<StatusWindow> statusWindows=new List<StatusWindow>();
+        private readonly List<object> statusRibbons=new List<object>();
+        public void LoadStatusRibbon(object ribbon) {
+            if(ribbon==null || statusRibbons.Count>=12 || statusRibbons.Contains(ribbon)) return;
+            statusRibbons.Add(ribbon);
+        }
+        private bool WatchWindow(object context,bool explorer,out bool ownsContext) {
+            ownsContext=false;
+            foreach(var tracked in statusWindows) if(ReferenceEquals(tracked.Context,context)) return true;
+            if(context==null || !Marshal.IsComObject(context) || statusWindows.Count>=12 || statusRibbons.Count==0) return false;
+            var w=new StatusWindow {Context=context,Events=explorer ? ExplorerEvents : InspectorEvents,ChangeId=explorer ? 61447 : 61441};
+            w.Change=RefreshStatus;
+            w.Close=()=>Unwatch(w);
+            try {
+                ComEventsHelper.Combine(context,w.Events,w.ChangeId,w.Change);
+                try {ComEventsHelper.Combine(context,w.Events,61448,w.Close);}
+                catch {ComEventsHelper.Remove(context,w.Events,w.ChangeId,w.Change); throw;}
+                statusWindows.Add(w);ownsContext=true;
+                return true;
+            } catch(Exception error) {Diagnostics.Write("Outlook status subscription unavailable",error);return false;}
+        }
+        private void Unwatch(StatusWindow w) {
+            statusWindows.Remove(w);
+            try {ComEventsHelper.Remove(w.Context,w.Events,w.ChangeId,w.Change);} catch {}
+            try {ComEventsHelper.Remove(w.Context,w.Events,61448,w.Close);} catch {}
+            Release(w.Context);w.Context=null;
+        }
+        private bool refreshingStatus;
+        private void RefreshStatus() {
+            if(refreshingStatus) return;
+            refreshingStatus=true;
+            try {
+                foreach(object ribbon in statusRibbons.ToArray()) {
+                    try {((dynamic)ribbon).InvalidateControl("beeInvoiceStatus");}
+                    catch {statusRibbons.Remove(ribbon);}
+                }
+            } finally {refreshingStatus=false;}
+        }
+        private void StopStatus() {
+            if(statusTimer!=null) {statusTimer.Stop();statusTimer.Dispose();statusTimer=null;}
+            foreach(var w in statusWindows.ToArray()) Unwatch(w);
+            statusRibbons.Clear();
+            foreach(var ticket in runningChecks) ticket.Dispose();
+            runningChecks.Clear(); knownChecks.Clear();
+        }
+        private StatusTicket StartTicket(string mailVersion,HashSet<string> fingerprints) {
+            if(runningChecks.Count>=4) return null;
+            var ticket=new StatusTicket {MailVersion=mailVersion,Fingerprints=fingerprints};
+            try {
+                ticket.Pipe=new OutlookStatusPipe((fingerprint,status)=>{
+                    // Bound both the number of sessions and the messages pending per session.
+                    if(ticket.Incoming.Count<32 && ticket.Fingerprints.Contains(fingerprint))
+                        ticket.Incoming.Enqueue(new KeyValuePair<string,byte>(fingerprint,status));
+                });
+                if(statusTimer==null) {
+                    statusTimer=new Timer {Interval=500};
+                    statusTimer.Tick+=(sender,args)=>ApplyCheckResults();
+                }
+                statusTimer.Start();
+                return ticket;
+            } catch(Exception error) {ticket.Dispose();Diagnostics.Write("Outlook status unavailable",error);return null;}
+        }
+        private void ApplyCheckResults() {
+            bool changed=false;
+            DateTime now=DateTime.UtcNow;
+            for(int i=runningChecks.Count-1;i>=0;i--) {
+                StatusTicket ticket=runningChecks[i];
+                KeyValuePair<string,byte> value;
+                while(ticket.Incoming.TryDequeue(out value)) {
+                    ticket.Results[value.Key]=value.Value;
+                    if(knownChecks.Count>=32 && !knownChecks.ContainsKey(ticket.MailVersion))
+                        foreach(string key in new List<string>(knownChecks.Keys)) {knownChecks.Remove(key);break;}
+                    knownChecks[ticket.MailVersion]=ticket;
+                    changed=true;
+                }
+                bool done=now>=ticket.Expires;
+                try {done|=ticket.Process.HasExited;} catch {done=true;}
+                if(done) {runningChecks.RemoveAt(i);ticket.Dispose();}
+            }
+            foreach(string key in new List<string>(knownChecks.Keys)) {
+                if(now>=knownChecks[key].Expires) {knownChecks.Remove(key);changed=true;}
+            }
+            if(changed) RefreshStatus();
+            if(runningChecks.Count==0 && knownChecks.Count==0) statusTimer.Stop();
+        }
+        private static object RibbonItem(object context,out bool explorer) {
+            explorer=false;
+            if(context==null) return null;
+            try {return ((dynamic)context).CurrentItem;}
+            catch {
+                explorer=true;
+                object selection=null;
+                try {
+                    selection=((dynamic)context).Selection;
+                    return (int)((dynamic)selection).Count==1 ? ((dynamic)selection).Item(1) : null;
+                } finally {Release(selection);}
+            }
+        }
+        private static string MailVersion(object item) {
+            object folder=null, props=null;
+            try {
+                if(item==null || (int)((dynamic)item).Class!=43 || !(bool)((dynamic)item).Saved) return null;
+                string entry=(string)((dynamic)item).EntryID;
+                folder=((dynamic)item).Parent;
+                string store=(string)((dynamic)folder).StoreID;
+                props=((dynamic)item).PropertyAccessor;
+                var version=(byte[])((dynamic)props).GetProperty(ChangeKeyProperty);
+                if(String.IsNullOrEmpty(entry) || String.IsNullOrEmpty(store) || version==null || version.Length<17 || version.Length>24) return null;
+                return store+"\u001f"+entry+"\u001f"+Convert.ToBase64String(version);
+            } catch {return null;} finally {Release(props);Release(folder);}
+        }
+        public string GetInvoiceStatus(object control) {
+            object context=null,item=null;
+            bool retainedContext=false;
+            try {
+                context=((dynamic)control).Context;
+                bool explorer;
+                item=RibbonItem(context,out explorer);
+                bool watching=WatchWindow(context,explorer,out retainedContext);
+                if(item==null || (int)((dynamic)item).Class!=43) return "Keine einzelne E-Mail ausgewählt";
+                if(!watching) return OutlookCheckStatus.Label(OutlookCheckStatus.NotChecked);
+                string key=MailVersion(item);
+                StatusTicket ticket;
+                return key!=null && knownChecks.TryGetValue(key,out ticket) ?
+                    OutlookCheckStatus.MailLabel(OutlookCheckStatus.Aggregate(ticket.Results.Values),ticket.Fingerprints.Count) :
+                    OutlookCheckStatus.Label(OutlookCheckStatus.NotChecked);
+            } catch {return OutlookCheckStatus.Label(OutlookCheckStatus.NotChecked);}
+            finally {Release(item);if(!retainedContext) Release(context);}
+        }
+        private static bool MayWriteNote(object item) {
+            object props=null, attachments=null;
+            try {
+                if(!String.Equals((string)((dynamic)item).MessageClass,"IPM.Note",StringComparison.Ordinal) ||
+                    (int)((dynamic)item).BodyFormat!=1 || (int)((dynamic)item).Permission!=0 ||
+                    !(bool)((dynamic)item).Saved || !(bool)((dynamic)item).Sent) return false;
+                props=((dynamic)item).PropertyAccessor;
+                // PidTagAccess MAPI_ACCESS_MODIFY.
+                if(((int)((dynamic)props).GetProperty(AccessProperty)&1)==0) return false;
+                // Refuse MIME signature/protection markers as well as dedicated Outlook classes.
+                string headers="";
+                try {headers=(string)((dynamic)props).GetProperty("http://schemas.microsoft.com/mapi/proptag/0x007D001F");}
+                catch(COMException error) {if(unchecked((uint)error.HResult)!=0x8004010F) return false;}
+                if(headers!=null && (headers.IndexOf("multipart/signed",StringComparison.OrdinalIgnoreCase)>=0 ||
+                    headers.IndexOf("pkcs7",StringComparison.OrdinalIgnoreCase)>=0 ||
+                    headers.IndexOf("pgp-signature",StringComparison.OrdinalIgnoreCase)>=0)) return false;
+                attachments=((dynamic)item).Attachments;
+                int count=(int)((dynamic)attachments).Count;
+                if(count>200) return false;
+                for(int i=1;i<=count;i++) {
+                    object a=null;
+                    try {
+                        a=((dynamic)attachments).Item(i);
+                        string name=(string)((dynamic)a).FileName ?? "";
+                        if(name.EndsWith(".p7s",StringComparison.OrdinalIgnoreCase) || name.Equals("smime.p7m",StringComparison.OrdinalIgnoreCase))
+                            return false;
+                    } finally {Release(a);}
+                }
+                return true;
+            } catch {return false;} finally {Release(attachments);Release(props);}
+        }
+        public void CopyInvoiceNote(object control) {InvoiceNote(control,false);}
+        public void SaveInvoiceNote(object control) {InvoiceNote(control,true);}
+        private void InvoiceNote(object control,bool save) {
+            if(busy || application==null) return;
+            busy=true;
+            object context=null,item=null;
+            try {
+                context=((dynamic)control).Context;
+                bool explorer;
+                item=RibbonItem(context,out explorer);
+                string key=MailVersion(item);
+                StatusTicket ticket;
+                if(key==null || !knownChecks.TryGetValue(key,out ticket) || ticket.Results.Count!=1 || ticket.Fingerprints.Count!=1) {
+                    MessageBox.Show("Bitte genau einen direkten Rechnungsanhang der unveränderten E-Mail zuerst prüfen.",ProductInfo.Title);
+                    return;
+                }
+                string note=OutlookCheckStatus.Note(OutlookCheckStatus.Aggregate(ticket.Results.Values));
+                if(note==null) {MessageBox.Show("Es liegt kein formales Prüfergebnis zum Vermerken vor.",ProductInfo.Title);return;}
+                if(!save) {Clipboard.SetText(note.TrimEnd());return;}
+                if(!MayWriteNote(item)) {
+                    MessageBox.Show("Der Vermerk kann nur in eine normale, ungeschützte und bearbeitbare Nur-Text-E-Mail geschrieben werden. Für andere Formate: Prüfvermerk kopieren.",ProductInfo.Title);
+                    return;
+                }
+                if(MessageBox.Show("Prüfvermerk oben in diese E-Mail schreiben? Die Änderung kann mit dem Postfach synchronisiert werden. Anhänge bleiben unverändert. Es wird nichts gesendet.",
+                    ProductInfo.Title,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+                Release(item);item=null;
+                item=RibbonItem(context,out explorer);
+                if(key!=MailVersion(item) || !MayWriteNote(item)) {
+                    MessageBox.Show("E-Mail oder Auswahl wurde geändert. Es wurde nichts gespeichert.",ProductInfo.Title);return;
+                }
+                string original=(string)((dynamic)item).Body ?? "";
+                if(original.IndexOf(OutlookCheckStatus.Marker,StringComparison.Ordinal)>=0) {
+                    MessageBox.Show("Diese E-Mail enthält bereits einen Prüfvermerk. Es wurde nichts geändert.",ProductInfo.Title);return;
+                }
+                ((dynamic)item).Body=note+original;
+                try {((dynamic)item).Save();}
+                catch {
+                    // Do not save again or overwrite a concurrent remote modification.
+                    try {((dynamic)item).Body=original;} catch {}
+                    throw;
+                }
+                knownChecks.Remove(key);
+                RefreshStatus();
+                MessageBox.Show("Prüfvermerk gespeichert. Es wurde nichts gesendet.",ProductInfo.Title);
+            } catch(Exception error) {
+                Diagnostics.Write("Outlook invoice note unavailable",error);
+                MessageBox.Show("Prüfvermerk konnte nicht übernommen werden. Bitte prüfen, ob Outlook Änderungen übernommen hat.",ProductInfo.Title);
+            } finally {Release(item);Release(context);busy=false;}
+        }
+        private void Collect(object item,string temp,bool any,bool containerMatches,int depth,ref int budget,ref long bytesRemaining,List<InvoiceJobAttachment> attachmentsToOpen,List<string> failures,HashSet<string> fingerprints) {
             if(depth>4 || budget<=0) return;
             string sender="";
             try {sender=(string)((dynamic)item).SenderEmailAddress;}
@@ -161,7 +477,7 @@ namespace EInvoiceViewer.OutlookClassic {
                         bool nested=embedded || (name!=null && name.EndsWith(".eml",StringComparison.OrdinalIgnoreCase));
                         if(!nested && !(MailPolicy.IsInvoiceName(name) && (any||trusted||containerMatches))) continue;
                         int max=nested ? MailPolicy.MaxMessage : MailPolicy.MaxFile;
-                        if((int)((dynamic)attachment).Size>max) {failures.Add("file oltre il limite");continue;}
+                        if((int)((dynamic)attachment).Size>max) {failures.Add("Datei überschreitet das Größenlimit");continue;}
                         string path=Path.Combine(temp,Guid.NewGuid().ToString("N")+(embedded?".msg":".bin"));
                         ((dynamic)attachment).SaveAsFile(path);
                         long length=new FileInfo(path).Length;
@@ -171,14 +487,18 @@ namespace EInvoiceViewer.OutlookClassic {
                             object session=((dynamic)application).Session, inner=null;
                             try {
                                 inner=((dynamic)session).OpenSharedItem(path);
-                                if((int)((dynamic)inner).Class==43) Collect(inner,temp,any,containerMatches||trusted,depth+1,ref budget,ref bytesRemaining,attachmentsToOpen,failures);
+                                if((int)((dynamic)inner).Class==43) Collect(inner,temp,any,containerMatches||trusted,depth+1,ref budget,ref bytesRemaining,attachmentsToOpen,failures,null);
                             } finally {Release(inner);Release(session);}
                         } else {
+                            if(depth==0 && !nested && fingerprints!=null) {
+                                try {using(var snapshot=File.OpenRead(path)) fingerprints.Add(OutlookCheckStatus.Fingerprint(snapshot));}
+                                catch(Exception error) {Diagnostics.Write("attachment fingerprint failed",error);}
+                            }
                             attachmentsToOpen.Add(new InvoiceJobAttachment {
                                 File=Path.GetFileName(path),Name=name,Eml=nested,SenderMatches=trusted,ContainerSenderMatches=containerMatches
                             });
                         }
-                    } catch {if(failures.Count<8) failures.Add("contenuto non supportato o malformato");}
+                    } catch {if(failures.Count<8) failures.Add("Anhang nicht lesbar oder nicht unterstützt");}
                     finally {Release(attachment);}
                 }
             } finally {Release(attachments);}
