@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 KOSIT = "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8"
+FNFE = "85efcfbe1d6022501ba4a939586cc9cc92bb91e1c0fc1e707976e2208b905e34"
 CEN = {
     "UBL": "bf02a0e3f6cbe692a4a28e70be7bdcaded5612b4169b543e13d6cb4f33c29e92",
     "CII": "e5f3235824b6b38454b1d54cf3f14e01efb5b33971fbefc4e64997d0ef619e89",
@@ -67,7 +68,8 @@ def main():
     cli.add_argument("--kosit",type=Path,required=True)
     cli.add_argument("--cen-ubl",type=Path,required=True)
     cli.add_argument("--cen-cii",type=Path,required=True)
-    cli.add_argument("--ferd",type=Path)
+    cli.add_argument("--fnfe",type=Path,help="Public FNFE France_RFE 1.4.0.03 ZIP; three base profiles only")
+    cli.add_argument("--ferd",type=Path,help="Locally obtained FeRD 2.5.2 ZIP, all five profiles")
     cli.add_argument("--ferd-sha256")
     cli.add_argument("--out",type=Path,required=True)
     args = cli.parse_args()
@@ -103,7 +105,7 @@ def main():
             with verified(getattr(args,"cen_"+source),CEN[syntax]) as current:
                 add(current,f"schematron/preprocessed/EN16931-{syntax}-validation-preprocessed.sch","EN16931",syntax,"1.3.17","reference-not-active")
     for profile in PROFILES:
-        if not args.ferd:
+        if not args.ferd and (not args.fnfe or profile not in ("EXTENDED","EN16931","BASIC WL")):
             matrix.append(("Factur-X "+profile,"CII","1.09.2","not-inventoried-no-official-archive","","",""))
     if args.ferd:
         with verified(args.ferd,args.ferd_sha256 or "") as pkg:
@@ -118,7 +120,19 @@ def main():
             for profile, members in groups.items():
                 if len(members) != 1:
                     raise ValueError(f"Expected one official Schematron for {profile}; found {members}")
+                root = parse(pkg,members[0])
+                title = root.findtext(SCH+"title",default="")
+                if "1.09.2" not in title:
+                    raise ValueError(f"Not the supported FeRD reference version: {members[0]}: {title}")
                 add(pkg,members[0],"Factur-X "+profile,"CII","1.09.2","reference-runtime-not-verified")
+    elif args.fnfe:
+        with verified(args.fnfe,FNFE) as pkg:
+            for profile,folder,suffix in (("BASIC WL","BASICWL","BASIC-WL"),("EN16931","EN16931","EN16931"),("EXTENDED","EXTENDED","EXTENDED")):
+                path = f"/FNFE_RFE_INVOICE/Factur-X/{folder}/schematron/FACTUR-X_{suffix}.sch"
+                matches = [f for f in pkg.namelist() if f.endswith(path)]
+                if len(matches) != 1:
+                    raise ValueError("Missing or repeated FNFE base-profile source: "+path)
+                add(pkg,matches[0],"Factur-X "+profile,"CII","1.09.2","fnfe-base-rules-reference-not-active")
     columns = [
         ("catalog.csv",("standard","syntax","version","member","position","kind","rule_id","severity_raw","context","test"),rows),
         ("coverage.csv",("standard","syntax","version","status","conditions","distinct_rule_ids","member"),matrix),
