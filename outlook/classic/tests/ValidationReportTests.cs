@@ -15,7 +15,48 @@ internal static class ValidationReportTests {
         if(report.Status!=status || (detail!=null && !report.Text.Contains(detail)))
             throw new Exception("Unexpected report: "+report.Text);
     }
+    private static void RejectRules(string source,string destination,string manifest) {
+        try {
+            KositRuleFiles.CopyRules(source,destination,manifest);
+            throw new Exception("Accepted a changed rules package.");
+        } catch(InvalidDataException) {}
+    }
+    private static void TestRules() {
+        string root=Path.Combine(Path.GetTempPath(),"test-kosit-rules-"+Guid.NewGuid().ToString("N"));
+        string input=Path.Combine(root,"input");
+        string file=Path.Combine(input,"resources","rule.xsl");
+        const string manifest="7369949b47ef2c6ba26fbbee659cedc76123a75c17d321a52d8d1ef35e948042|4|resources/rule.xsl";
+        try {
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            File.WriteAllText(file,"rule",new UTF8Encoding(false));
+            string good=Path.Combine(root,"good");
+            KositRuleFiles.CopyRules(input,good,manifest);
+            if(File.ReadAllText(Path.Combine(good,"resources","rule.xsl"))!="rule")
+                throw new Exception("Wrong staged content.");
+            File.WriteAllText(file,"fake",new UTF8Encoding(false));
+            RejectRules(input,Path.Combine(root,"changed"),manifest);
+            File.WriteAllText(file,"rule",new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(input,"unexpected.xml"),"unexpected");
+            RejectRules(input,Path.Combine(root,"extra"),manifest);
+            File.Delete(Path.Combine(input,"unexpected.xml"));
+            Directory.CreateDirectory(Path.Combine(input,"extra"));
+            RejectRules(input,Path.Combine(root,"extra directory"),manifest);
+            Directory.Delete(Path.Combine(input,"extra"));
+            File.Delete(file);
+            RejectRules(input,Path.Combine(root,"missing"),manifest);
+            string official=Environment.GetEnvironmentVariable("KOSIT_TEST_RULES");
+            if(!String.IsNullOrEmpty(official)) {
+                string staged=Path.Combine(root,"official");
+                KositRuleFiles.CopyRules(official,staged);
+                if(Directory.GetFiles(staged,"*",SearchOption.AllDirectories).Length!=97)
+                    throw new Exception("Wrong number of staged official files.");
+                Console.WriteLine("Official KoSIT rule archive: verified all 97 files in staged snapshot.");
+            }
+        } finally { Directory.Delete(root,true); }
+        Console.WriteLine("5 KoSIT package snapshot checks passed (exact, changed, extra file, extra directory, missing).");
+    }
     internal static void Run(string[] args) {
+        TestRules();
         const string head="<report xmlns='http://www.xoev.de/de/validator/varl/1'>";
         Expect(From(head+"<scenarioMatched/><assessment><accept/></assessment></report>",false),CheckStatus.Valid);
         Expect(From(head+"<scenarioMatched><validationStepResult><message code='BR-DE-15' level='error'>Käuferreferenz fehlt</message></validationStepResult></scenarioMatched><assessment><reject/></assessment></report>",false),CheckStatus.Invalid,"BR-DE-15");

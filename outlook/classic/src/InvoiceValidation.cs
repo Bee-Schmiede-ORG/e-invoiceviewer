@@ -2,7 +2,6 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using System.Xml;
@@ -85,11 +84,6 @@ namespace EInvoiceViewer.OutlookClassic {
             if(detail.Length==0) detail.Append(status==CheckStatus.Technical ? "Kein eindeutiges offizielles Prüfergebnis bzw. kein passendes Szenario." : "Der Bericht enthält keine zusätzlichen Meldungen.");
             return new CheckReport(status,profile,detail.ToString());
         }
-        private static bool HashMatches(string path,string expected) {
-            if(!File.Exists(path) || new FileInfo(path).Length>150*1024*1024) return false;
-            using(var stream=File.OpenRead(path)) using(var hash=SHA256.Create())
-                return String.Equals(BitConverter.ToString(hash.ComputeHash(stream)).Replace("-",""),expected,StringComparison.OrdinalIgnoreCase);
-        }
         private static string Quote(string value) {
             if(value.IndexOf('"')>=0) throw new InvalidDataException("Ungültiger lokaler Werkzeugpfad.");
             return "\""+value.TrimEnd('\\')+"\"";
@@ -112,19 +106,26 @@ namespace EInvoiceViewer.OutlookClassic {
             // Invoice documents are already parsed with DTD prohibited. Reject caller-supplied external hints as well.
             if(invoice==null || invoice.SelectSingleNode("//processing-instruction('xml-stylesheet') | //@*[namespace-uri()='http://www.w3.org/2001/XMLSchema-instance' and (local-name()='schemaLocation' or local-name()='noNamespaceSchemaLocation')]")!=null)
                 return new CheckReport(CheckStatus.Technical,profile,"Das XML enthält externe Verarbeitungs- oder Schemahinweise. Diese werden nicht ausgeführt.");
-            string tool=ToolDirectory, rules=Path.Combine(tool,"XRechnung");
-            string jar=Path.Combine(tool,"validator-1.6.3-standalone.jar");
-            string sha="799e64befca97d4080e03608c80b85dd5a5ecc5f4ae4f35d1116ec2855b9a7c9";
-            string scenarios=Path.Combine(rules,"scenarios.xml");
+            string tool=ToolDirectory;
             string javaHome=Environment.GetEnvironmentVariable("JAVA_HOME");
             string java=String.IsNullOrWhiteSpace(javaHome) || !Path.IsPathRooted(javaHome) || javaHome.StartsWith(@"\\",StringComparison.Ordinal)
                 ? null : Path.Combine(javaHome,"bin","java.exe");
-            if(java==null || !File.Exists(java) || !HashMatches(jar,sha) ||
-               !HashMatches(scenarios,"3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0"))
-                return new CheckReport(CheckStatus.Technical,profile,"Optionale lokale Prüfwerkzeuge fehlen oder stimmen nicht mit der freigegebenen Version überein. Siehe Installationsanleitung. Die Anzeige bleibt verfügbar.");
+            if(java==null || !File.Exists(java))
+                return new CheckReport(CheckStatus.Technical,profile,"Java für die optionale lokale XRechnung-Prüfung fehlt. Siehe Installationsanleitung.");
             string temp=Path.Combine(Path.GetTempPath(),"beeschmiede-validation-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temp);
             try {
+                string rules=Path.Combine(temp,"XRechnung");
+                string jar=Path.Combine(temp,KositRuleFiles.JarName);
+                try {
+                    KositRuleFiles.CopyRules(Path.Combine(tool,"XRechnung"),rules);
+                    KositRuleFiles.CopyJar(tool,jar);
+                } catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is InvalidDataException) {
+                    Diagnostics.Write("local validation package rejected",error);
+                    return new CheckReport(CheckStatus.Technical,profile,
+                        "Das offizielle lokale KoSIT-Paket fehlt, ist nicht zugänglich oder weicht vom freigegebenen Original ab. Es wurde nichts ausgeführt.");
+                }
+                string scenarios=Path.Combine(rules,"scenarios.xml");
                 string input=Path.Combine(temp,"rechnung.xml");
                 File.WriteAllBytes(input,original);
                 var start=new ProcessStartInfo(java) {UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=temp,
