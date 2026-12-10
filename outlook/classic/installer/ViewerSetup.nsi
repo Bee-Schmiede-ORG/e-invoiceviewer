@@ -104,7 +104,10 @@ Section "Outlook-Viewer (Pflicht)" SecViewer
   CreateShortCut "$SMPROGRAMS\BEE-SCHMIEDE Outlook-Einrichtung.lnk" "$INSTDIR\OutlookSetup.exe" "--manage"
 SectionEnd
 
-Section "Lokale Rechnungsprüfung (Java 21, KoSIT, veraPDF)" SecValidation
+Section "Lokale Rechnungsprüfung (Java 21, KoSIT, veraPDF, ZUGFeRD)" SecValidation
+  DetailPrint "Installiere ZUGFeRD 2.5.2 Regelpaket..."
+  SetOutPath "$LOCALAPPDATA\BeeSchmiede\EInvoiceViewer\Validation\Factur-X"
+  File "../../../tools/ZUGFeRD_2.5.2_DE.zip"
   DetailPrint "Prüfe und lade Werkzeuge für lokale Rechnungsprüfung..."
   ClearErrors
   ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\EnsureDependencies.ps1" -Mode validation' $0

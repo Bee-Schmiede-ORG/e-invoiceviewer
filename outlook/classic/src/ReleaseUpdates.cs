@@ -102,7 +102,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 string shaText=await DownloadTextAsync(http,shaUrl,4096,token).ConfigureAwait(false);
                 string expected=ExtractSha256(shaText);
                 if(expected==null) throw new IOException("Die SHA-256-Prüfsumme des Updates fehlt oder ist ungültig.");
-                await DownloadFileAsync(http,exeUrl,exePath,50*1024*1024,token).ConfigureAwait(false);
+                await DownloadFileAsync(http,exeUrl,exePath,100*1024*1024,token).ConfigureAwait(false);
                 string actual=ComputeSha256(exePath);
                 if(!String.Equals(actual,expected,StringComparison.OrdinalIgnoreCase)) {
                     try {File.Delete(exePath);} catch {}
