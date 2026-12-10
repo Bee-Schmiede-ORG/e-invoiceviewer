@@ -164,7 +164,7 @@ internal static class InvoiceEngineTests {
                     string markup=(string)method.Invoke(addin,new object[]{context});
                     XmlDocument ribbon=new XmlDocument(); ribbon.LoadXml(markup);
                     Check(ribbon.GetElementsByTagName("button","http://schemas.microsoft.com/office/2009/07/customui").Count==1,"ribbon button");
-                    Check(markup.Contains("OpenInvoice") && markup.Contains("Consenti qualsiasi mittente"),"callbacks");
+                    Check(markup.Contains("OpenInvoice") && markup.Contains("Rechnung anzeigen") && !markup.Contains("Consenti qualsiasi mittente"),"callbacks");
                 }
                 Check(method.Invoke(addin,new object[]{"Microsoft.Outlook.Mail.Compose"})==null,"compose should be excluded");
             });
