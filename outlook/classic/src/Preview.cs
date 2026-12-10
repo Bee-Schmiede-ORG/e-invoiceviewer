@@ -6,6 +6,8 @@ using System.Windows.Forms;
 namespace EInvoiceViewer.OutlookClassic {
     internal static class Preview {
         [STAThread] private static int Main(string[] args) {
+            int workerStatus;
+            if(BoundedPdfWorker.TryRun(args,out workerStatus)) return workerStatus;
             try {
                 bool jobMode=args.Length>=2 && args[0]=="--job";
                 bool renderOnly=(args.Length==3 && args[1]=="--render") || (jobMode && args.Length==4 && args[2]=="--render");

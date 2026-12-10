@@ -104,32 +104,33 @@ namespace EInvoiceViewer.OutlookClassic {
             return text.ToString();
         }
         internal static CheckReport Run(byte[] original,bool hybrid,XmlDocument invoice) {
-            string profile=hybrid?MustangProfile:KositProfile;
+            if(hybrid) return new CheckReport(CheckStatus.NotChecked,"ZUGFeRD / Factur-X",
+                "Die Hybrid-PDF-Validierung ist in dieser Version nicht freigegeben. Anzeige, Speichern und Druck bleiben verfügbar.");
+            string profile=KositProfile;
             if(original==null || original.Length==0 || original.Length>20*1024*1024)
                 return new CheckReport(CheckStatus.Technical,profile,"Originaldatei fehlt oder überschreitet das Größenlimit.");
             // Invoice documents are already parsed with DTD prohibited. Reject caller-supplied external hints as well.
             if(invoice==null || invoice.SelectSingleNode("//processing-instruction('xml-stylesheet') | //@*[namespace-uri()='http://www.w3.org/2001/XMLSchema-instance' and (local-name()='schemaLocation' or local-name()='noNamespaceSchemaLocation')]")!=null)
                 return new CheckReport(CheckStatus.Technical,profile,"Das XML enthält externe Verarbeitungs- oder Schemahinweise. Diese werden nicht ausgeführt.");
             string tool=ToolDirectory, rules=Path.Combine(tool,"XRechnung");
-            string jar=Path.Combine(tool,hybrid?"Mustang-CLI-2.26.0.jar":"validator-1.6.3-standalone.jar");
-            string sha=hybrid?"42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736":"799e64befca97d4080e03608c80b85dd5a5ecc5f4ae4f35d1116ec2855b9a7c9";
+            string jar=Path.Combine(tool,"validator-1.6.3-standalone.jar");
+            string sha="799e64befca97d4080e03608c80b85dd5a5ecc5f4ae4f35d1116ec2855b9a7c9";
             string scenarios=Path.Combine(rules,"scenarios.xml");
             string javaHome=Environment.GetEnvironmentVariable("JAVA_HOME");
             string java=String.IsNullOrWhiteSpace(javaHome) || !Path.IsPathRooted(javaHome) || javaHome.StartsWith(@"\\",StringComparison.Ordinal)
                 ? null : Path.Combine(javaHome,"bin","java.exe");
             if(java==null || !File.Exists(java) || !HashMatches(jar,sha) ||
-               (!hybrid && !HashMatches(scenarios,"3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0")))
+               !HashMatches(scenarios,"3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0"))
                 return new CheckReport(CheckStatus.Technical,profile,"Optionale lokale Prüfwerkzeuge fehlen oder stimmen nicht mit der freigegebenen Version überein. Siehe Installationsanleitung. Die Anzeige bleibt verfügbar.");
             string temp=Path.Combine(Path.GetTempPath(),"beeschmiede-validation-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temp);
             try {
-                string input=Path.Combine(temp,hybrid?"rechnung.pdf":"rechnung.xml");
+                string input=Path.Combine(temp,"rechnung.xml");
                 File.WriteAllBytes(input,original);
                 var start=new ProcessStartInfo(java) {UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=temp,
                     RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8,
                     Arguments="-Dfile.encoding=UTF-8 -Djavax.xml.accessExternalDTD= -Djavax.xml.accessExternalSchema=file -Djavax.xml.accessExternalStylesheet=file -Xmx384m -jar "+Quote(jar)+
-                        (hybrid?" --action validate --source "+Quote(input)+" --no-notices --disable-file-logging":
-                        " -s "+Quote(scenarios)+" -r "+Quote(rules)+" -o "+Quote(temp)+" "+Quote(input))};
+                        " -s "+Quote(scenarios)+" -r "+Quote(rules)+" -o "+Quote(temp)+" "+Quote(input)};
                 foreach(string key in new[]{"JAVA_TOOL_OPTIONS","JDK_JAVA_OPTIONS","_JAVA_OPTIONS","CLASSPATH"}) start.EnvironmentVariables.Remove(key);
                 using(var process=Process.Start(start)) {
                     var output=Task.Run(()=>ReadOutput(process.StandardOutput));
@@ -139,8 +140,6 @@ namespace EInvoiceViewer.OutlookClassic {
                         return new CheckReport(CheckStatus.Technical,profile,"Zeitlimit der lokalen Validierung überschritten.");
                     }
                     if(!Task.WaitAll(new Task[]{output,errors},3000)) return new CheckReport(CheckStatus.Technical,profile,"Validator-Ausgabe konnte nicht abgeschlossen werden.");
-                    if(hybrid) using(var source=new MemoryStream(Encoding.UTF8.GetBytes(output.Result.TrimStart())))
-                        return Interpret(ReadSafe(source),true);
                     string report=Path.Combine(temp,"rechnung-report.xml");
                     if(!File.Exists(report) || new FileInfo(report).Length>ReportLimit)
                         return new CheckReport(CheckStatus.Technical,profile,"Kein vollständiger Prüfbericht erhalten.");

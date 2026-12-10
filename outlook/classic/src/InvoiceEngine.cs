@@ -42,7 +42,7 @@ namespace EInvoiceViewer.OutlookClassic {
             if (bytes.Length > MaxFile) throw new InvalidDataException("Rechnung größer als 20 MiB.");
             byte[] originalBytes = bytes;
             byte[] originalPdf = name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? bytes : null;
-            if (originalPdf != null) bytes = HybridInvoice.Extract(originalPdf);
+            if (originalPdf != null) bytes = BoundedPdfWorker.ExtractXml(originalPdf);
             if (name.EndsWith(".p7m", StringComparison.OrdinalIgnoreCase)) {
                 // Decode the CMS envelope only. Deliberately do not call CheckSignature.
                 SignedCms cms = new SignedCms();

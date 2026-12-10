@@ -25,7 +25,8 @@ internal static class ValidationReportTests {
         Expect(From("<validation><xml/><summary status='valid'/></validation>",true),CheckStatus.Technical);
         try {From("<!DOCTYPE report><report/>",false);throw new Exception("Accepted a DTD");}
         catch(System.Xml.XmlException) {}
-        Console.WriteLine("7 validation report classification checks passed");
+        Expect(InvoiceValidation.Run(null,true,null),CheckStatus.NotChecked,"nicht freigegeben");
+        Console.WriteLine("8 validation report / release policy checks passed");
         foreach(string arg in args) {
             var fields=arg.Split(new[]{'='},3);
             using(var src=File.OpenRead(fields[2]))
