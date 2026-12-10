@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("e-Invoice Viewer for classic Outlook")]
+[assembly: AssemblyTitle(EInvoiceViewer.OutlookClassic.ProductInfo.Title)]
 [assembly: AssemblyVersion(EInvoiceViewer.OutlookClassic.ProductInfo.Version+".0")]
 [assembly: ComVisible(false)]
 
@@ -85,7 +85,7 @@ namespace EInvoiceViewer.OutlookClassic {
         }
         public void SetAnySender(object control,bool pressed) {
             try {using(RegistryKey key=Registry.CurrentUser.CreateSubKey(SettingsKey)) key.SetValue("AllowAnySender",pressed?1:0,RegistryValueKind.DWord);}
-            catch {MessageBox.Show("Einstellung konnte nicht gespeichert werden.","e-Invoice Viewer");}
+            catch {MessageBox.Show("Einstellung konnte nicht gespeichert werden.",ProductInfo.Title);}
         }
         public void OpenInvoice(object control) {
             if(busy || application==null) return;
@@ -103,7 +103,7 @@ namespace EInvoiceViewer.OutlookClassic {
                     if((int)((dynamic)selection).Count==1) item=((dynamic)selection).Item(1);
                 }
                 if(item==null || (int)((dynamic)item).Class!=43) {
-                    MessageBox.Show("Bitte genau eine E-Mail auswählen.","e-Invoice Viewer"); return;
+                    MessageBox.Show("Bitte genau eine E-Mail auswählen.",ProductInfo.Title); return;
                 }
                 temp=JobProtocol.CreateFolder();
                 InvoiceJob job=new InvoiceJob {AllowAnySender=true};
@@ -114,7 +114,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 if(job.Attachments.Count==0) {
                     string message="Keine passenden Anhänge gefunden. Unterstützte Dateitypen: XML, P7M, PDF und eingebettete Nachrichten.";
                     if(failures.Count>0) message+="\n\nMindestens ein Anhang konnte nicht gelesen werden: "+String.Join("; ",failures.ToArray());
-                    MessageBox.Show(message,"e-Invoice Viewer"); return;
+                    MessageBox.Show(message,ProductInfo.Title); return;
                 }
                 string directory=Path.GetDirectoryName(typeof(Addin).Assembly.Location);
                 string exe=Path.Combine(directory,"OutlookPreview.exe");
@@ -124,10 +124,10 @@ namespace EInvoiceViewer.OutlookClassic {
                 if(process==null) throw new InvalidOperationException("Vorschau konnte nicht gestartet werden.");
                 process.Dispose();launched=true;
                 Diagnostics.Write("viewer launched");
-                if(failures.Count>0) MessageBox.Show("Einige Anhänge konnten nicht gelesen werden: "+String.Join("; ",failures.ToArray()),"e-Invoice Viewer");
+                if(failures.Count>0) MessageBox.Show("Einige Anhänge konnten nicht gelesen werden: "+String.Join("; ",failures.ToArray()),ProductInfo.Title);
             } catch(Exception error) {
                 Diagnostics.Write("OpenInvoice failed",error);
-                MessageBox.Show("Die Nachricht konnte nicht gelesen werden. Bitte eine einzelne E-Mail mit lokal verfügbaren Anhängen auswählen.","e-Invoice Viewer");
+                MessageBox.Show("Die Nachricht konnte nicht gelesen werden. Bitte eine einzelne E-Mail mit lokal verfügbaren Anhängen auswählen.",ProductInfo.Title);
             } finally {
                 Release(selection); Release(item); Release(context);
                 if(!launched && temp!=null) JobProtocol.Clean(temp);
