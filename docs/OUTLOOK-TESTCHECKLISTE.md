@@ -82,3 +82,50 @@ Die Textansicht führt keine PDF-Skripte oder Links aus; kein PDF-Plugin eingebe
 
 CI führt den Einzelinstallerbau und ZIP-/PE-/Hash-Kontrollen aus; ein grüner Lauf
 ist weder Authenticode-Signierung noch eine Installation im echten Outlook.
+
+## Freigabeblocker #34 – Netzverkehr und Microsoft Defender
+
+Nur auf einer isolierten Windows-VM mit Outlook Classic und einem leeren Testprofil
+prüfen. Kein produktives Postfach, keine echten Rechnungen, keine Netzfreigaben
+oder Netzwerkdrucker mit Echtdaten. Defender, Firewall, SmartScreen und
+Office-Schutz nicht ausschalten. Für jeden Lauf Commit, CI-Artefakt, SHA-256,
+Windows-/Outlook-Build, Bitness und WebView2-Version notieren.
+
+| ID | Durchführung | Erwartetes Ergebnis | Status |
+|---|---|---|---|
+| W27 | Synthetisches mehrseitiges Hybrid-PDF und Hybrid-Scan öffnen. Original-PDF neben XML anzeigen, blättern und den Beleg wechseln. | Scan visuell lesbar, beide Quellen beschriftet, kein automatisches Gleichheitsurteil, keine alte PDF-Seite nach Belegwechsel. | Nicht geprüft |
+| W28 | Synthetischen XML-Beleg mit regelgerechtem und fehlerhaftem Beispiel prüfen. Dann lokales Prüfwerkzeug fehlen lassen. Bericht lesen und exportieren. | Gültig, ungültig und technisch nicht prüfbar eindeutig; Export enthält Befund statt Freigabeversprechen. | Nicht geprüft |
+| W29 | Kontrolliert einen harmlosen Testworker an Timeout/Arbeitsgrenze bringen. Danach in Outlook Standardbeleg, Scan und normales PDF öffnen. | Verarbeitung endet, Outlook bleibt bedienbar, deutsche Meldung und keine temporären Reste; Standardfälle funktionieren weiter. | Nicht geprüft |
+| W30 | Phasen unten mit Prozess- und Netzwerkaufzeichnung durchführen. | Verbindungen ihren Prozessen und Auslösern zugeordnet. Unerwartete Ziele oder nicht einordenbare Verbindungen bleiben offen. | Nicht geprüft |
+| W31 | CI-Setup und natives ZIP anhand SHA-256 verifizieren. Setup und entpackte Komponenten auf dem Ziel-Windows mit aktiver Echtzeitüberwachung per Defender scannen. | Scanabschluss pro Verzeichnis und keine Erkennung belegt. Schutzkonfiguration unverändert. | Nicht geprüft |
+
+**Netzprüfung (W30):** Prozessstarts, TCP/UDP und DNS erfassen, z. B. mit
+[Microsoft Sysmon](https://learn.microsoft.com/de-de/sysinternals/downloads/sysmon)
+mit bereits für die Test-VM eingerichtetem Ereignisprotokoll (Ereignisse 1, 3,
+22). Nur bei Bedarf [Windows Pktmon](https://learn.microsoft.com/de-de/windows-server/administration/windows-commands/pktmon)
+für kurze Metadatenaufzeichnungen ergänzen. In jeder Phase Beginn und Ende in
+UTC markieren. Prozessbaum und Zeitstempel gemeinsam betrachten; Outlook,
+Viewer, PDF-Worker, WebView2, optional Java sowie bewusst gestartete Browser und
+PDF-Programme getrennt auswerten. Erst den Windows-Leerlauf und Outlook ohne
+Viewer als Vergleich messen, dann:
+
+1. Viewer mit synthetischem Hybrid-PDF und XRechnung starten, anzeigen,
+   blättern, lokal in eine Testdatei drucken und bytegetreu speichern.
+2. Dieselben Anzeigefunktionen offline wiederholen. Optionale lokale KoSIT-Abnahme
+   separat erfassen, falls die freigegebene Prüfwerkzeug-Version eingerichtet ist.
+3. Bewusst die Updateprüfung anklicken. Den Metadatenabruf und eine ggf.
+   bestätigte Browsernavigation auseinanderhalten. Externes PDF-Öffnen separat
+   nach Bestätigung mit einem synthetischen Testdokument erfassen.
+
+Für Verbindungen Zielname/IP/Port, Protokoll, Prozess und Auslöser festhalten.
+Eine Microsoft-IP ist kein Beweis für Diagnosedaten oder für eine
+Rechnungsübertragung. Eine verschlüsselte Verbindung ohne Inhaltseinblick als
+solche dokumentieren. Keine Rohprotokolle aus produktiven Profilen veröffentlichen.
+
+**Defender (W31):** `outlook/classic/scripts/scan_candidate.ps1` prüft die
+SHA-256-Dateien und scannt Setup, entpacktes Setup und natives Paket. 7-Zip
+muss als vertrauenswürdiges Testwerkzeug vorhanden sein. Kandidat wird dabei
+nicht ausgeführt. Scanabschluss, Engine-/Signaturversion und Status des
+Echtzeitschutzes festhalten. Hosted Windows-CI mit vorgefundenem deaktivierten
+Echtzeitschutz ersetzt W31 nicht. Aus dem Scan folgt keine Aussage über beliebige
+künftige Mailanhänge.
