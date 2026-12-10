@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
@@ -43,34 +44,75 @@ namespace EInvoiceViewer.OutlookClassic {
                 Diagnostics.Write("setup failed",e); MessageBox.Show(e.Message,"Outlook-Einrichtung");
             }};panel.Controls.Add(button);
         }
+        // Inspect the actual installed executable, not Windows or registry-view bitness.
+        internal static ushort ReadOutlookMachine(string path) {
+            using(var file=new BinaryReader(File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite))) {
+                if(file.BaseStream.Length<64 || file.ReadUInt16()!=0x5a4d) return 0;
+                file.BaseStream.Position=60;int offset=file.ReadInt32();
+                if(offset<64 || offset>file.BaseStream.Length-6) return 0;
+                file.BaseStream.Position=offset;
+                return file.ReadUInt32()==0x4550 ? file.ReadUInt16() : (ushort)0;
+            }
+        }
+        internal static ushort ResolveOutlookMachine(IEnumerable<string> candidates) {
+            ushort found=0;
+            var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach(string candidate in candidates) {
+                if(String.IsNullOrWhiteSpace(candidate)) continue;
+                string path=Environment.ExpandEnvironmentVariables(candidate.Trim().Trim('"'));
+                if(!Path.IsPathRooted(path) || !String.Equals(Path.GetFileName(path),"OUTLOOK.EXE",StringComparison.OrdinalIgnoreCase)) continue;
+                path=Path.GetFullPath(path);
+                if(!seen.Add(path) || !File.Exists(path)) continue;
+                ushort machine=ReadOutlookMachine(path);
+                if(machine==0) throw new InvalidOperationException("Eine gefundene Outlook-Datei ist beschädigt oder kein gültiges Windows-Programm.");
+                if(machine!=0x8664 && machine!=0x14c)
+                    throw new InvalidOperationException("Die gefundene Outlook-Architektur wird nicht unterstützt (nur x86 und x64).");
+                if(found!=0 && found!=machine)
+                    throw new InvalidOperationException("Mehrere Outlook-Installationen mit unterschiedlicher Bitness gefunden. Bitte die Installation zuerst klären.");
+                found=machine;
+            }
+            return found;
+        }
+        private static void AddUnder(List<string> paths,string folder,string relative) {
+            if(!String.IsNullOrWhiteSpace(folder))
+                paths.Add(Path.Combine(Environment.ExpandEnvironmentVariables(folder.Trim().Trim('"')),relative));
+        }
         private static bool ExistingClassic(out bool? bitness) {
             bitness=null;
+            var registered=new List<string>();
+            var fallback=new List<string>();
+            var views=Environment.Is64BitOperatingSystem ?
+                new[]{RegistryView.Registry32,RegistryView.Registry64} : new[]{RegistryView.Registry32};
             foreach(var hive in new[]{RegistryHive.LocalMachine,RegistryHive.CurrentUser})
-            foreach(var view in new[]{RegistryView.Registry32,RegistryView.Registry64}) {
-                using(var root=RegistryKey.OpenBaseKey(hive,view))
-                using(var app=root.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\App Paths\OUTLOOK.EXE")) {
-                    string path=app==null?null:Convert.ToString(app.GetValue(""));
-                    if(String.IsNullOrWhiteSpace(path)) continue;
-                    path=path.Trim('"');
-                    if(!File.Exists(path)) continue;
-                    using(var file=new BinaryReader(File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite))) {
-                        if(file.ReadUInt16()!=0x5a4d || file.BaseStream.Length<64) continue;
-                        file.BaseStream.Position=60;int offset=file.ReadInt32();
-                        if(offset<0 || offset>file.BaseStream.Length-6) continue;
-                        file.BaseStream.Position=offset;if(file.ReadUInt32()!=0x4550) continue;
-                        ushort machine=file.ReadUInt16();
-                        if(machine==0x8664 || machine==0x14c) {bitness=machine==0x8664;return true;}
+            foreach(var view in views) {
+                using(var root=RegistryKey.OpenBaseKey(hive,view)) {
+                    using(var app=root.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\App Paths\OUTLOOK.EXE"))
+                        if(app!=null) registered.Add(Convert.ToString(app.GetValue("")));
+                    // App Paths is preferred. Older MSI / Click-to-Run installations may need a fallback.
+                    foreach(string version in new[]{"16.0","15.0"})
+                    using(var install=root.OpenSubKey(@"Software\Microsoft\Office\"+version+@"\Outlook\InstallRoot"))
+                        if(install!=null) AddUnder(fallback,Convert.ToString(install.GetValue("Path")),"OUTLOOK.EXE");
+                    using(var c2r=root.OpenSubKey(@"Software\Microsoft\Office\ClickToRun\Configuration")) {
+                        if(c2r!=null) {
+                            string path=Convert.ToString(c2r.GetValue("InstallationPath"));
+                            AddUnder(fallback,path,@"root\Office16\OUTLOOK.EXE");
+                            AddUnder(fallback,path,@"Office16\OUTLOOK.EXE");
+                        }
                     }
                 }
             }
-            return false;
+            ushort machine=ResolveOutlookMachine(registered);
+            if(machine==0) machine=ResolveOutlookMachine(fallback);
+            if(machine==0) return false;
+            bitness=machine==0x8664;
+            return true;
         }
         private static void CheckPrerequisites(string source) {
             bool? bitness;
             if(!ExistingClassic(out bitness))
                 throw new InvalidOperationException("Outlook Classic (x86 oder x64) wurde nicht gefunden.");
             if(bitness!=Environment.Is64BitProcess)
-                throw new InvalidOperationException("Dieses Paket hat die falsche Bitness für Outlook Classic.");
+                throw new InvalidOperationException("Dieses Paket passt nicht zu Outlook Classic. Bitte die " + (bitness==true?"64":"32") + "-Bit-Version verwenden.");
             using(var net=Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full")) {
                 if(net==null || Convert.ToInt32(net.GetValue("Release",0))<528040)
                     throw new InvalidOperationException(".NET Framework 4.8 oder höher ist erforderlich.");
