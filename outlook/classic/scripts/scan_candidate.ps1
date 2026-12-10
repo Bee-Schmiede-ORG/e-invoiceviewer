@@ -49,14 +49,24 @@ try {
     foreach ($part in @('installer', 'setup-extracted', 'native-payload')) {
         $path = Join-Path $work $part
         Write-Host "SCAN $part"
-        $begin = Get-Date
-        & $command -Scan -ScanType 3 -File $path | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw "Defender exit $LASTEXITCODE while scanning $part" }
-        $ids = @(Get-WinEvent -FilterHashtable @{
-            LogName='Microsoft-Windows-Windows Defender/Operational'; StartTime=$begin; Id=1000,1001,1002,1116,1117
-        } -ErrorAction SilentlyContinue | ForEach-Object Id)
-        if ($ids -contains 1116 -or $ids -contains 1117 -or $ids -contains 1002 -or $ids -notcontains 1000 -or $ids -notcontains 1001) {
-            throw "Defender detection, cancelled scan or unverified scan completion for $part"
+        $log = 'Microsoft-Windows-Windows Defender/Operational'
+        $latest = Get-WinEvent -LogName $log -MaxEvents 1 -ErrorAction SilentlyContinue
+        $after = if ($latest) { $latest.RecordId } else { 0 }
+        $begin = (Get-Date).AddSeconds(-1)
+        $scan = Start-Process -FilePath $command -ArgumentList "-Scan -ScanType 3 -File `"$path`"" -PassThru -Wait
+        if ($scan.ExitCode -ne 0) { throw "Defender exit $($scan.ExitCode) while scanning $part" }
+        $deadline = (Get-Date).AddSeconds(20)
+        do {
+            Start-Sleep -Seconds 2
+            $ids = @(Get-WinEvent -FilterHashtable @{
+                LogName=$log; StartTime=$begin; Id=1000,1001,1002,1116,1117
+            } -ErrorAction SilentlyContinue | Where-Object RecordId -gt $after | ForEach-Object Id)
+            if ($ids -contains 1002 -or $ids -contains 1116 -or $ids -contains 1117) {
+                throw "Defender detection or cancelled scan for $part (events: $ids)"
+            }
+        } until (($ids -contains 1000 -and $ids -contains 1001) -or (Get-Date) -ge $deadline)
+        if ($ids -notcontains 1000 -or $ids -notcontains 1001) {
+            throw "NICHT GEPRÜFT: Defender scan completion not verified for $part (events: $ids)"
         }
         Write-Host "DEFENDER SCAN COMPLETED $part (no finding in scan window)"
     }
