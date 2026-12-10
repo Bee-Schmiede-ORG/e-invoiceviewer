@@ -41,6 +41,8 @@ namespace EInvoiceViewer.OutlookClassic {
         private bool checking;
         private bool checkedThisSession;
         internal Guid? OutlookStatusToken {get;set;}
+        internal bool ValidateOnOpen {get;set;}
+        internal bool PromptForValidationSelection {get;set;}
         private DateTime lastFetch;
         private ReleaseItem cached;
         private readonly Button update=new Button {Text="Nach Updates suchen",AutoSize=true};
@@ -103,6 +105,15 @@ namespace EInvoiceViewer.OutlookClassic {
             pdfPrevious.Click+=async delegate {await ShowPdfPage(pdfPage-1);};
             pdfNext.Click+=async delegate {await ShowPdfPage(pdfPage+1);};
             validate.Click+=async delegate {await ValidateSelected();};
+            Shown+=delegate {
+                if(PromptForValidationSelection) {
+                    validationState.Text="Bitte gewünschten Rechnungsanhang auswählen und „Rechnung prüfen“ klicken.";
+                    validate.Focus();
+                } else if(ValidateOnOpen) {
+                    // Show the Viewer first. Reuse its same deliberate validation entry point.
+                    BeginInvoke(new Action(()=>{if(!IsDisposed) validate.PerformClick();}));
+                }
+            };
             saveOriginal.Click+=delegate { SaveSelectedOriginal(); };
             files.SelectedIndexChanged+=delegate {open.Enabled=files.SelectedItem!=null;};
             print.Click+=delegate {

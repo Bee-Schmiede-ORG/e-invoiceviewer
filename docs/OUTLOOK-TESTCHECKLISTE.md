@@ -139,3 +139,11 @@ künftige Mailanhänge.
 | W32 | Synthetische E-Mails mit 0, 1 und mehreren Anhängen, gültigem und ungültigem XML sowie deaktivierter/nicht eingerichteter Validierung; Auswahl in Haupt- und Nachrichtenfenster wechseln | Gültig erst nach Regelergebnis für die konkrete Rechnung; „nicht geprüft“ und „technisch nicht prüfbar“ unterscheiden; kein Ergebnis einer anderen Mail übernehmen. | Nicht geprüft |
 | W33 | In einer einfachen Testmail einen Prüfvermerk zuerst abbrechen und dann bestätigen; erneut versuchen, Mail danach ändern und zwischen Mails wechseln. Mit HTML-, RTF-, geschützter und S/MIME-Mail sowie schreibgeschütztem Speicher wiederholen. | Keine automatische Mailänderung oder Versand; nach Bestätigung höchstens ein Vermerk in einem unterstützten Mailtyp, ursprünglicher Text und Anhänge unverändert; nicht unterstützte oder inzwischen geänderte Mail nicht umschreiben, nur Kopieren anbieten. | Nicht geprüft |
 | W34 | Zwischen mehreren Rechnungen wechseln, darunter zwei PDFs mit mehreren Seiten; ein Scan und eine XRechnung ohne PDF | Rechnungs- und Seitennavigation sind unterscheidbar. Beim Wechsel kein Bild/Prüfstatus des vorherigen Belegs; XRechnung bleibt als formatierte Übersicht lesbar. | Nicht geprüft |
+
+## Eigener Outlook-Reiter „E-Rechnungen“
+
+| Voraussetzung und Durchführung | Erwartetes Ergebnis | Status |
+|---|---|---|
+| Outlook Classic-Hauptfenster und separat geöffnete Testmail bei 100 und 150 % Skalierung. Reiter öffnen, Fenster auch schmal machen. | Eigener Reiter bleibt auffindbar, zwei große beschriftete Symbole. Anzeige/Prüfung, Status/Vermerk und Hilfe sind getrennt. Beim Verfassen kein zusätzlicher Reiter. | Nicht geprüft |
+| Ein eindeutiger synthetischer XRechnung-Anhang, dann eine Mail mit mehreren Anhängen, darunter mehr als eine Rechnung. Jeweils „Rechnung anzeigen“ und „Rechnung prüfen“ vergleichen. | Anzeigen startet keine Validierung. Prüfen validiert bei eindeutigem Einzelanhang lokal nach ausdrücklichem Klick. Für mehrere Kandidaten kein voreiliges Prüfergebnis; gewählten Beleg erst im Viewer prüfen. | Nicht geprüft |
+| Ohne Netzwerk „Kurzanleitung“ und „Info“ öffnen, danach Testmail wechseln und vorhandenen Prüfvermerk-Befehl testen. | Kurzanleitung und Version lokal verfügbar. Nebenwirkungen und bisherige Statusgrenzen bleiben unverändert. | Nicht geprüft |

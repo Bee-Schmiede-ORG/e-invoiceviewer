@@ -45,9 +45,10 @@ namespace EInvoiceViewer.OutlookClassic {
                 Guid? statusToken=jobMode && args.Length==4 && args[2]=="--status-token" &&
                     Guid.TryParseExact(args[3],"N",out value) ? (Guid?)value : null;
                 IList<Invoice> invoices;
+                bool checkOnOpen=false, promptForCheckSelection=false;
                 if(jobMode) {
                     Diagnostics.Write("preview job enter");
-                    invoices=ReadJob(args[1]);
+                    invoices=ReadJob(args[1],out checkOnOpen,out promptForCheckSelection);
                     Diagnostics.Write("preview job loaded");
                 } else {
                     string input=null;
@@ -67,7 +68,9 @@ namespace EInvoiceViewer.OutlookClassic {
                     File.WriteAllText(args[args.Length-1],InvoiceEngine.Render(invoices[0],xsl));
                     return 0;
                 }
-                Application.Run(new ViewerForm(invoices,xsl) {OutlookStatusToken=statusToken});
+                Application.Run(new ViewerForm(invoices,xsl) {
+                    OutlookStatusToken=statusToken, ValidateOnOpen=checkOnOpen, PromptForValidationSelection=promptForCheckSelection
+                });
                 return 0;
             } catch(Exception error) {
                 Diagnostics.Write("preview failed",error);
@@ -78,7 +81,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 return 1;
             }
         }
-        private static IList<Invoice> ReadJob(string manifest) {
+        private static IList<Invoice> ReadJob(string manifest,out bool checkOnOpen,out bool promptForCheckSelection) {
             List<Invoice> invoices=new List<Invoice>();
             // Validate the entire request before reading or cleaning its files.
             InvoiceJob job=JobProtocol.Read(manifest);
@@ -98,6 +101,8 @@ namespace EInvoiceViewer.OutlookClassic {
                     } catch(Exception error) {failures++; if(error is InvalidDataException) reason=error.Message; Diagnostics.Write("preview attachment failed",error);}
                 }
             } finally {JobProtocol.Clean(folder);}
+            checkOnOpen=job.CanCheckImmediately(invoices.Count);
+            promptForCheckSelection=job.CheckOnOpen && !checkOnOpen;
             if(failures>0 && invoices.Count==0) throw new InvalidDataException(reason ?? "Kein lesbarer Rechnungsanhang.");
             return invoices;
         }

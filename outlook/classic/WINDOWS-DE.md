@@ -61,25 +61,30 @@ separat entscheiden; die native CI startet Outlook Classic nicht.
 
 ## Prüfstatus und Prüfvermerk in Outlook
 
-Im Menüband **E-Rechnungen** zeigt Outlook den Status der ausgewählten Mail.
+Im Hauptfenster von Outlook Classic und in geöffneten E-Mails gibt es den
+eigenen Reiter **E-Rechnungen** mit **Rechnung anzeigen**, **Rechnung prüfen**,
+Prüfstatus, Vermerk, Kurzanleitung und Versionsinfo.
 „Gültig“ bedeutet ausschließlich, dass mindestens ein direkter Anhang dieses
 unveränderten Nachrichtenstands mit den eingerichteten Regeln erfolgreich
 geprüft wurde. Nur öffnen oder die Endung erkennen ist keine Validierung.
-Prüfung: **Rechnung anzeigen → Rechnung prüfen**; dort lässt sich der lokale
-Bericht lesen und speichern. Die Prüfung startet nicht automatisch. Das
+Mit **Rechnung prüfen** starten Sie bei einem eindeutigen Einzelanhang
+direkt die lokale formale Prüfung. Bei mehreren Anhängen wählen Sie im
+Viewer die gewünschte Rechnung und klicken dort erneut auf **Rechnung
+prüfen**. Dort lässt sich der Bericht auch lesen und speichern. Ohne Klick
+wird keine eingehende Mail geprüft. Das
 Menüband zeigt keine dauerhaft gespeicherten Prüfungen: lokaler Arbeitsspeicher
 für bis zu 30 Minuten, kein Upload und keine Änderung der Nachricht allein fürs
 Anzeigen. Bei fehlender eindeutiger Nachrichtenrevision bleibt der Status
 „noch nicht geprüft“ statt ein möglicherweise veraltetes Ergebnis anzuzeigen.
 
 Nur wenn für genau einen direkten Rechnungsanhang ein Ergebnis vorliegt,
-können Sie bewusst **Prüfvermerk in E-Mail schreiben** auswählen. Das ändert
+können Sie bewusst **Vermerk in E-Mail schreiben** auswählen. Das ändert
 nach Bestätigung den gespeicherten Text einer gewöhnlichen, dafür
 bearbeitbaren, ungeschützten **Nur-Text-Mail**. Der bisherige Text und die
 Anhänge werden nicht absichtlich verändert; der Vermerk wird vorangestellt,
 nicht erneut hinzugefügt und nicht gesendet. Outlook kann die Mail mit dem
 Postfach synchronisieren. Bei HTML/RTF oder geschützten Nachrichten ist das
-Schreiben gesperrt. **Prüfvermerk kopieren** ist dann die Alternative (kein
+Schreiben gesperrt. **Vermerk kopieren** ist dann die Alternative (kein
 Bearbeiten der Originalmail). Der Vermerk ist kein Nachweis zur Echtheit,
 Zahlung oder rechtlichen Freigabe. Die Anzeige sitzt im Menüband, nicht im
 eingebauten Lesebereich direkt über dem Betreff.
