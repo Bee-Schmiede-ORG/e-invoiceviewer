@@ -37,13 +37,14 @@ namespace EInvoiceViewer.OutlookClassic {
         public static bool IsSdiSender(string from) {return MailPolicy.IsSdiSender(from);}
         public static bool IsInvoiceName(string name) {return MailPolicy.IsInvoiceName(name);}
         public static Invoice ReadInvoice(byte[] bytes, string name, bool senderMatches) {
-            if (bytes.Length > MaxFile) throw new InvalidDataException("Fattura oltre 20 MiB.");
+            if (bytes.Length > MaxFile) throw new InvalidDataException("Rechnung größer als 20 MiB.");
+            if (name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("PDF-Rechnungsdaten werden in dieser Version noch nicht unterstützt.");
             if (name.EndsWith(".p7m", StringComparison.OrdinalIgnoreCase)) {
                 // Decode the CMS envelope only. Deliberately do not call CheckSignature.
                 SignedCms cms = new SignedCms();
                 cms.Decode(bytes);
                 bytes = cms.ContentInfo.Content;
-                if (bytes.Length > MaxFile) throw new InvalidDataException("Contenuto P7M oltre 20 MiB.");
+                if (bytes.Length > MaxFile) throw new InvalidDataException("P7M-Inhalt größer als 20 MiB.");
             }
             XmlReaderSettings settings = new XmlReaderSettings {
                 DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null,
@@ -55,13 +56,13 @@ namespace EInvoiceViewer.OutlookClassic {
             XmlElement root = doc.DocumentElement;
             if (root == null || !Namespaces.Contains(root.NamespaceURI) ||
                 (root.LocalName != "FatturaElettronica" && root.LocalName != "FatturaElettronicaSemplificata"))
-                throw new InvalidDataException("Il documento non è una FatturaPA supportata.");
+                throw new InvalidDataException("Unbekanntes oder noch nicht unterstütztes Rechnungs-XML.");
             Stack<Tuple<XmlNode,int>> stack = new Stack<Tuple<XmlNode,int>>();
             stack.Push(Tuple.Create((XmlNode)root,0));
             int count = 0;
             while (stack.Count > 0) {
                 Tuple<XmlNode,int> item = stack.Pop();
-                if (++count > 100000 || item.Item2 > 64) throw new InvalidDataException("Fattura troppo complessa.");
+                if (++count > 100000 || item.Item2 > 64) throw new InvalidDataException("Die Rechnung ist zu komplex.");
                 foreach (XmlNode child in item.Item1.ChildNodes) stack.Push(Tuple.Create(child,item.Item2+1));
             }
             return new Invoice { Name = name, Document = doc, SenderMatches = senderMatches };
@@ -80,11 +81,11 @@ namespace EInvoiceViewer.OutlookClassic {
                 html=Encoding.UTF8.GetString(output.ToArray());
             }
             int head = html.IndexOf("<head>",StringComparison.OrdinalIgnoreCase);
-            if (head < 0) throw new InvalidDataException("Anteprima non prodotta.");
+            if (head < 0) throw new InvalidDataException("Keine Vorschau erzeugt.");
             string extra = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">" +
                 "<style>html,body{background:white} @media print{*{print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}tr{break-inside:avoid}}</style>";
             html = html.Insert(head+6,extra);
-            if (Encoding.UTF8.GetByteCount(html) > 1900000) throw new InvalidDataException("Anteprima troppo grande.");
+            if (Encoding.UTF8.GetByteCount(html) > 1900000) throw new InvalidDataException("Vorschau zu groß.");
             return html;
         }
         public static IList<EmbeddedFile> Embedded(Invoice invoice) {
@@ -115,12 +116,14 @@ namespace EInvoiceViewer.OutlookClassic {
             if (name.Length>160) name=name.Substring(0,160);
             return String.IsNullOrWhiteSpace(name) ? "allegato" : name;
         }
-        private sealed class Budget { public int Parts=200; public long Decoded=64L*1024*1024; }
+        private sealed class Budget { public int Parts=200; public long Decoded=64L*1024*1024; public Exception AttachmentError; }
         public static IList<Invoice> ReadEml(byte[] bytes, bool allowAny) {return ReadEml(bytes,allowAny,false);}
         public static IList<Invoice> ReadEml(byte[] bytes, bool allowAny,bool containerMatches) {
             if (bytes.Length>MaxMessage) throw new InvalidDataException("Messaggio oltre 32 MiB.");
             List<Invoice> result=new List<Invoice>();
-            Message(Latin1.GetString(bytes),allowAny,containerMatches,new Budget(),0,result);
+            var budget = new Budget();
+            Message(Latin1.GetString(bytes),allowAny,containerMatches,budget,0,result);
+            if(result.Count==0 && budget.AttachmentError!=null) throw new InvalidDataException("Kein lesbarer Rechnungsanhang.",budget.AttachmentError);
             return result;
         }
         private static Dictionary<string,string> Headers(string source,out string body) {
@@ -220,9 +223,14 @@ namespace EInvoiceViewer.OutlookClassic {
                 Message(Latin1.GetString(raw),any,containerMatches||IsSdiSender(from),budget,depth+1,result);
             } else if (IsInvoiceName(name) && (any || containerMatches || IsSdiSender(from))) {
                 byte[] raw=Decode(body,h,budget);
-                Invoice invoice=ReadInvoice(raw,name,IsSdiSender(from));
-                invoice.ContainerSenderMatches=containerMatches && !invoice.SenderMatches;
-                result.Add(invoice);
+                try {
+                    Invoice invoice=ReadInvoice(raw,name,IsSdiSender(from));
+                    invoice.ContainerSenderMatches=containerMatches && !invoice.SenderMatches;
+                    result.Add(invoice);
+                } catch(Exception error) {
+                    if(!(error is InvalidDataException || error is XmlException || error is System.Security.Cryptography.CryptographicException || error is FormatException)) throw;
+                    if(budget.AttachmentError==null) budget.AttachmentError=error;
+                }
             }
         }
     }

@@ -16,9 +16,9 @@ namespace EInvoiceViewer.OutlookClassic {
             return Regex.IsMatch(address,@"^[a-z0-9.!#$%&'*+/=?^_{|}~-]+@pec\.fatturapa\.it$",RegexOptions.IgnoreCase);
         }
         public static bool IsInvoiceName(string name) {
-            return name!=null && name.IndexOf("_MT_",StringComparison.OrdinalIgnoreCase)<0 &&
+            return !String.IsNullOrEmpty(name) && name.Length<=1024 &&
                 name.IndexOfAny(new char[]{'/','\\','\0','\r','\n'})<0 &&
-                Regex.IsMatch(name,@"\.(xml|p7m)$",RegexOptions.IgnoreCase);
+                Regex.IsMatch(name,@"\.(xml|p7m|pdf)$",RegexOptions.IgnoreCase);
         }
     }
     public static class Diagnostics {
@@ -60,9 +60,9 @@ namespace EInvoiceViewer.OutlookClassic {
             Guid id;
             if(!String.Equals(parent,Root,StringComparison.OrdinalIgnoreCase) ||
                 !Guid.TryParseExact(Path.GetFileName(full),"N",out id))
-                throw new InvalidDataException("Cartella di scambio non valida.");
-            if((File.GetAttributes(full)&FileAttributes.ReparsePoint)!=0)
-                throw new InvalidDataException("Cartella di scambio non consentita.");
+                throw new InvalidDataException("Ungültiger Übergabeordner.");
+            if((File.GetAttributes(Root)&FileAttributes.ReparsePoint)!=0 || (File.GetAttributes(full)&FileAttributes.ReparsePoint)!=0)
+                throw new InvalidDataException("Unzulässiger Übergabeordner.");
         }
         public static string Write(string folder,InvoiceJob job) {
             CheckFolder(folder);
@@ -74,25 +74,25 @@ namespace EInvoiceViewer.OutlookClassic {
         public static InvoiceJob Read(string path) {
             path=Path.GetFullPath(path);
             CheckFolder(Path.GetDirectoryName(path));
-            if(Path.GetFileName(path)!="job.json" || new FileInfo(path).Length>131072)
-                throw new InvalidDataException("Richiesta di apertura non valida.");
+            if(Path.GetFileName(path)!="job.json" || (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0 || new FileInfo(path).Length>131072)
+                throw new InvalidDataException("Ungültiger Vorschauauftrag.");
             JavaScriptSerializer json=new JavaScriptSerializer {MaxJsonLength=131072};
             InvoiceJob job=json.Deserialize<InvoiceJob>(File.ReadAllText(path,Encoding.UTF8));
             if(job==null || job.ProtocolVersion!=1 || job.Attachments==null || job.Attachments.Count>200)
-                throw new InvalidDataException("Protocollo di apertura non supportato.");
+                throw new InvalidDataException("Unbekanntes Übergabeformat.");
             long total=0;
             foreach(InvoiceJobAttachment attachment in job.Attachments) {
                 if(attachment==null || attachment.File==null ||
                     !Regex.IsMatch(attachment.File,@"^[0-9a-f]{32}\.bin$") ||
                     String.IsNullOrEmpty(attachment.Name) || attachment.Name.Length>1024)
-                    throw new InvalidDataException("Allegato di scambio non valido.");
+                    throw new InvalidDataException("Ungültiger Übergabeanhang.");
                 string file=Path.Combine(Path.GetDirectoryName(path),attachment.File);
                 if((File.GetAttributes(file)&FileAttributes.ReparsePoint)!=0)
-                    throw new InvalidDataException("Allegato di scambio non consentito.");
+                    throw new InvalidDataException("Unzulässiger Übergabeanhang.");
                 long length=new FileInfo(file).Length;
                 total+=length;
                 if(length>(attachment.Eml?MailPolicy.MaxMessage:MailPolicy.MaxFile) || total>64L*1024*1024)
-                    throw new InvalidDataException("Dimensioni degli allegati eccessive.");
+                    throw new InvalidDataException("Die Anhänge überschreiten das Größenlimit.");
             }
             return job;
         }

@@ -1,0 +1,21 @@
+# Praktische Abnahme: E-Rechnungsviewer für Outlook Classic
+
+**Status aller Windows-Tests unten: OFFEN / NICHT AUSGEFÜHRT.** Automatisierte Befunde gehören in den jeweiligen PR, nicht als Ersatz in diese Tabelle.
+
+Vor jedem Lauf Windows-Version, Outlook-Version/-Bitness, WebView2-Version, Paketversion, Commit und Prüfsumme notieren. Nur synthetische Belege und ein separates Testprofil nutzen. Bei Startfehler Add-in mit dem Setup entfernen, keine Office-Sperren umgehen, bereinigte Diagnose sichern. Freigabe und Release erst nach dokumentierter Abnahme.
+
+| ID | Voraussetzung | Durchführung | Erwartetes Ergebnis | Status |
+|---|---|---|---|---|
+| W01 | Sauberes Windows mit Outlook Classic, .NET Framework 4.8, WebView2; x86 und x64 jeweils separat | Passendes Paket prüfen, Outlook schließen, als Standardnutzer installieren, mit falscher Bitness sowie ohne Runtime gegenprüfen | Richtige Installation ohne unnötige Rechte; fehlende Voraussetzungen oder Konflikte verständlich; keine Mailänderung | Offen |
+| W02 | Add-in registriert, Outlook-Testprofil | Kalt starten, beenden und mehrfach neu öffnen; auch mit vorhandenen Add-ins prüfen | Kein Hänger/Absturz, Add-in bleibt aktiv, keine Start- oder Netzarbeit des Viewers | Offen |
+| W03 | E-Mail in Liste und separat geöffnet | In Explorer und Inspector „E-Rechnungen → Rechnung anzeigen“ wählen, Mail wechseln, Mehrfachauswahl probieren | Deutsches Menü; richtiger Kontext; Mehrfachauswahl verständlich abgelehnt | Offen |
+| W04 | Synthetisches UBL Invoice, UBL CreditNote und CII | Anhänge öffnen und Felder mit Original vergleichen | Nummer, Parteien, Positionen, Steuer, Summen, Währung und Zahlung korrekt, Gutschrift gekennzeichnet | Offen |
+| W05 | Synthetische ZUGFeRD-/Factur-X-PDFs und normale PDFs | Strukturierte Ansicht prüfen, PDF-Original manuell speichern/öffnen, Hash vergleichen | Hybrid und normales PDF unterscheidbar, Original unverändert, XML bleibt maßgebliche Darstellung | Offen |
+| W06 | Mail mit mehreren Anhängen, verschachtelter Test-EML und irrelevantem Anhang | Viewer öffnen und zwischen Rechnungen wechseln | Gültige Rechnungen auswählbar, kein falsches Dokument und keine automatische Dateiausführung | Offen |
+| W07 | Nicht unterstütztes Format, beschädigtes XML/PDF und übergroße harmlose Datei | Nacheinander öffnen, danach gültige Rechnung öffnen | Begrenzte Verarbeitung; verständlicher Fehler; Outlook und Vorschau anschließend nutzbar | Offen |
+| W08 | Mehrseitige synthetische Rechnung | Darstellung vergleichen, Druckvorschau, Abbruch, erneutes Drucken und Seitenanzahl prüfen | Nur ausgewählter Beleg, vollständig und ohne abgeschnittene Positionen | Offen |
+| W09 | Lokal verfügbare Testmail, Netz getrennt | Outlook starten, vorhandenen Anhang öffnen und drucken; manuelle Updateprüfung ohne Netz versuchen | Rechnungsfunktion offline; Updatefehler verständlich, blockiert nichts | Offen |
+| W10 | Installierte Testversion und definierte Release-Testdaten | Manuell Updates prüfen; neuer/gleich/älter, falsches Produkt, Prerelease, Rate-Limit, Timeout testen | Nur passende neue Version; sicherer Browserlink; kein automatischer Download; Hintergrund standardmäßig aus | Offen |
+| W11 | Zwei aufeinanderfolgende Pakete, altes installiert | Updatehinweis öffnen, neues Paket bewusst herunterladen, Outlook schließen, installieren und neu starten | Nur eine Fork-Registrierung; Version korrekt; Einstellungen und Mails erhalten | Offen |
+| W12 | Upgrade erfolgreich, altes geprüftes Paket vorhanden | Outlook schließen, dokumentierten Rückfall durchführen, danach deinstallieren | Vorversion funktioniert; Entfernung beseitigt Integration; keine Mail-/Anhangsänderung | Offen |
+| W13 | Isoliertes Testprofil; bereinigte Diagnose; Netzwerkbeobachtung | Inhalt mit harmlosem Markup, XML mit DTD-Deklaration ohne externe Ziele, normale Fehlermeldungen, temporäre Dateien und Updateverbindung prüfen | Kein aktiver Inhalt, DTD abgewiesen, keine Rechnungsdaten im Netz oder Log, Temp-Bereinigung; nur ausdrücklich erlaubte Release-Metadatenabfrage | Offen |

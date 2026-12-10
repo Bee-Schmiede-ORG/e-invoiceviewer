@@ -18,7 +18,7 @@ namespace EInvoiceViewer.OutlookClassic {
                     // Exercise native window creation without displaying a window.
                     using(Form probe=new Form()) {
                         IntPtr handle=probe.Handle;
-                        if(handle==IntPtr.Zero) throw new InvalidOperationException("Creazione finestra non riuscita.");
+                        if(handle==IntPtr.Zero) throw new InvalidOperationException("Das Fenster konnte nicht geöffnet werden.");
                     }
                     return 0;
                 }
@@ -30,16 +30,16 @@ namespace EInvoiceViewer.OutlookClassic {
                 } else {
                     string input=null;
                     if(args.Length>0) input=args[0];
-                    else using(OpenFileDialog picker=new OpenFileDialog {Filter="Fatture e messaggi|*.xml;*.p7m;*.eml",Title="Apri un documento di prova"}) {
+                    else using(OpenFileDialog picker=new OpenFileDialog {Filter="Rechnungen und Nachrichten|*.xml;*.p7m;*.pdf;*.eml",Title="Rechnung öffnen"}) {
                         if(picker.ShowDialog()!=DialogResult.OK) return 0;
                         input=picker.FileName;
                     }
-                    if(new FileInfo(input).Length>InvoiceEngine.MaxMessage) throw new InvalidDataException("File troppo grande.");
+                    if(new FileInfo(input).Length>InvoiceEngine.MaxMessage) throw new InvalidDataException("Die Datei ist zu groß.");
                     byte[] bytes=File.ReadAllBytes(input);
                     invoices=input.EndsWith(".eml",StringComparison.OrdinalIgnoreCase) ?
                         InvoiceEngine.ReadEml(bytes,true) : new List<Invoice>{InvoiceEngine.ReadInvoice(bytes,Path.GetFileName(input),false)};
                 }
-                if(invoices.Count==0) throw new InvalidDataException("Nessuna fattura trovata.");
+                if(invoices.Count==0) throw new InvalidDataException("Keine unterstützte Rechnung gefunden.");
                 string xsl=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"shared","assets","assofattura.xsl");
                 if(renderOnly) {
                     File.WriteAllText(args[args.Length-1],InvoiceEngine.Render(invoices[0],xsl));
@@ -52,7 +52,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 if((args.Length>=3 && args[args.Length-2]=="--render") || (args.Length==1 && args[0]=="--startup-test")) {
                     Console.Error.WriteLine(error.Message); return 1;
                 }
-                MessageBox.Show(error.Message,"e-Invoice Viewer — prova locale");
+                MessageBox.Show(error is InvalidDataException ? error.Message : "Die Datei konnte nicht gelesen werden. Bitte eine gültige Rechnungsdatei auswählen.","E-Rechnungsviewer");
                 return 1;
             }
         }
@@ -75,7 +75,7 @@ namespace EInvoiceViewer.OutlookClassic {
                     } catch(Exception error) {failures++; Diagnostics.Write("preview attachment failed",error);}
                 }
             } finally {JobProtocol.Clean(folder);}
-            if(failures>0 && invoices.Count==0) throw new InvalidDataException("Gli allegati non contengono una fattura leggibile.");
+            if(failures>0 && invoices.Count==0) throw new InvalidDataException("Kein lesbarer Rechnungsanhang. PDF-Rechnungsdaten und deutsche XML-Formate benötigen die folgenden Ausbaustufen.");
             return invoices;
         }
 

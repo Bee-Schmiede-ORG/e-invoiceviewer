@@ -63,15 +63,14 @@ namespace EInvoiceViewer.OutlookClassic {
             else if(ribbonId=="Microsoft.Outlook.Mail.Read") tab="TabReadMessage";
             else return null;
             return "<customUI xmlns=\"http://schemas.microsoft.com/office/2009/07/customui\" loadImage=\"LoadRibbonImage\"><ribbon><tabs><tab idMso=\""+tab+
-                "\"><group id=\"ghedyInvoiceGroup\" label=\"Fatture elettroniche\"><button id=\"ghedyOpenInvoice\" label=\"Visualizza fatture\" size=\"large\" image=\"InvoiceSearch\" onAction=\"OpenInvoice\"/>"+
-                "<checkBox id=\"ghedyAnySender\" label=\"Consenti qualsiasi mittente\" getPressed=\"GetAnySender\" onAction=\"SetAnySender\"/></group></tab></tabs></ribbon></customUI>";
+                "\"><group id=\"ghedyInvoiceGroup\" label=\"E-Rechnungen\"><button id=\"ghedyOpenInvoice\" label=\"Rechnung anzeigen\" size=\"large\" image=\"InvoiceSearch\" onAction=\"OpenInvoice\"/></group></tab></tabs></ribbon></customUI>";
         }
         public object LoadRibbonImage(string imageId) {
             if(imageId!="InvoiceSearch") return null;
             try {
                 if(ribbonPicture==null) {
                     using(Stream source=typeof(Addin).Assembly.GetManifestResourceStream("EInvoiceViewer.InvoiceSearch.png")) {
-                        if(source==null) throw new InvalidDataException("Icona non disponibile.");
+                        if(source==null) throw new InvalidDataException("Symbol nicht verfügbar.");
                         using(Bitmap image=new Bitmap(source)) ribbonPicture=RibbonPicture.FromImage(image);
                     }
                 }
@@ -86,7 +85,7 @@ namespace EInvoiceViewer.OutlookClassic {
         }
         public void SetAnySender(object control,bool pressed) {
             try {using(RegistryKey key=Registry.CurrentUser.CreateSubKey(SettingsKey)) key.SetValue("AllowAnySender",pressed?1:0,RegistryValueKind.DWord);}
-            catch {MessageBox.Show("Impossibile salvare la preferenza.","e-Invoice Viewer");}
+            catch {MessageBox.Show("Einstellung konnte nicht gespeichert werden.","e-Invoice Viewer");}
         }
         public void OpenInvoice(object control) {
             if(busy || application==null) return;
@@ -104,31 +103,31 @@ namespace EInvoiceViewer.OutlookClassic {
                     if((int)((dynamic)selection).Count==1) item=((dynamic)selection).Item(1);
                 }
                 if(item==null || (int)((dynamic)item).Class!=43) {
-                    MessageBox.Show("Seleziona un solo messaggio di posta.","e-Invoice Viewer"); return;
+                    MessageBox.Show("Bitte genau eine E-Mail auswählen.","e-Invoice Viewer"); return;
                 }
                 temp=JobProtocol.CreateFolder();
-                InvoiceJob job=new InvoiceJob {AllowAnySender=GetAnySender(null)};
+                InvoiceJob job=new InvoiceJob {AllowAnySender=true};
                 List<string> failures=new List<string>();
                 int budget=200;
                 long bytesRemaining=64L*1024*1024;
                 Collect(item,temp,job.AllowAnySender,false,0,ref budget,ref bytesRemaining,job.Attachments,failures);
                 if(job.Attachments.Count==0) {
-                    string message="Nessuna fattura leggibile trovata. Il filtro consente solo mittenti dichiarati nel dominio pec.fatturapa.it; puoi ampliarlo dalla barra Fatture elettroniche.";
-                    if(failures.Count>0) message+="\n\nUno o più allegati non sono stati letti: "+String.Join("; ",failures.ToArray());
+                    string message="Keine passenden Anhänge gefunden. Unterstützte Dateitypen: XML, P7M, PDF und eingebettete Nachrichten.";
+                    if(failures.Count>0) message+="\n\nMindestens ein Anhang konnte nicht gelesen werden: "+String.Join("; ",failures.ToArray());
                     MessageBox.Show(message,"e-Invoice Viewer"); return;
                 }
                 string directory=Path.GetDirectoryName(typeof(Addin).Assembly.Location);
                 string exe=Path.Combine(directory,"OutlookPreview.exe");
-                if(!File.Exists(exe)) throw new FileNotFoundException("Visualizzatore non disponibile.");
+                if(!File.Exists(exe)) throw new FileNotFoundException("Vorschauprogramm nicht verfügbar.");
                 string manifest=JobProtocol.Write(temp,job);
                 Process process=Process.Start(new ProcessStartInfo(exe,"--job \""+manifest+"\"") {UseShellExecute=false,WorkingDirectory=directory});
-                if(process==null) throw new InvalidOperationException("Avvio non riuscito.");
+                if(process==null) throw new InvalidOperationException("Vorschau konnte nicht gestartet werden.");
                 process.Dispose();launched=true;
                 Diagnostics.Write("viewer launched");
-                if(failures.Count>0) MessageBox.Show("Alcuni allegati non sono stati letti: "+String.Join("; ",failures.ToArray()),"e-Invoice Viewer");
+                if(failures.Count>0) MessageBox.Show("Einige Anhänge konnten nicht gelesen werden: "+String.Join("; ",failures.ToArray()),"e-Invoice Viewer");
             } catch(Exception error) {
                 Diagnostics.Write("OpenInvoice failed",error);
-                MessageBox.Show("Impossibile leggere il messaggio. Verifica che sia selezionata una sola email e che gli allegati siano disponibili localmente.","e-Invoice Viewer");
+                MessageBox.Show("Die Nachricht konnte nicht gelesen werden. Bitte eine einzelne E-Mail mit lokal verfügbaren Anhängen auswählen.","e-Invoice Viewer");
             } finally {
                 Release(selection); Release(item); Release(context);
                 if(!launched && temp!=null) JobProtocol.Clean(temp);
@@ -161,7 +160,7 @@ namespace EInvoiceViewer.OutlookClassic {
                         bool nested=embedded || (name!=null && name.EndsWith(".eml",StringComparison.OrdinalIgnoreCase));
                         if(!nested && !(MailPolicy.IsInvoiceName(name) && (any||trusted||containerMatches))) continue;
                         int max=nested ? MailPolicy.MaxMessage : MailPolicy.MaxFile;
-                        if((int)((dynamic)attachment).Size>max) {failures.Add("file oltre il limite");continue;}
+                        if((int)((dynamic)attachment).Size>max) {failures.Add("Datei überschreitet das Größenlimit");continue;}
                         string path=Path.Combine(temp,Guid.NewGuid().ToString("N")+(embedded?".msg":".bin"));
                         ((dynamic)attachment).SaveAsFile(path);
                         long length=new FileInfo(path).Length;
@@ -178,7 +177,7 @@ namespace EInvoiceViewer.OutlookClassic {
                                 File=Path.GetFileName(path),Name=name,Eml=nested,SenderMatches=trusted,ContainerSenderMatches=containerMatches
                             });
                         }
-                    } catch {if(failures.Count<8) failures.Add("contenuto non supportato o malformato");}
+                    } catch {if(failures.Count<8) failures.Add("Anhang nicht lesbar oder nicht unterstützt");}
                     finally {Release(attachment);}
                 }
             } finally {Release(attachments);}

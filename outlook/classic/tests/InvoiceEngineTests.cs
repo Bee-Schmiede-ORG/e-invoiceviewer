@@ -95,6 +95,13 @@ internal static class InvoiceEngineTests {
                 siblings+="--siblings--\r\n";
                 Check(InvoiceEngine.ReadEml(Bytes(siblings),false).Count==1,"sibling context isolated");
             });
+            Test("ordinary PDF must not hide a valid sibling invoice",delegate {
+                string message=Eml("vendor@example.org","invoice.xml",Convert.ToBase64String(Bytes(xml)),"base64");
+                string pdf="--outer_test\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=ordinary.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n"+
+                    Convert.ToBase64String(Bytes("%PDF-1.7\n%%EOF\n"))+"\r\n";
+                message=message.Replace("--outer_test--",pdf+"--outer_test--");
+                Check(InvoiceEngine.ReadEml(Bytes(message),true).Count==1,"invoice sibling retained");
+            });
             Test("quoted-printable preserves accented invoice text",delegate {
                 string value=String.Concat(Bytes(xml).Select(b=>"="+b.ToString("X2")).ToArray());
                 IList<Invoice> data=InvoiceEngine.ReadEml(Bytes(Eml("sdi01@pec.fatturapa.it","invoice.xml",value,"quoted-printable")),false);
