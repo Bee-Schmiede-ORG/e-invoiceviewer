@@ -1,6 +1,8 @@
 # Praktische Abnahme: E-Rechnungsviewer für Outlook Classic
 
-**Status aller Windows-Tests unten: OFFEN / NICHT AUSGEFÜHRT.** Automatisierte Befunde gehören in den jeweiligen PR, nicht als Ersatz in diese Tabelle.
+**Manuelle Abnahme W01–W26: OFFEN / NICHT AUSGEFÜHRT.** Die automatisierten Windows-Nachweise unten sind getrennt und ersetzen keine Installation in Outlook Classic.
+
+Prüfpaket: [Einzelsetup 1.1.0 mit SHA-256](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48537100924/artifacts/16402105861) (`viewer-1.1.0-setup.exe` mit eigener `.exe.sha256`, unsigniert). [Deutsche Installations- und Bedienungsanleitung](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/blob/feat/issue-27-single-setup/outlook/classic/WINDOWS-DE.md). Für den Einzelinstaller gelten W23–W26; der ZIP-Pfad in W01 bleibt nur ein Entwicklungs-/Notfalltest.
 
 Vor jedem Lauf Windows-Version, Outlook-Version/-Bitness, WebView2-Version, Paketversion, Commit und Prüfsumme notieren. Nur synthetische Belege und ein separates Testprofil nutzen. Bei Startfehler Add-in mit dem Setup entfernen, keine Office-Sperren umgehen, bereinigte Diagnose sichern. Freigabe und Release erst nach dokumentierter Abnahme.
 
@@ -22,11 +24,16 @@ Vor jedem Lauf Windows-Version, Outlook-Version/-Bitness, WebView2-Version, Pake
 
 ## Automatisierte Nachweise vor der praktischen Abnahme
 
-- Auf Linux ausgeführt: 18/18 JavaScript-Regressionstests; XPI-Kontrollbuild und Prüfsumme. Das ist keine Outlook-Ausführung.
-- `dotnet run --project outlook/classic/tests/PortableTests.csproj`: 8 XML-, 6 PDF-, 6 Versions-/Filter- und 7 simulierte HTTP-Prüfungen. Kein Live-Update und kein Outlook.
-- Viewer-Quellen mit .NET-Framework-4.8-Referenzassemblies, geprüftem WebView2-SDK und getrennten Build-Verzeichnissen x86/x64 kreuzkompiliert; PE-Architekturen geprüft. Setup und COM-Brücke kompiliert. NuGet-Prüfung der Viewer-Pakete zeigte keine bekannten Schwachstellen in den abgefragten Quellen; dies ersetzt keine Prüfung des PDF-Parsers oder Office-Betriebs.
-- Windows-Runner: Der Workflow kann Build, native Testprozesse, Handoff und ZIP-Artefakt prüfen. Selbst ein grüner Lauf ist **kein** Starttest in echtem Outlook und ersetzt keinen der manuellen Punkte oben.
-- W07/W13: Grenze der PDF-Verarbeitung separat prüfen. Die Eingangsdatei, die Anzahl der Anhänge und das ausgelesene XML sind begrenzt; eine harte Obergrenze für jede interne Dekompression des PDF-Parsers ist nicht nachgewiesen. Die PDF-Verarbeitung läuft außerhalb Outlooks.
+**Geprüfter Quellstand:** `55bcbd0c2afe54574497f6c81430921995efdcb1` in [#32](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/32). Ein späterer reiner Dokumentationscommit erzeugt keinen neuen Freigabekandidaten.
+
+| Nachweis | Tatsächlich ausgeführt / Ergebnis | Keine Aussage über |
+|---|---|---|
+| [Root-CI](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48537100842) | 18 JavaScript-Regressionstests und XPI-Build grün | Outlook oder Installer |
+| [Windows-CI 48537100924](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48537100924): portable Tests | 34 grün: 8 XML, 6 PDF, 6 Versions-/Filter, 7 simulierte HTTP, 7 Berichtsklassifizierung | Live-Release, echte Outlook-Nutzung |
+| [Windows-CI 48537100924](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48537100924): native Tests | Je x86/x64 acht Architekturchecks, COM-/Lifecycle-, WinForms-Start- und sechs Handoff-Tests; 16 native Engine-Tests; WebView2-Testvorschau x86 und x64 tatsächlich gerendert | Registriertes Add-in, echter Outlook-Kaltstart, Druck und Office-Matrix |
+| [Windows-CI 48537100924](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48537100924): Setup | Native Pakete x86/x64 gebaut, ZIP-/PE-Inhalt geprüft, Einzel-EXE gebaut und `sha256sum -c` grün; Probe ohne Outlook: Exit 2, keine Registrierung | Installations-, Upgrade-, Rückfall- oder Deinstallationsablauf am Zielgerät; keine Authenticode-Signatur |
+| Lokaler Format-/Prüfvergleich (Nachweis in [#31](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/31) und [#32](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/32)) | Offizielle KoSIT-UBL/CII sowie ungültige UBL-Ableitung geprüft; zwei offizielle Mustang-Hybridprofile geprüft, unbekanntes Profil als technisch nicht prüfbar eingeordnet. Offizielle UBL/CII und zwei Hybridbelege angezeigt und bytegleich gespeichert; Hybrid-PDF-Text extrahiert. | Prüferfolg für jede beliebige Rechnung, jede CIUS-/Hybridversion oder reale Outlook-Dialoge |
+| Abhängigkeiten und Parser | Lokaler NuGet-Abgleich mit transitiven Paketen ohne gemeldeten Befund in der abgefragten Quelle; PDF-Parsing außerhalb Outlooks | Kein unabhängiges Security- oder vollständiges Java-/PDF-Audit. W07/W13 offen: harte Obergrenze für jede interne PDF-Dekompression nicht nachgewiesen. |
 
 ## Ergänzung #22 – Originalrechnung speichern
 
@@ -35,7 +42,7 @@ Vor jedem Lauf Windows-Version, Outlook-Version/-Bitness, WebView2-Version, Pake
 | W14 | UBL/CII XML mit BOM/Zeilenenden, ZUGFeRD-/Factur-X-PDF, unterstütztes P7M, mehrere Rechnungen | Jeweils auswählen, „Original speichern“ betätigen und exportierte Bytes/Hashes mit dem Eingangsanhang vergleichen; WebView2-Fehler separat prüfen | Gewählte Originaldatei bytegleich, auch vollständiges Hybrid-PDF und CMS-Hülle; keine Neu-Serialisierung; keine Änderung von Mail oder Anhang | Offen |
 | W15 | Schreibbarer und nicht schreibbarer Zielordner, vorhandene Zieldatei | Dialog abbrechen; danach speichern, denselben Namen erneut auswählen und Schreibfehler simulieren | Abbruch ohne Datei, Erfolgsmeldung nur nach Abschluss, bestehende Datei bleibt unverändert, verständliche Fehler, kein sichtbarer Teilbeleg | Offen |
 
-#22 ergänzt native Regressionstests für XML/CMS-Originale, Kollisionsschutz und Schreibfehler. Testausführung für diesen Branch noch offen; bestehende CI-Ergebnisse des Vorgänger-PR gelten nicht als Nachweis für #22.
+#22: [eigene Windows-CI von PR #25](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48532531645) grün, einschließlich nativer Speicher-Regressionstests. W14/W15 bleiben manuell offen.
 
 ## Ergänzung #26 – Outlook-Kompatibilität und Sprache
 
@@ -45,7 +52,7 @@ Vor jedem Lauf Windows-Version, Outlook-Version/-Bitness, WebView2-Version, Pake
 | W17 | Ziel-Outlook mit Testprofil und üblichen weiteren Add-ins | Wiederholter Kaltstart/Shutdown, mehrere Explorer/Inspector-Fenster, Offline-/Exchange-Anhänge, Fehler im Viewer, Office-Update; Startzeit mit/ohne Add-in protokollieren | Keine Abstürze, unerwarteten Hänger oder erzwungene Reaktivierung; Viewerfehler beeinträchtigt Mailbetrieb nicht; sichere Entfernung/Rückfall möglich | Offen |
 | W18 | Deutsche XML-/PDF-/EML- und Fehler-Fixtures, installierter Viewer | Menüs, Setup, Speichern, Fehler, Diagnosedialog, Update, Hilfe und ausgelieferte Nutzerdateien prüfen | Deutscher Standardpfad; keine italienischen Bedienmeldungen; Legacy-FatturaPA-Darstellung und Originalinhalte ausdrücklich getrennt | Offen |
 
-Weitere ältere Outlook-Versionen nur als Best-effort mit tatsächlichem Nachweis aufführen. Synthetische PE-Tests ersetzen weder Registry-Integration auf realen Installationen noch echte Outlook-Starts. Windows-CI des Vorgängers #28 war grün (Run 48534106285). Den neuen Test für zwei gleich-bittige Installationen separat im Folge-PR prüfen. W16: den erkannten EXE-Build mit Datei → Office-Konto → Info zu Outlook abgleichen; die klassische Installationsvariante zusätzlich notieren.
+Weitere ältere Outlook-Versionen nur als Best-effort mit tatsächlichem Nachweis aufführen. Synthetische PE-Tests ersetzen weder Registry-Integration auf realen Installationen noch echte Outlook-Starts. [Windows-CI #28](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48534106285) und [Windows-CI #29](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48535819755) grün; zwei gleich-bittige Installationen sind im Architektur-Test des Kandidaten enthalten. W16: den erkannten EXE-Build mit Datei → Office-Konto → Info zu Outlook abgleichen; die klassische Installationsvariante zusätzlich notieren.
 
 
 ## Ergänzung #23 – manueller PDF/XML-Vergleich
