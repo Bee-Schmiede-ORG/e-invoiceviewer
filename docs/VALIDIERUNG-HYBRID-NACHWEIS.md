@@ -67,3 +67,33 @@ tritt am 04.01.2027 in Kraft und ist kein stiller Ersatz für 2.5.2.
 PDF/A-Konformität prüft nicht die inhaltliche Gleichheit zwischen sichtbarer PDF
 und XML. Der Nachweis bescheinigt weder Echtheit noch Zahlung, Umsatzsteuer oder
 Vorsteuer. Keine automatische Eingangsprüfung (#38) bis #34 erfüllt ist.
+
+## Referenzlauf mit drei Hybridprofilen
+
+Der GitHub-Quellarchivabruf **nach Commit** `97ba0f3d4ef2abed5780e9490d5c3a2be832ab1d`
+(kein beweglicher Branch) hat SHA-256 `8728ce11486d4aa6db24c6fd653ba0c655f0fc47f8d6f69b065f2922cc595467`.
+Das Repository stellt eine [Apache-2.0-Lizenz](https://github.com/fnfempe/France_RFE/blob/97ba0f3d4ef2abed5780e9490d5c3a2be832ab1d/LICENSE) bereit.
+Muster und Regeldateien werden nur im lokalen Test eingesetzt und nicht mitgeliefert.
+Getestet mit Java 21, veraPDF 1.30.4 und dem Saxon-HE-12.9 aus dem gepinnten KoSIT-1.6.3-Standalone-JAR:
+
+| Publisher-Testfall | PDF/A-3b | Original-XSD | Original-Schematron |
+|---|---|---|---|
+| BASIC WL `Facture_F20260023-LE_FOURNISSEUR-POUR-LE_CLIENT_BASICWL_FX.pdf` | konform | akzeptiert | keine fehlgeschlagenen Assertions |
+| EN 16931 `UC13_AUTOF202600028_EN16931_FX.pdf` | konform | akzeptiert | keine fehlgeschlagenen Assertions |
+| EXTENDED `UC10_F202600004_MULTI-VENDEUR_EXTENDED_FX.pdf` | konform | akzeptiert | keine fehlgeschlagenen Assertions |
+| EN 16931, abgetrennte XML-Testkopie mit absichtlich falscher Gesamtsumme | PDF unverändert / nicht erneut Teil dieses Tests | akzeptiert | `BR-CO-16` fehlgeschlagen |
+
+Reproduzieren mit Java 21, vertrauenswürdig installiertem Poppler, dem oben
+geprüften CLI-JAR, dem bekannten KoSIT-JAR und exakt diesem Publisher-Quellarchiv:
+
+```sh
+python3 outlook/classic/scripts/probe_facturx_reference.py \
+  --java /usr/bin/java --pdfdetach /usr/bin/pdfdetach \
+  --vera-jar ./bin/cli-1.30.4.jar --kosit-jar ./validator-1.6.3-standalone.jar \
+  --fnfe-zip ./France_RFE-97ba0f3d4ef2abed5780e9490d5c3a2be832ab1d.zip
+```
+
+Das sind nachgewiesene Einzelprüfungen, **kein** Nachweis aller Prüfszenarien
+oder der vollständigen Hybrid-Metadatenregeln. Phive-Regelartefakte für alle fünf
+2.5.2-Profile sind ein Prüfkandidat, kein ungeprüfter Ersatz: Regelanzahl allein
+belegt weder identische Tests noch identische Semantik. Kein Tausch in die Laufzeit.
