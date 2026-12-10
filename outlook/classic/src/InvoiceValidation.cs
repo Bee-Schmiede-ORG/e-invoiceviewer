@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
@@ -13,7 +14,9 @@ namespace EInvoiceViewer.OutlookClassic {
         internal readonly CheckStatus Status;
         internal readonly string Profile;
         internal readonly string Details;
-        internal CheckReport(CheckStatus status,string profile,string details) {Status=status; Profile=profile; Details=details;}
+        internal readonly string Counts;
+        internal CheckReport(CheckStatus status,string profile,string details) : this(status,profile,details,null) {}
+        internal CheckReport(CheckStatus status,string profile,string details,string counts) {Status=status; Profile=profile; Details=details; Counts=counts;}
         internal string Summary {
             get {
                 switch(Status) {
@@ -24,8 +27,19 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
             }
         }
-        internal string Text {get{return Summary+"\r\n"+Profile+"\r\n\r\n"+Details+
-            "\r\n\r\nKeine Aussage zu Echtheit, Zahlung, rechtlicher oder steuerlicher Freigabe.";}}
+        internal string NextStep {
+            get {
+                switch(Status) {
+                    case CheckStatus.Invalid: return "Bitte Regelnummer und Meldung prüfen. Falls nötig, eine korrigierte Rechnung beim Absender anfordern.";
+                    case CheckStatus.Technical: return "Prüfdetails beachten. Die Rechnung kann deshalb weder als gültig noch als ungültig eingestuft werden.";
+                    case CheckStatus.NotChecked: return "Es wurde keine formale Regelprüfung ausgeführt.";
+                    default: return "";
+                }
+            }
+        }
+        internal const string Notice="Keine Aussage zu Echtheit, Zahlung, rechtlicher oder steuerlicher Freigabe.";
+        internal string Text {get{return Summary+"\r\n"+Profile+"\r\n"+(String.IsNullOrEmpty(Counts)?"":Counts+"\r\n")+"\r\n"+Details+
+            (String.IsNullOrEmpty(NextStep)?"":"\r\n\r\nNächster Schritt: "+NextStep)+"\r\n\r\n"+Notice;}}
     }
     internal static class InvoiceValidation {
         internal const string KositProfile="KoSIT 1.6.3 · XRechnung 3.0.2 · Regelpaket 2026-08-31";
@@ -67,23 +81,52 @@ namespace EInvoiceViewer.OutlookClassic {
                         (state=="valid"?"gültig":(state=="invalid"?"ungültig":"siehe Gesamturteil des Validators")));
                 }
             }
+            int errorCount=0, warningCount=0, hintCount=0;
+            var groups=new Dictionary<string,List<string>>(StringComparer.Ordinal);
+            var order=new List<string>();
+            int captured=0;
+            bool truncated=false;
             if(root!=null) foreach(XmlNode entry in root.SelectNodes(hybrid
                 ? "./messages/* | ./pdf/messages/* | ./xml/messages/*"
                 : ".//*[local-name()='scenarioMatched']/*[local-name()='validationStepResult']/*[local-name()='message']")) {
                 if(!hybrid && entry.NamespaceURI!=ns) continue;
-                if(detail.Length>22000) {detail.AppendLine("[Weitere Meldungen gekürzt.]");break;}
                 string message=entry.InnerText.Trim();
                 if(hybrid && message.StartsWith("Unsupported profile type",StringComparison.OrdinalIgnoreCase)) result=null;
                 var id=entry.Attributes?["id"]?.Value ?? entry.Attributes?["code"]?.Value;
                 var kind=entry.Attributes?["level"]?.Value ?? entry.LocalName;
-                string label=kind=="error" || kind=="fatal"?"Fehler":kind=="warning"?"Warnung":"Hinweis";
-                detail.Append(label).Append(": ");
-                if(!String.IsNullOrWhiteSpace(id)) detail.Append(id).Append(" · ");
-                detail.AppendLine(message.Length>1500 ? message.Substring(0,1500)+"…" : message);
+                string label;
+                if(String.Equals(kind,"error",StringComparison.OrdinalIgnoreCase) || String.Equals(kind,"fatal",StringComparison.OrdinalIgnoreCase)) {label="Fehler";errorCount++;}
+                else if(String.Equals(kind,"warning",StringComparison.OrdinalIgnoreCase) || String.Equals(kind,"warn",StringComparison.OrdinalIgnoreCase)) {label="Warnung";warningCount++;}
+                else {label="Hinweis";hintCount++;}
+                if(captured>=20000) {truncated=true;continue;}
+                string scope=!hybrid ? "XRechnung" : entry.ParentNode.ParentNode.LocalName=="pdf" ? "PDF/A-/Hybridcontainer" :
+                    entry.ParentNode.ParentNode.LocalName=="xml" ? "XML-Profil" : "Allgemein";
+                string rule=String.IsNullOrWhiteSpace(id) ? "ohne Regelnummer" : OneLine(id,120);
+                string key=scope+" · "+rule;
+                List<string> section;
+                if(!groups.TryGetValue(key,out section)) {
+                    groups[key]=section=new List<string>();
+                    order.Add(key);
+                    captured+=key.Length+4;
+                }
+                string line=label+": "+(message.Length>1500 ? message.Substring(0,1500)+"…" : message);
+                section.Add(line);
+                captured+=line.Length+2;
             }
+            foreach(string key in order) {
+                detail.AppendLine().AppendLine(key);
+                foreach(string line in groups[key]) detail.AppendLine(line);
+            }
+            if(truncated) detail.AppendLine("[Weitere Meldungstexte gekürzt; die Zählung umfasst weiterhin alle ausgegebenen Meldungen.]");
+            string counts=errorCount+warningCount+hintCount==0 ? null :
+                "Meldungen des Prüfwerkzeugs: "+errorCount+" Fehler · "+warningCount+" Warnungen · "+hintCount+" Hinweise";
             CheckStatus status=result=="valid"?CheckStatus.Valid:(result=="invalid"?CheckStatus.Invalid:CheckStatus.Technical);
             if(detail.Length==0) detail.Append(status==CheckStatus.Technical ? "Kein eindeutiges offizielles Prüfergebnis bzw. kein passendes Szenario." : "Der Bericht enthält keine zusätzlichen Meldungen.");
-            return new CheckReport(status,profile,detail.ToString());
+            return new CheckReport(status,profile,detail.ToString(),counts);
+        }
+        private static string OneLine(string text,int limit) {
+            text=text.Replace('\r',' ').Replace('\n',' ').Trim();
+            return text.Length>limit ? text.Substring(0,limit)+"…" : text;
         }
         private static bool HashMatches(string path,string expected) {
             if(!File.Exists(path) || new FileInfo(path).Length>150*1024*1024) return false;

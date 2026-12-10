@@ -25,7 +25,18 @@ internal static class ValidationReportTests {
         Expect(From("<validation><xml/><summary status='valid'/></validation>",true),CheckStatus.Technical);
         try {From("<!DOCTYPE report><report/>",false);throw new Exception("Accepted a DTD");}
         catch(System.Xml.XmlException) {}
-        Console.WriteLine("7 validation report classification checks passed");
+        var grouped=From(head+"<scenarioMatched><validationStepResult>"+
+            "<message code='DE-TEST' level='error'>Synthetischer Fehler A</message>"+
+            "<message code='DE-TEST' level='warning'>Synthetische Warnung</message>"+
+            "<message code='DE-OTHER' level='fatal'>Synthetischer Fehler B</message>"+
+            "</validationStepResult></scenarioMatched><assessment><reject/></assessment></report>",false);
+        if(grouped.Counts==null || !grouped.Counts.Contains("2 Fehler · 1 Warnungen · 0 Hinweise") ||
+           grouped.Details.IndexOf("DE-TEST")!=grouped.Details.LastIndexOf("DE-TEST") ||
+           !grouped.Details.Contains("Synthetische Warnung"))
+            throw new Exception("Validator message counts or rule groups were not reported.");
+        if(From(head+"<assessment><reject/></assessment></report>",false).Counts!=null)
+            throw new Exception("No message counts should be implied without emitted findings.");
+        Console.WriteLine("9 validation report classification and presentation checks passed");
         foreach(string arg in args) {
             var fields=arg.Split(new[]{'='},3);
             using(var src=File.OpenRead(fields[2]))

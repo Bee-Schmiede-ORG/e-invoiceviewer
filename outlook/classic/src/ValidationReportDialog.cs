@@ -2,31 +2,42 @@ using System;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Collections.Generic;
+using System.Text;
 using System.Windows.Forms;
 
 namespace EInvoiceViewer.OutlookClassic {
     internal static class ValidationReportDialog {
-        private const string Notice="Keine Aussage zu Echtheit, Zahlung, rechtlicher oder steuerlicher Freigabe.";
-
         internal static void Show(Form owner,CheckReport report,Invoice invoice) {
             var timestamp=DateTime.Now;
-            var german=CultureInfo.GetCultureInfo("de-DE");
-            string checkedAt=timestamp.ToString("g",german);
-            string documentType=invoice.OriginalPdf!=null ? "ZUGFeRD / Factur-X (Hybrid-PDF)" :
-                (GermanInvoice.IsCii(invoice.Document.DocumentElement) ? "XML-Rechnung (CII)" : "XML-Rechnung (UBL)");
-            string fileName=InvoiceEngine.SafeName(invoice.Name);
-            string export="Validierungsbericht\r\n\r\nDatei: "+fileName+"\r\nDokumenttyp: "+documentType+
-                "\r\nZeitpunkt: "+timestamp.ToString("yyyy-MM-dd HH:mm:ss zzz",CultureInfo.InvariantCulture)+
-                "\r\n\r\n"+report.Text;
+            bool cii=GermanInvoice.IsCii(invoice.Document.DocumentElement);
+            string documentType=invoice.OriginalPdf!=null ? "ZUGFeRD / Factur-X (Hybrid-PDF)" : cii ? "XML-Rechnung (CII)" : "XML-Rechnung (UBL)";
+            var metadata=new List<KeyValuePair<string,string>>();
+            AddField(metadata,"Datei",InvoiceEngine.SafeName(invoice.Name));
+            AddField(metadata,"Dokumenttyp",documentType);
+            AddField(metadata,"XML-Syntax",cii ? "UN/CEFACT CII" : "OASIS UBL");
+            AddField(metadata,"Zeitpunkt",timestamp.ToString("dd.MM.yyyy HH:mm:ss zzz",CultureInfo.InvariantCulture));
+            string[] identity=GermanInvoice.ReadReportMetadata(invoice.Document.DocumentElement);
+            AddField(metadata,"Rechnungssteller",identity[0]);
+            AddField(metadata,"Rechnungsnummer",identity[1]);
+            AddField(metadata,"Rechnungsdatum",identity[2]);
+            AddField(metadata,"Prüfwerkzeug / Profil",report.Profile);
+
+            var basis=new StringBuilder("Basisinformationen\r\n");
+            foreach(var field in metadata) basis.Append(field.Key).Append(": ").AppendLine(field.Value);
+            string printBody=basis.ToString()+"\r\nPrüfergebnis\r\n"+report.Text;
+            string export="Validierungsbericht\r\n\r\n"+printBody;
+            string displayDetails=report.Details+(String.IsNullOrEmpty(report.NextStep)?"":"\r\n\r\nNächster Schritt: "+report.NextStep);
 
             using(var titleFont=new Font(SystemFonts.MessageBoxFont.FontFamily,15,FontStyle.Bold))
             using(var statusFont=new Font(SystemFonts.MessageBoxFont,FontStyle.Bold))
             using(var dialog=new Form {
-                Text="Validierungsbericht",ClientSize=new Size(740,535),MinimumSize=new Size(530,465),
+                Text="Validierungsbericht",ClientSize=new Size(760,640),MinimumSize=new Size(570,550),
                 StartPosition=FormStartPosition.CenterParent,MinimizeBox=false,ShowInTaskbar=false,
                 AutoScaleMode=AutoScaleMode.Font,Font=SystemFonts.MessageBoxFont
             }) {
-                var layout=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=1,RowCount=7,Padding=new Padding(14)};
+                var layout=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=1,RowCount=8,Padding=new Padding(14)};
+                layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                 layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                 layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                 layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -49,31 +60,44 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
                 layout.Controls.Add(status,0,1);
 
-                var metadata=new TableLayoutPanel {AccessibleName="Basisinformationen",AutoSize=true,Dock=DockStyle.Top,ColumnCount=2,RowCount=4};
-                metadata.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-                metadata.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-                AddMetadata(metadata,0,"Datei",fileName);
-                AddMetadata(metadata,1,"Dokumenttyp",documentType);
-                AddMetadata(metadata,2,"Zeitpunkt",checkedAt);
-                AddMetadata(metadata,3,"Prüfwerkzeug / Profil",report.Profile);
-                layout.Controls.Add(metadata,0,2);
-                layout.Controls.Add(Heading("Prüfdetails",statusFont),0,3);
+                layout.Controls.Add(Heading("Basisinformationen",statusFont),0,2);
+                var fields=new TableLayoutPanel {AccessibleName="Basisinformationen",AutoSize=true,Dock=DockStyle.Top,ColumnCount=2,RowCount=metadata.Count};
+                fields.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+                fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+                for(int i=0;i<metadata.Count;i++) AddMetadata(fields,i,metadata[i].Key,metadata[i].Value);
+                layout.Controls.Add(fields,0,3);
+                string heading=String.IsNullOrEmpty(report.Counts)?"Prüfdetails":"Prüfdetails · "+report.Counts;
+                layout.Controls.Add(Heading(heading,statusFont),0,4);
                 layout.Controls.Add(new TextBox {
-                    AccessibleName="Prüfdetails",Text=report.Details,ReadOnly=true,Multiline=true,
+                    AccessibleName="Prüfdetails",Text=displayDetails,ReadOnly=true,Multiline=true,
                     ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill
-                },0,4);
-                layout.Controls.Add(Heading(Notice,SystemFonts.MessageBoxFont),0,5);
+                },0,5);
+                layout.Controls.Add(Heading(CheckReport.Notice,SystemFonts.MessageBoxFont),0,6);
 
                 var buttons=new FlowLayoutPanel {AutoSize=true,Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,WrapContents=false};
                 var close=new Button {Text="Schließen",AutoSize=true,DialogResult=DialogResult.Cancel};
                 var save=new Button {Text="Prüfbericht speichern …",AutoSize=true};
+                var pdf=new Button {Text="Als PDF drucken …",AutoSize=true};
+                pdf.Click+=delegate {ValidationReportPrint.SavePdf(dialog,printBody);};
                 save.Click+=delegate {Save(dialog,export);};
                 buttons.Controls.Add(close);
                 buttons.Controls.Add(save);
-                layout.Controls.Add(buttons,0,6);
+                buttons.Controls.Add(pdf);
+                layout.Controls.Add(buttons,0,7);
                 dialog.CancelButton=close;
                 dialog.ShowDialog(owner);
             }
+        }
+
+        private static void AddField(List<KeyValuePair<string,string>> fields,string key,string raw) {
+            if(String.IsNullOrWhiteSpace(raw)) return;
+            var clean=new StringBuilder();
+            foreach(char c in raw) {
+                if(clean.Length>=220) {clean.Append('…');break;}
+                clean.Append(Char.IsControl(c) || Char.GetUnicodeCategory(c)==UnicodeCategory.Format ? ' ' : c);
+            }
+            string value=clean.ToString().Trim();
+            if(value.Length!=0) fields.Add(new KeyValuePair<string,string>(key,value));
         }
 
         private static Label Heading(string text,Font font) {

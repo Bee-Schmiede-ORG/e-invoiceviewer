@@ -92,7 +92,7 @@ with zipfile.ZipFile(package) as archive:
         print(arch + ": native WinForms startup passed")
         report_test = folder / "ValidationReportDialogTests.exe"
         subprocess.run([str(compiler), "/nologo", "/codepage:65001", "/target:exe", "/platform:" + arch,
-                        "/out:" + str(report_test), "/reference:System.Xml.dll", "/reference:System.Windows.Forms.dll",
+                        "/out:" + str(report_test), "/reference:System.Xml.dll", "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll",
                         "/reference:" + str(folder / "OutlookPreview.exe"),
                         str(project / "tests/ValidationReportDialogTests.cs")], check=True)
         subprocess.run([str(report_test)], check=True, timeout=30)

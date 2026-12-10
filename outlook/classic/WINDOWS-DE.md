@@ -28,6 +28,7 @@ durchführen. Dieses Programm archiviert nicht; Originalanhänge unverändert se
 - „Rechnung prüfen“ ist eine **optionale** Offline-Regelprüfung; siehe
   [Validierung](VALIDIERUNG-DE.md). Ohne lokal eingerichtete Prüfwerkzeuge bleibt
   das Ergebnis „technisch nicht prüfbar“. Die Rechnungsanzeige funktioniert weiter.
+  Der Bericht zeigt die aus dem Rechnungs-XML entnommenen Basisinformationen und nur die vom Prüfwerkzeug gemeldeten Befunde. **Als PDF drucken …** verwendet ausschließlich **Microsoft Print to PDF**; Windows fragt nach dem Speicherort. Fehlt der PDF-Drucker, **Prüfbericht speichern …** für TXT nutzen. Der Viewer sendet keine Datei. Vor manueller Weitergabe den Inhalt auf vertrauliche Rechnungsdaten prüfen.
 - „Nach Updates suchen“ ruft nur öffentliche GitHub-Release-Metadaten ab.
   Hintergrundabfrage ist standardmäßig aus. Selbst herunterladen und bewusst
   installieren; kein automatischer Download oder Programmstart.
