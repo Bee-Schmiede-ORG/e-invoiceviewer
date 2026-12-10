@@ -162,17 +162,20 @@ val_out.mkdir(parents=True, exist_ok=True)
 
 jdk_info = val_artifacts["temurin_jdk21"]
 jdk_zip = fetch_verified(jdk_info["source"], val_cache / jdk_info["name"], jdk_info["sha256"])
-jdk_dir = val_cache / "jdk-21"
-if not (jdk_dir / "bin/java.exe").is_file():
+jdk_tag = val_versions["baseline"]["installed"]["java_runtime"].replace("+", "_")
+jdk_dir = val_cache / f"jdk-{jdk_tag}-{jdk_info['sha256'][:12]}"
+jdk_marker = jdk_dir / ".source-sha256"
+if not ((jdk_dir / "bin/java.exe").is_file() and jdk_marker.is_file() and jdk_marker.read_text(encoding="ascii").strip() == jdk_info["sha256"]):
     if jdk_dir.exists():
         shutil.rmtree(jdk_dir)
-    jdk_extract = val_cache / "jdk-extract"
+    jdk_extract = val_cache / f"jdk-extract-{jdk_info['sha256'][:12]}"
     if jdk_extract.exists():
         shutil.rmtree(jdk_extract)
     with zipfile.ZipFile(jdk_zip) as zf:
         zf.extractall(jdk_extract)
     inner = next(jdk_extract.iterdir())
     inner.replace(jdk_dir)
+    jdk_marker.write_text(jdk_info["sha256"] + "\n", encoding="ascii")
     shutil.rmtree(jdk_extract)
 
 jre_out = val_out / "jre-21"

@@ -54,13 +54,16 @@ Quellcode: https://github.com/adoptium/jdk21u
 ## Validatoren & Regelwerke (Offline-Bündelung)
 
 - **KoSIT Validator 1.6.3** (`validator-1.6.3-standalone.jar`): Apache-2.0
-  (enthält Saxon-HE 12.9 unter MPL-2.0). Quelle:
-  https://github.com/itplr-kosit/validator/releases/tag/v1.6.3
+  (`licenses/PdfPig-Apache-2.0.txt`), enthält **Saxon-HE 12.9** unter MPL-2.0
+  (`licenses/veraPDF-MPL-2.0.txt`). Quellcode:
+  https://github.com/itplr-kosit/validator/releases/tag/v1.6.3 und
+  https://github.com/Saxonica/Saxon-HE
 - **XRechnung-Regelwerk 2026-08-31** (XRechnung 3.0.2 / CEN EN 16931):
   https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31
 - **veraPDF 1.30.4** (`cli-1.30.4.jar`): Dual-lizenziert unter GPL-3.0-or-later
   oder MPL-2.0 (`licenses/veraPDF-MPL-2.0.txt`). In diesem Paket unter MPL-2.0
   als unveränderte externe CLI verwendet. Quellcode:
-  https://github.com/veraPDF/veraPDF-library/releases/tag/v1.30.4
+  https://github.com/veraPDF/veraPDF-library/releases/tag/v1.30.4 und
+  https://github.com/veraPDF/veraPDF-apps/releases/tag/v1.30.4
 - **FeRD ZUGFeRD 2.5.2 / Factur-X 1.09.2** (`ZUGFeRD_2.5.2_DE.zip`):
-  Unverändertes offizielles FeRD-Paket.
+  Unverändertes offizielles FeRD-Paket (https://www.ferd-net.de).

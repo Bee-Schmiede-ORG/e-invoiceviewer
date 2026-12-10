@@ -315,7 +315,21 @@ namespace EInvoiceViewer.OutlookClassic {
                     if(keep.Contains(full) || (File.GetAttributes(full)&FileAttributes.ReparsePoint)!=0) continue;
                     try {Directory.Delete(full,true);} catch(IOException) {} catch(UnauthorizedAccessException) {}
                 }
+                PruneLegacyJdkIfUnused(keep);
             } catch(Exception error) {Diagnostics.Write("version prune failed",error);}
+        }
+        private static void PruneLegacyJdkIfUnused(HashSet<string> keptVersions) {
+            string legacyJdk=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "BeeSchmiede","EInvoiceViewer","Validation","jdk-21");
+            if(!Directory.Exists(legacyJdk) || (File.GetAttributes(legacyJdk)&FileAttributes.ReparsePoint)!=0) return;
+            Version minPrivateJre=new Version(1,3,0,0);
+            foreach(string dir in keptVersions) {
+                string dll=Path.Combine(dir,Dll);
+                if(!File.Exists(dll)) return;
+                try { if(AssemblyName.GetAssemblyName(dll).Version<minPrivateJre) return; }
+                catch { return; }
+            }
+            try {Directory.Delete(legacyJdk,true);} catch(IOException) {} catch(UnauthorizedAccessException) {}
         }
     }
 }

@@ -53,11 +53,7 @@ namespace EInvoiceViewer.OutlookClassic {
         internal static string ToolDirectory {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BeeSchmiede","EInvoiceViewer","Validation");}}
         internal static string ResolveJavaExecutable() {
             string bundled=Path.Combine(ToolDirectory,"jre-21","bin","java.exe");
-            if(File.Exists(bundled) && (File.GetAttributes(bundled)&FileAttributes.ReparsePoint)==0) return bundled;
-            string javaHome=Environment.GetEnvironmentVariable("JAVA_HOME");
-            if(String.IsNullOrWhiteSpace(javaHome) || !Path.IsPathRooted(javaHome) || javaHome.StartsWith(@"\\",StringComparison.Ordinal)) return null;
-            string fallback=Path.Combine(javaHome,"bin","java.exe");
-            return File.Exists(fallback) && (File.GetAttributes(fallback)&FileAttributes.ReparsePoint)==0 ? fallback : null;
+            return File.Exists(bundled) && (File.GetAttributes(bundled)&FileAttributes.ReparsePoint)==0 ? bundled : null;
         }
         internal static XmlDocument ReadSafe(Stream stream) {
             var settings=new XmlReaderSettings {DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=ReportLimit};
