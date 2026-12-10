@@ -37,8 +37,8 @@ namespace EInvoiceViewer.OutlookClassic {
                 byte[] xmp=metadata.GetXmlMemory().ToArray();
                 if(xmp.Length>1024*1024) throw new NotSupportedException("XMP-Metadaten sind zu groß.");
                 var data=ReadXml(xmp);
-                if(Meta(data,PdfA,"part")!="3") throw Rejected("Kein PDF/A-3 im Dokument deklariert.");
-                string conformance=Meta(data,PdfA,"conformance");
+                if(Meta(data,PdfA,"part",true)!="3") throw Rejected("Kein PDF/A-3 im Dokument deklariert.");
+                string conformance=Meta(data,PdfA,"conformance",true);
                 if(conformance!="A" && conformance!="B" && conformance!="U")
                     throw Rejected("Keine gültige PDF/A-3-Konformitätsstufe deklariert.");
                 var declarations=data.GetElementsByTagName("namespaceURI","http://www.aiim.org/pdfa/ns/schema#");
@@ -186,11 +186,12 @@ namespace EInvoiceViewer.OutlookClassic {
             })) document.Load(reader);
             return document;
         }
-        private static string Meta(XmlDocument doc,string ns,string name) {
+        private static string Meta(XmlDocument doc,string ns,string name,bool allowPdfAAbout=false) {
             string only=null;
             foreach(XmlElement desc in doc.GetElementsByTagName("Description",Rdf)) {
-                if(desc.ParentNode?.NamespaceURI!=Rdf || desc.ParentNode.LocalName!="RDF" ||
-                    desc.GetAttribute("about",Rdf)!="") continue;
+                if(desc.ParentNode?.NamespaceURI!=Rdf || desc.ParentNode.LocalName!="RDF") continue;
+                string about=desc.GetAttribute("about",Rdf);
+                if(about!="" && !(allowPdfAAbout && about.StartsWith("PDF/A",StringComparison.OrdinalIgnoreCase))) continue;
                 var attr=desc.GetAttributeNode(name,ns);
                 if(attr!=null) {
                     if(only!=null) throw Rejected("XMP-Metadaten sind nicht eindeutig.");
