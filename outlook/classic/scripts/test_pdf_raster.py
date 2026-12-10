@@ -54,6 +54,8 @@ def smoke(executable):
             b"<rsm:ExchangedDocument><ram:ID>TEST-HYBRID-CI</ram:ID><ram:TypeCode>380</ram:TypeCode>"
             b"</rsm:ExchangedDocument><rsm:SupplyChainTradeTransaction>"
             b"<ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>"
+            b"<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:DuePayableAmount>11.90</ram:DuePayableAmount>"
+            b"</ram:SpecifiedTradeSettlementHeaderMonetarySummation>"
             b"</ram:ApplicableHeaderTradeSettlement></rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>"
         ))
         subprocess.run([str(Path(executable).resolve()), str(hybrid), "--render", str(out)], check=True, timeout=40)
