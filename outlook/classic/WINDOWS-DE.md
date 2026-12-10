@@ -54,3 +54,28 @@ eine einzelne Setup-EXE und SHA-256. Der Installerbau benutzt vorab das geprüft
 Windows-ZIP und verifiziert die enthaltenen PE-Architekturen. Nur CI-Artefakt, kein
 GitHub Release, kein Auto-Merge. Auslieferungsfreigabe und Herausgebersignatur
 separat entscheiden; die native CI startet Outlook Classic nicht.
+
+## Prüfstatus und Prüfvermerk in Outlook
+
+Im Menüband **E-Rechnungen** zeigt Outlook den Status der ausgewählten Mail.
+„Gültig“ bedeutet ausschließlich, dass mindestens ein direkter Anhang dieses
+unveränderten Nachrichtenstands mit den eingerichteten Regeln erfolgreich
+geprüft wurde. Nur öffnen oder die Endung erkennen ist keine Validierung.
+Prüfung: **Rechnung anzeigen → Rechnung prüfen**; dort lässt sich der lokale
+Bericht lesen und speichern. Die Prüfung startet nicht automatisch. Das
+Menüband zeigt keine dauerhaft gespeicherten Prüfungen: lokaler Arbeitsspeicher
+für bis zu 30 Minuten, kein Upload und keine Änderung der Nachricht allein fürs
+Anzeigen. Bei fehlender eindeutiger Nachrichtenrevision bleibt der Status
+„noch nicht geprüft“ statt ein möglicherweise veraltetes Ergebnis anzuzeigen.
+
+Nur wenn für genau einen direkten Rechnungsanhang ein Ergebnis vorliegt,
+können Sie bewusst **Prüfvermerk in E-Mail schreiben** auswählen. Das ändert
+nach Bestätigung den gespeicherten Text einer gewöhnlichen, dafür
+bearbeitbaren, ungeschützten **Nur-Text-Mail**. Der bisherige Text und die
+Anhänge werden nicht absichtlich verändert; der Vermerk wird vorangestellt,
+nicht erneut hinzugefügt und nicht gesendet. Outlook kann die Mail mit dem
+Postfach synchronisieren. Bei HTML/RTF oder geschützten Nachrichten ist das
+Schreiben gesperrt. **Prüfvermerk kopieren** ist dann die Alternative (kein
+Bearbeiten der Originalmail). Der Vermerk ist kein Nachweis zur Echtheit,
+Zahlung oder rechtlichen Freigabe. Die Anzeige sitzt im Menüband, nicht im
+eingebauten Lesebereich direkt über dem Betreff.

@@ -34,6 +34,7 @@ namespace EInvoiceViewer.OutlookClassic {
         private bool ready;
         private bool checking;
         private bool checkedThisSession;
+        internal Guid? OutlookStatusToken {get;set;}
         private DateTime lastFetch;
         private ReleaseItem cached;
         private readonly Button update=new Button {Text="Nach Updates suchen",AutoSize=true};
@@ -241,6 +242,9 @@ namespace EInvoiceViewer.OutlookClassic {
             try {
                 CheckReport report=await System.Threading.Tasks.Task.Run(()=>InvoiceValidation.Run(invoice.OriginalBytes,invoice.OriginalPdf!=null,invoice.Document));
                 if(IsDisposed || !ReferenceEquals(invoices.SelectedItem,invoice)) return;
+                OutlookCheckStatus.Publish(OutlookStatusToken, report.Status==CheckStatus.Valid ? OutlookCheckStatus.Valid :
+                    report.Status==CheckStatus.Invalid ? OutlookCheckStatus.Invalid :
+                    report.Status==CheckStatus.Technical ? OutlookCheckStatus.Technical : OutlookCheckStatus.NotChecked, invoice.OriginalBytes);
                 validationState.Text="Validierung: "+report.Summary;
                 ShowReport(report);
             } catch(Exception error) {

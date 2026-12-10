@@ -82,3 +82,11 @@ Die Textansicht führt keine PDF-Skripte oder Links aus; kein PDF-Plugin eingebe
 
 CI führt den Einzelinstallerbau und ZIP-/PE-/Hash-Kontrollen aus; ein grüner Lauf
 ist weder Authenticode-Signierung noch eine Installation im echten Outlook.
+
+## Ergänzung – Prüfstatus und optionaler Vermerk im Outlook-Menüband
+
+| Voraussetzung | Durchführung (nur synthetische Nachrichten) | Erwartetes Ergebnis | Status |
+|---|---|---|---|
+| Zwei unterschiedliche Testmails mit gleicher Anhang-Dateibezeichnung; gültige und ungültige XRechnung | Nachricht auswählen, Viewer öffnen, auf „Rechnung prüfen“ klicken, im Outlook-Fenster und getrennten Mailfenster den Status lesen; dann schnell wechseln und Mehrfachauswahl probieren. | Ohne echte Prüfung kein Gültigkeitsstatus; tatsächlich gültiger/ungültiger Status nur der passenden Nachrichtenrevision. Mehrfachauswahl zeigt keinen gültigen Status. | Nicht geprüft |
+| Testprofil mit bearbeitbarer Nur-Text-Mail, zusätzlich HTML, S/MIME, IRM und schreibgeschützter Speicher | Nach Prüfung „Prüfvermerk in E-Mail schreiben“ erst abbrechen, dann bei Nur-Text bestätigen. Erneut prüfen und Wiederholung versuchen. In anderen Formaten nur Alternative prüfen. | Abbruch speichert nichts; nach Bestätigung steht der Vermerk genau einmal vorn, Originaltext und Anhangbytes bleiben erhalten, kein Senden. Geschützte/HTML-Mails werden nicht umgeschrieben. | Nicht geprüft |
+| Testmail mit geprüftem Anhang | Die Nachricht ändern oder den Anhang durch gleichnamige Datei ersetzen, Fenster wechseln und Outlook neu starten. | Kein veralteter gültiger Status und keine Übernahme eines alten Ergebnisses in eine andere Nachrichtenrevision. | Nicht geprüft |

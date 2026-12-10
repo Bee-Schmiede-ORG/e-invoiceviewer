@@ -22,6 +22,9 @@ namespace EInvoiceViewer.OutlookClassic {
                     }
                     return 0;
                 }
+                Guid value;
+                Guid? statusToken=jobMode && args.Length==4 && args[2]=="--status-token" &&
+                    Guid.TryParseExact(args[3],"N",out value) ? (Guid?)value : null;
                 IList<Invoice> invoices;
                 if(jobMode) {
                     Diagnostics.Write("preview job enter");
@@ -45,7 +48,7 @@ namespace EInvoiceViewer.OutlookClassic {
                     File.WriteAllText(args[args.Length-1],InvoiceEngine.Render(invoices[0],xsl));
                     return 0;
                 }
-                Application.Run(new ViewerForm(invoices,xsl));
+                Application.Run(new ViewerForm(invoices,xsl) {OutlookStatusToken=statusToken});
                 return 0;
             } catch(Exception error) {
                 Diagnostics.Write("preview failed",error);
