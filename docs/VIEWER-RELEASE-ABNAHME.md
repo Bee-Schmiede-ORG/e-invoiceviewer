@@ -1,43 +1,41 @@
-# Freigabecheck: BEE-SCHMIEDE E-Rechnung
+# Freigabecheck: BEE-SCHMIEDE E-Rechnung 1.2.0
 
-**Kandidat 1.2.0; noch keine öffentliche Freigabe.**
+**Geprüfter Windows-Kandidat, noch nicht öffentlich veröffentlicht.**
 
-## Vorliegende Nachweise
+- [Windows-CI](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48568658035)
+  grün. Einzelsetup SHA-256 `b65511ccaf187833f9f508dc0f156ae0c48a56c423ac1e6157b8665274de47f9`.
+  [Defender](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48571260412/job/149239601733) mit aktivem Echtzeitschutz: kein Fund am Setup, an
+  entpackten Komponenten oder am nativen Paket. Der Installer ist nicht
+  signiert; Windows kann deshalb vor dem unbekannten Herausgeber warnen.
+- [WebView2-Audit](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48570992048/job/149238654733): die beanstandete Verbindung tritt bei leerer
+  Ansicht ohne Verarbeitung einer Rechnung auf. Zweck ist der Microsoft-
+  Edge-Konfigurationsdienst. Bei zwei synthetischen Rechnungsanzeigen gab
+  es keinen entsprechenden Transfer oder einen Übertragungsnachweis des
+  Markers. Einzelheiten und Grenzen im [Sicherheitsreview](../SECURITY-REVIEW.md).
+- Outlook-Funktion und frühere Netzmessung wurden vom Betreiber positiv
+  rückgemeldet. Das bleibt eine Betreiberangabe ohne aufgeschlüsselte
+  Laufprotokolle des aktuellen Builds.
 
-- Der Kandidat basiert auf [PR #57](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/57).
-  Für 1.1.5 belegt die [Windows-CI](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48565483157)
-  den x86/x64-Build, die einzelnen Worker-/Paketprüfungen und den Defender-Scan
-  von Setup und entpackten Dateien ohne Fund. Echtzeitschutz des gehosteten
-  Scanners war nicht aktiv. Das ist keine Abnahme am Ziel-Windows.
-- Der Betreiber hat die Funktion in Outlook und eine eigene Netzwerkprüfung
-  positiv zurückgemeldet und die Veröffentlichung beauftragt. Die ursprüngliche
-  Testmeldung zeigte die Anzeige der ersten Datei, fehlendes lokales Java und
-  eine Warnung zum Einlesen eines Anhangs. Die spätere positive Rückmeldung
-  ist ein Betreibernachweis, kein protokollierter Einzeltest oder Netzwerk-Trace.
-- Die fünf deutschen ZUGFeRD-/Factur-X-Profile nutzen getrennte lokale
-  PDF/A-/Hybridcontainer- und XSD-/Schematron-Prüfungen. Kein grünes Ergebnis
-  ohne sämtliche Schritte. MINIMUM und BASIC WL sind keine EN-16931-Vollprofile.
-  Mustang 2.26.0 und automatische Anhangsverarbeitung bleiben deaktiviert.
+## Noch nicht belegte Freigabekriterien
 
-## Vor öffentlicher Freigabe
+- **W30/W41 (Ziel-Windows):** Für den aktuellen Gesamtstand fehlt der
+  praktische Nachweis von Outlook einschließlich manueller Prüfung mit
+  echtem lokalem Validator und der ausbleibenden Anhangsverarbeitung bei
+  Eingang/Öffnen/Auswahl. Der WebView2-Befund selbst ist eingeordnet. Auf
+  Windows nur synthetische Belege verwenden und Schutzfunktionen aktiviert
+  lassen. Bereits ausgeführte Nachweise beilegen statt Tests zu wiederholen.
+- **W23/W25/W31 (Ziel-Windows):** Installations-/Update-/Rückfallnachweis in
+  echtem Outlook Classic sowie der dokumentierte Ziel-PC-Scan mit aktivem
+  Defender sind vom erfolgreichen Windows-Runner-Test zu unterscheiden.
+  Keine ausgeführten Einzeltests voraussetzen, die nicht belegt sind.
 
-1. Windows-CI, Defender und SHA-256 des **exakten** 1.2.0-Setups dokumentieren;
-   CI- und Ziel-Windows-Nachweis nicht gleichsetzen.
-2. Offene Sicherheits- und Funktionsnachweise gemäß
-   [Windows-Checkliste](OUTLOOK-TESTCHECKLISTE.md) und
-   [Sicherheitsreview](../SECURITY-REVIEW.md) prüfen. Die Job Object-Grenzen
-   begrenzen Zeit, Speicher und Kindprozesse, sind aber keine Netzsandbox.
-   Ungeklärte kritische Befunde blockieren die Freigabe.
-3. Das Setup installiert den Viewer, noch **keine** Java-Laufzeit oder
-   Regelpakete. Anzeigen, Drucken und Speichern benötigen kein Java.
-   Für die vollständige formale Prüfung gelten die lokalen Voraussetzungen der
-   [Anleitung](../outlook/classic/VALIDIERUNG-DE.md). Das FeRD-Originalpaket
-   nicht ohne verifizierte Weiterverteilungsrechte beilegen.
-4. Erst danach aus dem gemergten Stand den stabilen Tag `viewer-v1.2.0`
-   veröffentlichen und Setup, SHA-256 und deutsche Hinweise ohne GitHub-Konto
-   anbieten. Die fehlende Herausgebersignatur offen benennen; keine
-   Schutzwarnungen umgehen. Nach Veröffentlichung den öffentlichen Download
-   und die Updateerkennung aus der älteren Viewer-Version prüfen.
+Das Setup installiert den Viewer, nicht Java oder Regelpakete. Anzeigen,
+Drucken und Speichern kommen ohne diese aus. Die formale Prüfung setzt
+die [lokale Prüfumgebung](../outlook/classic/VALIDIERUNG-DE.md) voraus.
+Die erste Version verarbeitet Anhänge ausschließlich auf Anforderung.
+#38 (automatische Eingangsprüfung), #43 (Lesebereich), #51 (gemeinsamer Export)
+und Archivierung sind nicht Teil dieses Releases.
 
-Nicht in 1.2.0: #38 automatische Eingangsprüfung, #43 Lesebereich,
-#51 gemeinsamer Export und Archivierung.
+Tag `viewer-v1.2.0` und öffentlicher Download erst nach Abnahme. Danach
+Download ohne Anmeldung, SHA-256 und Updateerkennung aus der älteren
+Viewer-Version am öffentlichen Release prüfen.

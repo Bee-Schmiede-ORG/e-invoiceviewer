@@ -1,6 +1,49 @@
 # Unabhängiges Sicherheitsreview – Outlook-E-Rechnungsviewer 1.1.0
 
-**10.12.2026 · Entscheidung: keine Freigabe für echte Rechnungen oder Veröffentlichung.** Im geprüften Viewer-Quellcode wurde kein absichtlicher Upload, keine Backdoor und keine eigene versteckte Telemetrie gefunden. Das ist keine Garantie für alle Laufzeiten oder Binärdateien. Ein WebView2-Kindprozess hatte beim Öffnen einer synthetischen Datei ohne Updateaktion tatsächlich eine externe Verbindung. Übertragener Inhalt und Zweck sind nicht belegt. Zudem sind mehrere bekannte Schwachstellen in einer optionalen Java-Komponente offen. Keine Produktänderung und keine Schutzfunktion deaktiviert.
+**Historischer Stand 1.1.0, 10.12.2026 · Entscheidung: keine Freigabe für echte Rechnungen oder Veröffentlichung.** Im geprüften Viewer-Quellcode wurde kein absichtlicher Upload, keine Backdoor und keine eigene versteckte Telemetrie gefunden. Das ist keine Garantie für alle Laufzeiten oder Binärdateien. Ein WebView2-Kindprozess hatte beim Öffnen einer synthetischen Datei ohne Updateaktion tatsächlich eine externe Verbindung. Übertragener Inhalt und Zweck sind nicht belegt. Zudem sind mehrere bekannte Schwachstellen in einer optionalen Java-Komponente offen. Keine Produktänderung und keine Schutzfunktion deaktiviert.
+
+## 1.2.0: WebView2-Verbindung erklärt; allgemeine Abnahme getrennt
+
+Getestet wurde der unveränderte x64-Viewer aus
+[Build 48568658035](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48568658035),
+nativer ZIP-SHA-256 `61642f4cf84011b33c3eb964a1e653ebb9cfcd15d3e3fae9bf172f2e453c5b9d`,
+`OutlookPreview.exe` SHA-256 `0d2d24ec48b2b3c11d1add8a5480c4497a7fda2f02826f4655eae4ff4b80c7e0`.
+Der [Auditlauf](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48570992048/job/149238654733) verwendete WebView2 158.0.4370.45, je eine leere
+Ansicht und zwei Läufe mit sichtbarem synthetischem Marker. Keine Updateaktion,
+kein Java, kein Outlook, keine echten Daten.
+
+- **SR-01 (konkret beobachtete Verbindung): eingeordnet.** Beim Start ohne
+  Rechnung erlaubte Windows für `msedgewebview2.exe` TCP/443 zu
+  `150.171.22.17`. NetLog zeigt in dieser Phase GET-Anfragen an
+  `https://config.edge.skype.com/config/v1/Edge/158.0.4370.45`. Das ist
+  [Microsofts Edge-Konfigurationsdienst](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-security-endpoints#experimentation-and-configuration-service).
+  Der Aufruf trat ohne Rechnung auf; es war weder ein Rechnungs-Upload noch
+  eine Viewer-Updatesuche. UDP/53 ging an den [Azure-DNS-Dienst](https://learn.microsoft.com/en-us/azure/virtual-network/what-is-ip-address-168-63-129-16).
+- In beiden Rechnungsphasen war der Marker sichtbar. NetLog verzeichnete in
+  beiden Phasen null `URL_REQUEST_START_JOB` und null
+  `SSL_SOCKET_BYTES_SENT`. Die Auswertung fand keinen extern übertragenen
+  Marker und keinen protokollierten externen Windows-Netzzugriff der
+  beobachteten Viewerprozesse in diesen Phasen. Das ist kein allgemeines
+  Versprechen, dass jede WebView2-Version ohne Netzwerk arbeitet.
+- Netzprotokollierung war auf den separaten Testlauf beschränkt. Microsofts
+  [NetLog-Option](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/webview-features-flags)
+  beobachtet den Browserprozess. App-seitige Filter
+  [WebResourceRequested](https://learn.microsoft.com/en-us/microsoft-edge/webview2/how-to/webresourcerequested)
+  sind keine Sperre für den Runtime-Verkehr. Kein Bedarf, SmartScreen oder
+  Diagnose-/Sicherheitsfunktionen für diesen Befund abzuschalten.
+- [Defender](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48571260412/job/149239601733) hat die exakte Setup-Datei, ihre entpackten Inhalte und
+  das native Archiv mit **aktivem Echtzeitschutz** auf einem isolierten
+  Windows-Runner ohne Fund gescannt. Installer-SHA-256:
+  `b65511ccaf187833f9f508dc0f156ae0c48a56c423ac1e6157b8665274de47f9`.
+  Authenticode: **nicht signiert**. Eine Windows-Herausgeberwarnung bleibt
+  möglich. Kein Sicherheitsmechanismus wurde deaktiviert.
+
+Noch offen: protokollierte praktische Prüfung des vollständigen
+Outlook-/Validatorpfads und der in der
+[Freigabeakte](docs/VIEWER-RELEASE-ABNAHME.md) genannten Installations-/Rückfallfälle.
+Die positive Betreiberrückmeldung bleibt als solche dokumentiert; sie ist
+keine Netzaufzeichnung für den Validator und keine Messung des endgültigen
+Installers auf dem Ziel-PC.
 
 ## Gegenstand und nachvollziehbare Belege
 
