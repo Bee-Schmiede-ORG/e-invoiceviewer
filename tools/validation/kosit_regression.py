@@ -36,12 +36,12 @@ def run(args):
         ("valid-ubl",ubl,"accept",None),
         ("valid-cii",cii,"accept",None),
         ("missing-buyer-reference",swap(ubl,rb'<cbc:BuyerReference>[^<]+</cbc:BuyerReference>',b''),"reject","BR-DE-15"),
-        # The checksum capability is measured, not assumed. Illustrative business rule only.
-        ("iban-checksum",swap(ubl,rb'DE79000000001234567890',b'DE00000000001234567890'),None,None),
+        # The official configuration reports this checksum finding as warning and accepts.
+        ("iban-checksum",swap(ubl,rb'DE79000000001234567890',b'DE00000000001234567890'),"accept","BR-DE-19"),
         ("sums",swap(ubl,rb'(<cbc:PayableAmount[^>]*>)[^<]+',rb'\g<1>999999.99'),"reject","BR-CO-16"),
         ("tax",swap(ubl,rb'(<cac:TaxSubtotal>\s*<cbc:TaxableAmount[^>]*>[^<]+</cbc:TaxableAmount>\s*<cbc:TaxAmount[^>]*>)[^<]+',rb'\g<1>99.99'),"reject","BR-CO-17"),
         ("rounding",swap(ubl,rb'(<cbc:PayableAmount[^>]*>)[^<]+',rb'\g<1>336.901'),"reject","BR-DEC-18"),
-        ("currency-codelist",swap(ubl,rb'(<cbc:DocumentCurrencyCode>)[^<]+',rb'\g<1>ZZZ'),"reject","BR-CL-03"),
+        ("currency-codelist",swap(ubl,rb'(<cbc:DocumentCurrencyCode>)[^<]+',rb'\g<1>ZZZ'),"reject","BR-CL-04"),
     ]
     args.out.parent.mkdir(parents=True,exist_ok=True)
     results=[]
@@ -72,7 +72,8 @@ def run(args):
             rules_with_severity=" | ".join(f"{rule}:{severity}" for rule,severity in emitted)
             print(f"{label}: {outcome}, expected={expected or 'observation'}, rule={code or '-'}, found={rules_with_severity}")
             results.append((label,expected or "observation",outcome,code or "",rules_with_severity,process.returncode))
-            if expected and (outcome!=expected or (code and not any(rule==code for rule,_ in emitted))):
+            if expected and (outcome!=expected or (code and not any(rule==code for rule,_ in emitted)) or
+                    (label=="iban-checksum" and ("BR-DE-19","warning") not in emitted)):
                 missing.append(label)
     with args.out.open("w",encoding="utf-8",newline="") as stream:
         writer=csv.writer(stream)
