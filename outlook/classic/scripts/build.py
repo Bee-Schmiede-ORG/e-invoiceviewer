@@ -103,6 +103,10 @@ with zipfile.ZipFile(package) as archive:
         subprocess.run([str(compiler), "/nologo", "/codepage:65001", "/target:exe", "/platform:" + arch,
                         "/out:" + str(worker_test), str(project / "tests/BoundedPdfWorkerTests.cs")], check=True)
         subprocess.run([str(worker_test), str(folder / "OutlookPreview.exe")], check=True, timeout=30)
+        java_test = cache / ("BoundedJavaWorkerTests-" + arch + ".exe")
+        subprocess.run([str(compiler), "/nologo", "/codepage:65001", "/target:exe", "/platform:" + arch,
+                        "/out:" + str(java_test), str(project / "tests/BoundedJavaWorkerTests.cs")], check=True)
+        subprocess.run([str(java_test), str(folder / "OutlookPreview.exe")], check=True, timeout=85)
         report_test = folder / "ValidationReportDialogTests.exe"
         subprocess.run([str(compiler), "/nologo", "/codepage:65001", "/target:exe", "/platform:" + arch,
                         "/out:" + str(report_test), "/reference:System.Xml.dll", "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll",
@@ -112,6 +116,7 @@ with zipfile.ZipFile(package) as archive:
         report_test.unlink()
         (folder / "shared/assets").mkdir(parents=True,exist_ok=True)
         (folder / "licenses").mkdir(exist_ok=True)
+        (folder / "validators").mkdir(exist_ok=True)
         shutil.copyfile(root / "shared/assets/assofattura.xsl", folder / "shared/assets/assofattura.xsl")
         for source, destination in (
             (root / "licenses/AssoInvoice-LICENSE.pdf", "licenses/AssoInvoice-LICENSE.pdf"),
@@ -123,6 +128,7 @@ with zipfile.ZipFile(package) as archive:
             (project / "WINDOWS-DE.md", "INSTALLATION-DE.md"),
             (project / "VALIDIERUNG-DE.md", "VALIDIERUNG-DE.md"),
             (project / "validation-versions.json", "VALIDIERUNG-VERSIONEN.json"),
+            (project / "validators/HybridXmlCheck.java", "validators/HybridXmlCheck.java"),
             (project / "README.md", "LEGGIMI.md"),
             (project / "PRIVACY.md", "PRIVACY.md"),
         ):
@@ -146,7 +152,7 @@ payload_names = [
     "WebView2Loader.dll", "shared/assets/assofattura.xsl",
     "licenses/AssoInvoice-LICENSE.pdf", "licenses/assosoftware-provenance.json",
     "THIRD_PARTY_NOTICES.md", "LICENSE", "INSTALLATION-DE.md", "VALIDIERUNG-DE.md", "VALIDIERUNG-VERSIONEN.json", "LEGGIMI.md", "PRIVACY.md",
-    "WEBVIEW2-LICENSE.txt", "WEBVIEW2-ORIGIN.json", "licenses/PdfPig-Apache-2.0.txt", "licenses/Dotnet-MIT.txt",
+    "validators/HybridXmlCheck.java", "WEBVIEW2-LICENSE.txt", "WEBVIEW2-ORIGIN.json", "licenses/PdfPig-Apache-2.0.txt", "licenses/Dotnet-MIT.txt",
 ]
 with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
     archive.write(output / "FATTURA-DI-PROVA.xml", "FATTURA-DI-PROVA.xml")

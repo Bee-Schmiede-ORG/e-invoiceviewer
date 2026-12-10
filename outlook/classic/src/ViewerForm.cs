@@ -315,9 +315,11 @@ namespace EInvoiceViewer.OutlookClassic {
             }
             validationRunning=true;validate.Enabled=false;validationState.Text="Validierung läuft lokal …";
             try {
-                CheckReport report=await System.Threading.Tasks.Task.Run(()=>InvoiceValidation.Run(invoice.OriginalBytes,invoice.OriginalPdf!=null,invoice.Document));
+                CheckReport report=await System.Threading.Tasks.Task.Run(()=>invoice.OriginalPdf!=null
+                    ? HybridValidation.Check(invoice.OriginalPdf)
+                    : InvoiceValidation.Run(invoice.OriginalBytes,false,invoice.Document));
                 if(IsDisposed || !ReferenceEquals(invoices.SelectedItem,invoice)) return;
-                OutlookCheckStatus.Publish(OutlookStatusToken, report.Status==CheckStatus.Valid ? OutlookCheckStatus.Valid :
+                OutlookCheckStatus.Publish(OutlookStatusToken, report.Status==CheckStatus.Valid ? (HybridXmlResult.IsRestrictedReport(report) ? OutlookCheckStatus.Restricted : OutlookCheckStatus.Valid) :
                     report.Status==CheckStatus.Invalid ? OutlookCheckStatus.Invalid :
                     report.Status==CheckStatus.Technical ? OutlookCheckStatus.Technical : OutlookCheckStatus.NotChecked, invoice.OriginalBytes);
                 validationState.Text="Validierung: "+report.Summary;

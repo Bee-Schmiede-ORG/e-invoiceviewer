@@ -42,6 +42,7 @@ internal static class PortableTests {
     }
     private static void Main(string[] args) {
         ValidationReportTests.Run(args);
+        HybridResultTests.Run();
         GermanInvoiceSmoke.Run();
         HybridSmoke.Run();
         var installed=new Version("1.2.0");

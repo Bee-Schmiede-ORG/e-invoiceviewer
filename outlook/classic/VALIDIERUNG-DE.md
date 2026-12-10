@@ -14,8 +14,45 @@ und JAVA_HOME setzen (Java muss unter bin/java.exe liegen). Unter
   [XRechnung-Konfiguration 2026-08-31](https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31)
   unverändert in den Unterordner XRechnung entpacken (scenarios.xml direkt
   darin; SHA-256 des ZIP: 2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8).
-ZUGFeRD-/Factur‑X-PDFs werden angezeigt, aber in Version 1 **nicht validiert**.
-Mustang ist deaktiviert und soll dafür nicht installiert werden (siehe #34).
+## ZUGFeRD / Factur-X (manuelle Prüfung)
+
+Unterstützte Prüfprofile von ZUGFeRD 2.5.2 / Factur-X 1.09.2: MINIMUM,
+BASIC WL, BASIC, EN16931 und EXTENDED. Befund „gültig“ setzt ein passendes
+Profil, genau die zugeordnete XML, PDF/A und bestandene XSD-/Schematronregeln
+voraus. In MINIMUM und BASIC WL gilt nur das eingeschränkte Profil, kein
+EN-16931-Vollprofil. Nicht unterstützte Beziehungen oder widersprüchliche
+Metadaten erhalten kein grünes Gesamturteil. Der Viewer prüft keine visuelle
+Gleichheit von PDF-Inhalt und XML. Mustang 2.26.0 bleibt deaktiviert.
+
+Lokale Voraussetzungen (nur für die Prüfung, nicht für die Anzeige):
+
+- Ein lokal installiertes JDK 21, mit `JAVA_HOME` auf dessen Hauptordner
+  (der Hybrid-XML-Helfer verwendet den Java-Quelltextstart). Für den Validator
+  eine gepflegte, vertrauenswürdige Windows-Distribution verwenden.
+- Das unveränderte offizielle FeRD-ZIP `ZUGFeRD_2.5.2_DE.zip` mit SHA-256
+  `4d35c28b486de495b9db58581b1e5b5e38eeaf83b409e813bd8fe1ace7f7d72e`
+  unter `Validation/Factur-X` ablegen.
+- Den zur vorhandenen KoSIT-Prüfung verwendeten `validator-1.6.3-standalone.jar`
+  im Verzeichnis `Validation` ablegen. Das XRechnung-Regelpaket ist für
+  eigenständige XRechnungen, nicht für das ZUGFeRD-XML erforderlich.
+- `cli-1.30.4.jar` aus `installed/bin` des offiziellen signierten
+  veraPDF-Greenfield-Installationspakets unter `Validation` ablegen.
+  Die EXE/JAR-Prüffassung lautet SHA-256
+  `61f833f6766ca277784fe70b2048161b2ca65ee0de2f3ba092b822ba883c63ac`.
+  Der ähnlich benannte Maven-Download hat eine andere Prüfsumme und wird
+  nicht akzeptiert. Quellen und Signaturprüfung:
+  [VALIDIERUNG-HYBRID-NACHWEIS](../../docs/VALIDIERUNG-HYBRID-NACHWEIS.md).
+
+Basis für `Validation` ist `%LOCALAPPDATA%/BeeSchmiede/EInvoiceViewer`.
+Der Viewer lädt keine Prüfpakete herunter. Fehlende, nicht verifizierte oder
+unvollständige Bestandteile führen zu „Technisch nicht prüfbar“. Für
+abweichende Profile, insbesondere einen eigenständigen eingebetteten
+XRechnung-Referenzfall, erfolgt in diesem Prüfkandidaten kein stiller
+Wechsel auf ein anderes Regelwerk. Keine Prüfung beim E-Mail-Empfang.
+
+Die Windows-Jobgrenzen begrenzen Zeit, Speicher und Kindprozesse, ersetzen
+aber keine Betriebssystem-Netzsandbox. Die praktische Sicherheitsabnahme
+dieses neuen Validatorpfads auf Ziel-Windows bleibt Freigabevoraussetzung.
 
 Validatoren und Java werden nicht mitgeliefert oder automatisch installiert.
 Nur Originalpakete verwenden. Der Viewer prüft den SHA‑256-Wert des KoSIT-JARs

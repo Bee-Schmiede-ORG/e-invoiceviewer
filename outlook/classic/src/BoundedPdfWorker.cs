@@ -6,7 +6,7 @@ using System.Text;
 
 namespace EInvoiceViewer.OutlookClassic {
     // Resource containment only: this is not a privilege or network sandbox.
-    internal static class BoundedPdfWorker {
+    internal static partial class BoundedPdfWorker {
         private const int PdfLimit=20*1024*1024;
         private const int XmlLimit=2*1024*1024;
         private const int TextLimit=128*1024;

@@ -13,7 +13,7 @@ namespace EInvoiceViewer.OutlookClassic {
     // Shared only by the Outlook bridge and the standalone viewer. No mail body,
     // address, filename or report details leave the viewer through this channel.
     internal static class OutlookCheckStatus {
-        internal const byte Valid=1, Invalid=2, Technical=3, NotChecked=4;
+        internal const byte Valid=1, Invalid=2, Technical=3, NotChecked=4, Restricted=5;
         internal const string Marker="[BEE-SCHMIEDE E-Rechnungsprüfvermerk]";
         internal static string PipeName(Guid id) {return "BeeSchmiede.Outlook.Check."+id.ToString("N");}
         internal static string Fingerprint(Stream input) {
@@ -22,6 +22,7 @@ namespace EInvoiceViewer.OutlookClassic {
         internal static string Label(byte status) {
             switch(status) {
                 case Valid: return "E-Rechnung: gültig nach geprüftem Profil";
+                case Restricted: return "Anhang: eingeschränktes Profil erfüllt (kein EN-16931-Vollprofil)";
                 case Invalid: return "E-Rechnung: ungültig";
                 case Technical: return "E-Rechnung: technisch nicht prüfbar";
                 default: return "E-Rechnung: noch nicht geprüft";
@@ -31,6 +32,7 @@ namespace EInvoiceViewer.OutlookClassic {
             if(candidateCount>1) {
                 switch(status) {
                     case Valid: return "Mindestens eine E-Rechnung formal gültig";
+                    case Restricted: return "Mindestens ein Anhang erfüllt ein eingeschränktes Profil";
                     case Invalid: return "Mindestens ein Rechnungsanhang ungültig";
                     case Technical: return "Mindestens ein Rechnungsanhang technisch nicht prüfbar";
                 }
@@ -38,18 +40,19 @@ namespace EInvoiceViewer.OutlookClassic {
             return Label(status);
         }
         internal static string Note(byte status) {
-            if(status!=Valid && status!=Invalid && status!=Technical) return null;
+            if(status!=Valid && status!=Invalid && status!=Technical && status!=Restricted) return null;
             return Marker+"\r\nAnhang: "+Label(status)+
                 ". Formale Prüfung; keine Aussage zu Echtheit, Zahlung oder rechtlicher Freigabe.\r\n\r\n";
         }
         internal static byte Aggregate(IEnumerable<byte> results) {
-            bool invalid=false, technical=false;
+            bool invalid=false, technical=false, restricted=false;
             foreach(byte result in results) {
                 if(result==Valid) return Valid;
                 invalid|=result==Invalid;
                 technical|=result==Technical;
+                restricted|=result==Restricted;
             }
-            return invalid ? Invalid : technical ? Technical : NotChecked;
+            return invalid ? Invalid : restricted ? Restricted : technical ? Technical : NotChecked;
         }
         internal static void Publish(Guid? token, byte status, byte[] original) {
             if(!token.HasValue || original==null) return;
@@ -104,7 +107,7 @@ namespace EInvoiceViewer.OutlookClassic {
                             int count=pipe.Read(response,offset,response.Length-offset);
                             if(count==0) break;
                             offset+=count;
-                            if(offset==response.Length && response[0]>=1 && response[0]<=4) {
+                            if(offset==response.Length && response[0]>=1 && response[0]<=OutlookCheckStatus.Restricted) {
                                 received(Convert.ToBase64String(response,1,32),response[0]);
                                 try {pipe.WriteByte(1);} catch(IOException) {}
                             }
