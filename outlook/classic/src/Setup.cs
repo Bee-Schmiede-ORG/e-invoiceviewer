@@ -12,7 +12,6 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany(EInvoiceViewer.OutlookClassic.ProductInfo.Publisher)]
 [assembly: AssemblyDescription(EInvoiceViewer.OutlookClassic.ProductInfo.Description)]
 [assembly: AssemblyFileVersion(EInvoiceViewer.OutlookClassic.ProductInfo.Version+".0")]
-[assembly: AssemblyFileVersion(EInvoiceViewer.OutlookClassic.ProductInfo.Version+".0")]
 
 namespace EInvoiceViewer.OutlookClassic {
     internal static class Setup {
