@@ -48,7 +48,12 @@ jobs:
                     $f = @{}
                     foreach ($d in ([xml]$event.ToXml()).Event.EventData.Data) { $f[$d.Name] = $d.'#text' }
                     $query = $f.QueryName
-                    if ($query -notmatch '(^|\.)(microsoft\.com|skype\.com|msn\.com|windowsupdate\.com|bing\.com|edge\.keycdn\.net|trafficmanager\.net)\.?
+                    if ($query -notmatch '(^|\.)(microsoft\.com|skype\.com|msn\.com|windowsupdate\.com|bing\.com|trafficmanager\.net)\.?$' -and [string]$f.QueryResults -notmatch '150\.171\.22\.17') { continue }
+                    Write-Host "DNS case=$case pid=$($event.ProcessId) query=$query answers=$($f.QueryResults)"
+                  }
+                } catch { Write-Host "DNS query unavailable or has no events: $($_.FullyQualifiedErrorId)" }
+              }
+              if ($wfp) {
                 try {
                   $events = @(Get-WinEvent -FilterHashtable @{LogName='Security'; Id=5156; StartTime=$start} -ErrorAction Stop)
                   foreach ($event in $events) {
@@ -67,28 +72,4 @@ jobs:
               } else { Write-Host 'WFP auditing unavailable; NetLog only.' }
             }
           }
- -and [string]$f.QueryResults -notmatch '150\.171\.22\.17') { continue }
-                    Write-Host "DNS case=$case pid=$($event.ProcessId) query=$query answers=$($f.QueryResults)"
-                  }
-                } catch { Write-Host "DNS query unavailable or has no events: $($_.FullyQualifiedErrorId)" }
-              }
-              if ($wfp) {
-                try {
-                  $events = @(Get-WinEvent -FilterHashtable @{LogName='Security'; Id=5156; StartTime=$start} -ErrorAction Stop)
-                  foreach ($event in $events) {
-                    $f = @{}
-                    foreach ($d in ([xml]$event.ToXml()).Event.EventData.Data) { $f[$d.Name] = $d.'#text' }
-                    $app = ($f.Application -split '\\')[-1]
-                    if ($app -notin @('msedgewebview2.exe','PreviewRenderTests.exe','OutlookPreview.exe','WerFault.exe')) { continue }
-                    if ($f.Direction -ne '%%14593') { continue }
-                    $ip = $f.DestAddress
-                    if ($ip -in @('127.0.0.1','::1','0.0.0.0','::') -or $ip -like '127.*') { continue }
-                    Write-Host "WFP case=$case process=$app proto=$($f.Protocol) target=${ip}:$($f.DestPort)"
-                  }
-                } catch {
-                  Write-Host "WFP query unavailable or has no events; do not infer zero egress: $($_.FullyQualifiedErrorId)"
-                }
-              } else { Write-Host 'WFP auditing unavailable; NetLog only.' }
-            }
-          }
-          if ($errors -ne 0) { throw "One or more NetLogs incomplete; inspect evidence rather than treating missing coverage as no network." }
+          if ($errors -ne 0) { throw 'One or more NetLogs incomplete; inspect evidence rather than treating missing coverage as no network.' }
