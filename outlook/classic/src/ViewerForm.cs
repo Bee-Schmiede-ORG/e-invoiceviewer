@@ -19,7 +19,7 @@ namespace EInvoiceViewer.OutlookClassic {
         private readonly Button pdfNext=new Button {Text="Weiter",AutoSize=true,Enabled=false};
         private readonly Button compare=new Button {Text="Original-PDF gegenüberstellen",AutoSize=true,Enabled=false};
         private int comparisonGeneration,pdfPage,pdfPages;
-        private bool pdfBusy,pdfClosePending;
+        private bool pdfBusy,pdfClosePending,pdfComparisonRequested;
         private bool validationRunning;
         private readonly Button validate=new Button {Text="Rechnung prüfen",AutoSize=true};
         private readonly Label validationState=new Label {Text="Validierung: nicht geprüft",AutoSize=true};
@@ -84,13 +84,19 @@ namespace EInvoiceViewer.OutlookClassic {
             Controls.Add(comparePane); Controls.Add(toolbar);
             invoices.DataSource=data;
             UpdateOriginalButton();
-            invoices.SelectedIndexChanged+=delegate { UpdateOriginalButton(); ResetComparison(); validationState.Text="Validierung: nicht geprüft"; UpdateInvoiceNavigation(); if (ready) ShowInvoice(); };
+            invoices.SelectedIndexChanged+=async delegate {
+                UpdateOriginalButton(); ResetComparison(); validationState.Text="Validierung: nicht geprüft";
+                UpdateInvoiceNavigation();
+                if(ready) ShowInvoice();
+                if(pdfComparisonRequested && !pdfBusy) await ShowPdfPage(0);
+            };
             previousInvoice.Click+=delegate {if(invoices.SelectedIndex>0) invoices.SelectedIndex--;};
             nextInvoice.Click+=delegate {if(invoices.SelectedIndex+1<invoices.Items.Count) invoices.SelectedIndex++;};
             UpdateInvoiceNavigation();
             ResetComparison();
             compare.Click+=async delegate {
-                if(!comparePane.Panel1Collapsed) {ResetComparison();return;}
+                pdfComparisonRequested=comparePane.Panel1Collapsed;
+                if(!pdfComparisonRequested) {ResetComparison();return;}
                 await ShowPdfPage(0);
             };
             pdfPrevious.Click+=async delegate {await ShowPdfPage(pdfPage-1);};
@@ -273,6 +279,14 @@ namespace EInvoiceViewer.OutlookClassic {
                         compare.Enabled=(invoices.SelectedItem as Invoice)?.OriginalPdf!=null;
                         pdfPrevious.Enabled=pdfPage>0;
                         pdfNext.Enabled=pdfPages>0 && pdfPage<pdfPages-1;
+                        // Follow the latest selection only; no concurrent workers or stale page result.
+                        if(request!=comparisonGeneration && pdfComparisonRequested && compare.Enabled) {
+                            int nextRequest=comparisonGeneration;
+                            BeginInvoke(new Action(async ()=>{
+                                if(!IsDisposed && nextRequest==comparisonGeneration && pdfComparisonRequested && comparePane.Panel1Collapsed)
+                                    await ShowPdfPage(0);
+                            }));
+                        }
                     }
                 }
             }
