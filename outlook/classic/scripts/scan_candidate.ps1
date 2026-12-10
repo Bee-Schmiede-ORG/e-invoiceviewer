@@ -43,8 +43,8 @@ try {
     Expand-Archive -LiteralPath $zip.FullName -DestinationPath $unpackedZip
     & $sevenZip x $exe.FullName "-o$unpackedSetup" -y | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "Installer extraction failed: $LASTEXITCODE" }
-    if (@(Get-ChildItem -LiteralPath $unpackedSetup -Recurse -Filter 'Viewer.exe').Count -lt 2) {
-        throw 'The extracted installer does not contain both Viewer.exe payloads'
+    if (@(Get-ChildItem -LiteralPath $unpackedSetup -Recurse -Filter 'OutlookPreview.exe').Count -lt 2) {
+        throw 'The extracted installer does not contain both OutlookPreview.exe payloads'
     }
     foreach ($part in @('installer', 'setup-extracted', 'native-payload')) {
         $path = Join-Path $work $part
