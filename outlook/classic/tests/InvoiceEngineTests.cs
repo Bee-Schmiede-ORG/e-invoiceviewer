@@ -67,6 +67,26 @@ internal static class InvoiceEngineTests {
                 Reject(()=>InvoiceEngine.ReadInvoice(Bytes(xml),"fake.p7m",false));
                 Reject(()=>InvoiceEngine.ReadInvoice(valid.Take(valid.Length-8).ToArray(),"truncated.p7m",false));
             });
+            Test("original XML and CMS bytes are exported without overwrite",delegate {
+                string folder=Path.Combine(Path.GetTempPath(), "invoice-original-test-"+Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(folder);
+                try {
+                    byte[] xmlBytes=new UTF8Encoding(true).GetPreamble().Concat(Bytes(xml.Replace("\r\n","\n").Replace("\n","\r\n"))).ToArray();
+                    byte[] cmsBytes=Cms(Bytes(xml));
+                    Invoice first=InvoiceEngine.ReadInvoice(xmlBytes,"invoice.xml",false);
+                    Invoice second=InvoiceEngine.ReadInvoice(cmsBytes,"invoice.p7m",false);
+                    string target=Path.Combine(folder,"invoice.xml");
+                    string other=Path.Combine(folder,"invoice.p7m");
+                    InvoiceEngine.SaveOriginal(first,target);
+                    Check(File.ReadAllBytes(target).SequenceEqual(xmlBytes),"XML original bytes");
+                    Reject(()=>InvoiceEngine.SaveOriginal(second,target));
+                    Check(File.ReadAllBytes(target).SequenceEqual(xmlBytes),"existing target preserved");
+                    InvoiceEngine.SaveOriginal(second,other);
+                    Check(File.ReadAllBytes(other).SequenceEqual(cmsBytes),"CMS original bytes");
+                    Reject(()=>InvoiceEngine.SaveOriginal(first,Path.Combine(folder,"missing","test.xml")));
+                    Check(Directory.GetFiles(folder).Length==2,"no staging files after success or collision");
+                } finally {Directory.Delete(folder,true);}
+            });
             Test("synthetic email, folded MIME headers and repeated Received headers",delegate {
                 byte[] message=File.ReadAllBytes(Path.Combine(root,"tests/fixtures/synthetic-invoice.eml"));
                 Check(InvoiceEngine.ReadEml(message,false).Count==1,"fixture");
