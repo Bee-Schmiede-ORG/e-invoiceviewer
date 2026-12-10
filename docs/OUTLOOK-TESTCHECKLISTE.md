@@ -56,3 +56,10 @@ Weitere ältere Outlook-Versionen nur als Best-effort mit tatsächlichem Nachwei
 | W20 | Mehrseitige Hybridrechnung, Offline-Modus, 125/150 % Anzeige | Vergleich ein-/ausblenden, Text scrollen, Druck auslösen, Original speichern und Hash vergleichen | Strukturansicht bleibt druckbar, Vergleich löst keine Netzverbindung aus, Originalbytefolge unverändert. Textgrenze wird angezeigt. | Offen |
 
 Die Textansicht führt keine PDF-Skripte oder Links aus; kein PDF-Plugin eingebettet. Für Layout, Scan oder vollständige Sichtprüfung das PDF bewusst separat öffnen. PdfPig bleibt ein Parser außerhalb des Outlook-Prozesses.
+
+## Ergänzung #24 – lokale formale Validierung
+
+| ID | Voraussetzungen | Durchführung | Erwartetes Ergebnis | Status |
+|---|---|---|---|---|
+| W21 | Freigegebene lokale KoSIT-Pakete und Java; offizielle gültige UBL/CII und Ableitung ohne Käuferreferenz | Prüfen, Meldungen/Regel-ID vergleichen, Prüfbericht speichern, zwischen Rechnungen wechseln | Gültig/ungültig korrekt, Profil und Regel-ID sichtbar, neuer Beleg zunächst nicht geprüft, gespeichertes Original identisch | Offen |
+| W22 | Mustang-CLI; offizielle oder synthetische Hybridfälle, danach Java entfernen | PDF prüfen, Container und XML getrennt lesen; fehlenden Validator und Offline-Modus prüfen | Kein pauschales Gültigkeitsurteil für technisch nicht prüfbare Fälle. Kein Upload/Netz nötig; Anzeige bleibt nutzbar | Offen |

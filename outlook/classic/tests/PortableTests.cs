@@ -40,7 +40,8 @@ internal static class PortableTests {
         } catch(OperationCanceledException) {}
         Console.WriteLine("7 mocked HTTP checks passed (success, rate limit, errors, redirect, offline, timeout)");
     }
-    private static void Main() {
+    private static void Main(string[] args) {
+        ValidationReportTests.Run(args);
         GermanInvoiceSmoke.Run();
         HybridSmoke.Run();
         var installed=new Version("1.2.0");

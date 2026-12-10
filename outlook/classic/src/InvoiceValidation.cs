@@ -1,0 +1,157 @@
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading.Tasks;
+using System.Xml;
+
+namespace EInvoiceViewer.OutlookClassic {
+    internal enum CheckStatus { NotChecked, Valid, Invalid, Technical }
+    internal sealed class CheckReport {
+        internal readonly CheckStatus Status;
+        internal readonly string Profile;
+        internal readonly string Details;
+        internal CheckReport(CheckStatus status,string profile,string details) {Status=status; Profile=profile; Details=details;}
+        internal string Summary {
+            get {
+                switch(Status) {
+                    case CheckStatus.Valid: return "Gültig nach geprüftem Profil";
+                    case CheckStatus.Invalid: return "Ungültig nach geprüftem Profil";
+                    case CheckStatus.Technical: return "Technisch nicht prüfbar";
+                    default: return "Nicht geprüft";
+                }
+            }
+        }
+        internal string Text {get{return Summary+"\r\n"+Profile+"\r\n\r\n"+Details+
+            "\r\n\r\nKeine Aussage zu Echtheit, Zahlung, rechtlicher oder steuerlicher Freigabe.";}}
+    }
+    internal static class InvoiceValidation {
+        internal const string KositProfile="KoSIT 1.6.3 · XRechnung 3.0.2 · Regelpaket 2026-08-31";
+        internal const string MustangProfile="Mustangproject 2.26.0 · PDF/A-/Hybridcontainer und XML-Profil";
+        private const int ReportLimit=4*1024*1024;
+        internal static string ToolDirectory {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BeeSchmiede","EInvoiceViewer","Validation");}}
+        internal static XmlDocument ReadSafe(Stream stream) {
+            var settings=new XmlReaderSettings {DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=ReportLimit};
+            var doc=new XmlDocument {XmlResolver=null};
+            using(var reader=XmlReader.Create(stream,settings)) doc.Load(reader);
+            return doc;
+        }
+        internal static CheckReport Interpret(XmlDocument doc,bool hybrid) {
+            var root=doc.DocumentElement;
+            string profile=hybrid ? MustangProfile : KositProfile;
+            string ns="http://www.xoev.de/de/validator/varl/1";
+            string result=null;
+            XmlNode scenario=null;
+            if(hybrid && root!=null && root.LocalName=="validation" && root.NamespaceURI=="") {
+                result=(root.SelectSingleNode("summary/@status")??root.SelectSingleNode("xml/summary/@status"))?.Value;
+                string selected=root.SelectSingleNode("xml/info/profile")?.InnerText;
+                if(!String.IsNullOrWhiteSpace(selected)) profile+=" · "+selected.Trim();
+                if(root.SelectSingleNode("pdf") == null || root.SelectSingleNode("xml") == null)
+                    return new CheckReport(CheckStatus.Technical,profile,"Der Validator hat nicht beide Prüfbereiche ausgewiesen.");
+            }
+            if(!hybrid && root!=null && root.LocalName=="report" && root.NamespaceURI==ns) {
+                var names=new XmlNamespaceManager(doc.NameTable);names.AddNamespace("r",ns);
+                scenario=root.SelectSingleNode("r:scenarioMatched",names);
+                if(scenario!=null) {
+                    result=root.SelectSingleNode("r:assessment/r:accept",names)!=null ? "valid" :
+                        (root.SelectSingleNode("r:assessment/r:reject",names)!=null ? "invalid" : null);
+                }
+            }
+            var detail=new StringBuilder();
+            if(hybrid && root!=null) {
+                foreach(string part in new[]{"pdf","xml"}) {
+                    string state=root.SelectSingleNode(part+"/summary/@status")?.Value;
+                    detail.AppendLine((part=="pdf"?"PDF/A-/Hybridcontainer: ":"XML-Profil: ")+
+                        (state=="valid"?"gültig":(state=="invalid"?"ungültig":"siehe Gesamturteil des Validators")));
+                }
+            }
+            if(root!=null) foreach(XmlNode entry in root.SelectNodes(hybrid
+                ? "./messages/* | ./pdf/messages/* | ./xml/messages/*"
+                : ".//*[local-name()='scenarioMatched']/*[local-name()='validationStepResult']/*[local-name()='message']")) {
+                if(!hybrid && entry.NamespaceURI!=ns) continue;
+                if(detail.Length>22000) {detail.AppendLine("[Weitere Meldungen gekürzt.]");break;}
+                string message=entry.InnerText.Trim();
+                if(hybrid && message.StartsWith("Unsupported profile type",StringComparison.OrdinalIgnoreCase)) result=null;
+                var id=entry.Attributes?["id"]?.Value ?? entry.Attributes?["code"]?.Value;
+                var kind=entry.Attributes?["level"]?.Value ?? entry.LocalName;
+                string label=kind=="error" || kind=="fatal"?"Fehler":kind=="warning"?"Warnung":"Hinweis";
+                detail.Append(label).Append(": ");
+                if(!String.IsNullOrWhiteSpace(id)) detail.Append(id).Append(" · ");
+                detail.AppendLine(message.Length>1500 ? message.Substring(0,1500)+"…" : message);
+            }
+            CheckStatus status=result=="valid"?CheckStatus.Valid:(result=="invalid"?CheckStatus.Invalid:CheckStatus.Technical);
+            if(detail.Length==0) detail.Append(status==CheckStatus.Technical ? "Kein eindeutiges offizielles Prüfergebnis bzw. kein passendes Szenario." : "Der Bericht enthält keine zusätzlichen Meldungen.");
+            return new CheckReport(status,profile,detail.ToString());
+        }
+        private static bool HashMatches(string path,string expected) {
+            if(!File.Exists(path) || new FileInfo(path).Length>150*1024*1024) return false;
+            using(var stream=File.OpenRead(path)) using(var hash=SHA256.Create())
+                return String.Equals(BitConverter.ToString(hash.ComputeHash(stream)).Replace("-",""),expected,StringComparison.OrdinalIgnoreCase);
+        }
+        private static string Quote(string value) {
+            if(value.IndexOf('"')>=0) throw new InvalidDataException("Ungültiger lokaler Werkzeugpfad.");
+            return "\""+value.TrimEnd('\\')+"\"";
+        }
+        private static string ReadOutput(StreamReader input) {
+            char[] buf=new char[4096];int n;bool truncated=false;
+            var text=new StringBuilder();
+            while((n=input.Read(buf,0,buf.Length))>0) {
+                if(text.Length+n<=ReportLimit) text.Append(buf,0,n);else truncated=true;
+            }
+            if(truncated) throw new InvalidDataException("Validator-Ausgabe ist zu groß.");
+            return text.ToString();
+        }
+        internal static CheckReport Run(byte[] original,bool hybrid,XmlDocument invoice) {
+            string profile=hybrid?MustangProfile:KositProfile;
+            if(original==null || original.Length==0 || original.Length>20*1024*1024)
+                return new CheckReport(CheckStatus.Technical,profile,"Originaldatei fehlt oder überschreitet das Größenlimit.");
+            // Invoice documents are already parsed with DTD prohibited. Reject caller-supplied external hints as well.
+            if(invoice==null || invoice.SelectSingleNode("//processing-instruction('xml-stylesheet') | //@*[namespace-uri()='http://www.w3.org/2001/XMLSchema-instance' and (local-name()='schemaLocation' or local-name()='noNamespaceSchemaLocation')]")!=null)
+                return new CheckReport(CheckStatus.Technical,profile,"Das XML enthält externe Verarbeitungs- oder Schemahinweise. Diese werden nicht ausgeführt.");
+            string tool=ToolDirectory, rules=Path.Combine(tool,"XRechnung");
+            string jar=Path.Combine(tool,hybrid?"Mustang-CLI-2.26.0.jar":"validator-1.6.3-standalone.jar");
+            string sha=hybrid?"42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736":"799e64befca97d4080e03608c80b85dd5a5ecc5f4ae4f35d1116ec2855b9a7c9";
+            string scenarios=Path.Combine(rules,"scenarios.xml");
+            string javaHome=Environment.GetEnvironmentVariable("JAVA_HOME");
+            string java=String.IsNullOrWhiteSpace(javaHome) || !Path.IsPathRooted(javaHome) || javaHome.StartsWith(@"\\",StringComparison.Ordinal)
+                ? null : Path.Combine(javaHome,"bin","java.exe");
+            if(java==null || !File.Exists(java) || !HashMatches(jar,sha) ||
+               (!hybrid && !HashMatches(scenarios,"3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0")))
+                return new CheckReport(CheckStatus.Technical,profile,"Optionale lokale Prüfwerkzeuge fehlen oder stimmen nicht mit der freigegebenen Version überein. Siehe Installationsanleitung. Die Anzeige bleibt verfügbar.");
+            string temp=Path.Combine(Path.GetTempPath(),"beeschmiede-validation-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(temp);
+            try {
+                string input=Path.Combine(temp,hybrid?"rechnung.pdf":"rechnung.xml");
+                File.WriteAllBytes(input,original);
+                var start=new ProcessStartInfo(java) {UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=temp,
+                    RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8,
+                    Arguments="-Dfile.encoding=UTF-8 -Djavax.xml.accessExternalDTD= -Djavax.xml.accessExternalSchema=file -Djavax.xml.accessExternalStylesheet=file -Xmx384m -jar "+Quote(jar)+
+                        (hybrid?" --action validate --source "+Quote(input)+" --no-notices --disable-file-logging":
+                        " -s "+Quote(scenarios)+" -r "+Quote(rules)+" -o "+Quote(temp)+" "+Quote(input))};
+                foreach(string key in new[]{"JAVA_TOOL_OPTIONS","JDK_JAVA_OPTIONS","_JAVA_OPTIONS","CLASSPATH"}) start.EnvironmentVariables.Remove(key);
+                using(var process=Process.Start(start)) {
+                    var output=Task.Run(()=>ReadOutput(process.StandardOutput));
+                    var errors=Task.Run(()=>ReadOutput(process.StandardError));
+                    if(!process.WaitForExit(35000)) {
+                        try {process.Kill();process.WaitForExit(3000);} catch(InvalidOperationException) {}
+                        return new CheckReport(CheckStatus.Technical,profile,"Zeitlimit der lokalen Validierung überschritten.");
+                    }
+                    if(!Task.WaitAll(new Task[]{output,errors},3000)) return new CheckReport(CheckStatus.Technical,profile,"Validator-Ausgabe konnte nicht abgeschlossen werden.");
+                    if(hybrid) using(var source=new MemoryStream(Encoding.UTF8.GetBytes(output.Result.TrimStart())))
+                        return Interpret(ReadSafe(source),true);
+                    string report=Path.Combine(temp,"rechnung-report.xml");
+                    if(!File.Exists(report) || new FileInfo(report).Length>ReportLimit)
+                        return new CheckReport(CheckStatus.Technical,profile,"Kein vollständiger Prüfbericht erhalten.");
+                    using(var source=File.OpenRead(report)) return Interpret(ReadSafe(source),false);
+                }
+            } catch(Exception error) {
+                Diagnostics.Write("local validation failed",error);
+                return new CheckReport(CheckStatus.Technical,profile,"Lokaler Validatorstart oder Bericht konnte nicht verarbeitet werden.");
+            } finally {
+                try {Directory.Delete(temp,true);} catch(IOException) {} catch(UnauthorizedAccessException) {}
+            }
+        }
+    }
+}

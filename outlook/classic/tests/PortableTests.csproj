@@ -6,8 +6,8 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="PortableTests.cs;GermanInvoiceSmoke.cs;HybridSmoke.cs" />
-    <Compile Include="../src/GermanInvoice.cs;../src/HybridInvoice.cs;../src/ProductInfo.cs;../src/ReleaseUpdates.cs" />
+    <Compile Include="PortableTests.cs;GermanInvoiceSmoke.cs;HybridSmoke.cs;ValidationReportTests.cs" />
+    <Compile Include="../src/GermanInvoice.cs;../src/HybridInvoice.cs;../src/ProductInfo.cs;../src/ReleaseUpdates.cs;../src/InvoiceValidation.cs" />
     <PackageReference Include="PdfPig" Version="0.1.16" />
   </ItemGroup>
 </Project>
