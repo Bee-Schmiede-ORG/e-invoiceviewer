@@ -183,7 +183,14 @@ internal static class InvoiceEngineTests {
                 foreach(string context in new[]{"Microsoft.Outlook.Explorer","Microsoft.Outlook.Mail.Read"}) {
                     string markup=(string)method.Invoke(addin,new object[]{context});
                     XmlDocument ribbon=new XmlDocument(); ribbon.LoadXml(markup);
-                    Check(ribbon.GetElementsByTagName("button","http://schemas.microsoft.com/office/2009/07/customui").Count==1,"ribbon button");
+                    const string ui="http://schemas.microsoft.com/office/2009/07/customui";
+                    var buttons=ribbon.GetElementsByTagName("button",ui);
+                    Check(buttons.Count==3,"ribbon buttons");
+                    Check(((XmlElement)buttons[0]).GetAttribute("onAction")=="OpenInvoice" &&
+                          ((XmlElement)buttons[1]).GetAttribute("onAction")=="SaveInvoiceNote" &&
+                          ((XmlElement)buttons[2]).GetAttribute("onAction")=="CopyInvoiceNote","ribbon commands");
+                    var labels=ribbon.GetElementsByTagName("labelControl",ui);
+                    Check(labels.Count==1 && ((XmlElement)labels[0]).GetAttribute("getLabel")=="GetInvoiceStatus","ribbon validation state callback");
                     Check(markup.Contains("OpenInvoice") && markup.Contains("Rechnung anzeigen") && !markup.Contains("Consenti qualsiasi mittente"),"callbacks");
                 }
                 Check(method.Invoke(addin,new object[]{"Microsoft.Outlook.Mail.Compose"})==null,"compose should be excluded");
