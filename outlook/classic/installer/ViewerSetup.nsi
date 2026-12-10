@@ -47,7 +47,8 @@ Section "Outlook-Viewer (Pflicht)" SecViewer
   File "EnsureDependencies.ps1"
   DetailPrint "Prüfe Windows-Voraussetzungen (.NET 4.8 und WebView2)..."
   ClearErrors
-  ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\EnsureDependencies.ps1" -Mode runtime' $0
+  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\EnsureDependencies.ps1" -Mode runtime'
+  Pop $0
   ${If} ${Errors}
   ${OrIf} $0 != 0
     MessageBox MB_ICONSTOP "Erforderliche Windows-Komponenten (.NET Framework 4.8 oder WebView2 Runtime) konnten nicht eingerichtet werden. Bitte Internetverbindung prüfen und Setup erneut starten." /SD IDOK
@@ -110,7 +111,8 @@ Section "Lokale Rechnungsprüfung (Java 21, KoSIT, veraPDF, ZUGFeRD)" SecValidat
   File "../../../tools/ZUGFeRD_2.5.2_DE.zip"
   DetailPrint "Prüfe und lade Werkzeuge für lokale Rechnungsprüfung..."
   ClearErrors
-  ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\EnsureDependencies.ps1" -Mode validation' $0
+  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\EnsureDependencies.ps1" -Mode validation'
+  Pop $0
   ${If} ${Errors}
   ${OrIf} $0 != 0
     MessageBox MB_ICONEXCLAMATION "Die optionalen Prüfwerkzeuge (Java 21 / KoSIT / veraPDF) konnten nicht vollständig geladen werden. Der Rechnungsviewer funktioniert trotzdem normal." /SD IDOK
