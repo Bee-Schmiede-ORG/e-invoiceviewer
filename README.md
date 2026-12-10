@@ -5,7 +5,7 @@ Rechnungen anzeigen, prüfen und lokal verarbeiten. Outlook-Reiter: **E-Rechnung
 
 [BEE-SCHMIEDE](https://bee-schmiede.de) · [Deutsche Anleitung](outlook/classic/WINDOWS-DE.md) · [Sicherheitsstatus](SECURITY-REVIEW.md)
 
-**Viewer im Testbetrieb.** Für diesen deutschen Fork ist noch kein öffentlich
+**Windows-Freigabekandidat 1.2.0 (noch nicht veröffentlicht).** Für diesen deutschen Fork ist noch kein öffentlich
 freigegebener Installer veröffentlicht. Die unten aufgeführten Downloads
 gehören zum ursprünglichen Upstream-Projekt und ersetzen keinen deutschen
 Testkandidaten. Die formale Prüfung erfolgt nur auf ausdrückliche Nutzeraktion
