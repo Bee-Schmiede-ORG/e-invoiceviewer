@@ -78,6 +78,8 @@ internal static class ValidationReportDialogTests {
                            (int)grid.Rows[0].Cells[3].Value!=0)
                             throw new InvalidOperationException("The read-only rule group table must count actual outcomes.");
                     } else if(grid!=null) throw new InvalidOperationException("No fabricated result groups if no findings exist.");
+                    if(!all.Exists(c=>c is Label && c.Text.Contains("ersetzt keine Prüfung auf Schadsoftware (Virenscan)")))
+                        throw new InvalidOperationException("The on-screen report must clarify the scope of validation.");
                     var close=all.Find(c=>c is Button && c.Text=="Schließen") as Button;
                     if(close==null) throw new InvalidOperationException("Missing Close button.");
                     close.PerformClick();

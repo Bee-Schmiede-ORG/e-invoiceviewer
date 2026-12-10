@@ -1,8 +1,8 @@
 # Praktische Abnahme: E-Rechnungsviewer für Outlook Classic
 
-**Manuelle Abnahme W01–W34: OFFEN / NICHT AUSGEFÜHRT.** Die automatisierten Windows-Nachweise unten sind getrennt und ersetzen keine Installation in Outlook Classic.
+**Manuelle Abnahme W01–W42: OFFEN / NICHT AUSGEFÜHRT.** Die automatisierten Windows-Nachweise unten sind getrennt und ersetzen keine Installation in Outlook Classic.
 
-Kandidat 1.1.2: Einzelsetup und SHA-256 aus dem zugehörigen CI-Lauf verwenden. [Prüfkandidat 1.1.1](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48550999161/artifacts/16408680002) dient als Ausgangspunkt für Upgrade und Rückfall.
+Kandidat 1.1.3: Einzelsetup und SHA-256 aus dem zugehörigen CI-Lauf verwenden. [Prüfkandidat 1.1.2](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48553936654/artifacts/16410291155) dient als Ausgangspunkt für Upgrade und Rückfall.
 
 Vorheriges Prüfpaket: [Einzelsetup 1.1.0 mit SHA-256](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48537100924/artifacts/16402105861) (`viewer-1.1.0-setup.exe` mit eigener `.exe.sha256`, unsigniert). [Deutsche Installations- und Bedienungsanleitung](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/blob/feat/issue-27-single-setup/outlook/classic/WINDOWS-DE.md). Für den Einzelinstaller gelten W23–W26; der ZIP-Pfad in W01 bleibt nur ein Entwicklungs-/Notfalltest.
 
@@ -156,3 +156,11 @@ künftige Mailanhänge.
 | W38 | Outlook Classic-Hauptfenster und separat geöffnete Testmail bei 100 und 150 % Skalierung. Reiter öffnen, Fenster auch schmal machen. | Eigener Reiter bleibt auffindbar, zwei große beschriftete Symbole. Anzeige/Prüfung, Status/Vermerk und Hilfe sind getrennt. Beim Verfassen kein zusätzlicher Reiter. | Nicht geprüft |
 | W39 | Ein eindeutiger synthetischer XRechnung-Anhang, dann eine Mail mit mehreren Anhängen, darunter mehr als eine Rechnung. Jeweils „Rechnung anzeigen“ und „Rechnung prüfen“ vergleichen. | Anzeigen startet keine Validierung. Prüfen validiert bei eindeutigem Einzelanhang lokal nach ausdrücklichem Klick. Für mehrere Kandidaten kein voreiliges Prüfergebnis; gewählten Beleg erst im Viewer prüfen. | Nicht geprüft |
 | W40 | Ohne Netzwerk „Kurzanleitung“ und „Info“ öffnen, danach Testmail wechseln und vorhandenen Prüfvermerk-Befehl testen. | Kurzanleitung und Version lokal verfügbar. Nebenwirkungen und bisherige Statusgrenzen bleiben unverändert. | Nicht geprüft |
+
+
+## Freigabeschranke: keine Verarbeitung ohne Klick
+
+| ID | Durchführung in echtem Outlook Classic, nur synthetisch | Erwartetes Ergebnis | Status |
+|---|---|---|---|
+| W41 | Synthetische Mail mit Anhang zustellen, auswählen und im separaten Fenster öffnen; zwischen bereits geprüfter und ungeprüfter Mail wechseln. Viewer- und Validatorprozesse sowie unveränderte Mail/Anhänge beobachten. Erst anschließend die jeweiligen Befehle anklicken. | Eingang, Öffnen und Auswahl starten keinen Viewer, speichern keinen Anhang, prüfen nichts und ändern keine Mail. Im Menüband erscheint ausschließlich ein bereits ermitteltes passendes Ergebnis oder „nicht geprüft“. Erst bewusste Klicks lösen ihre jeweilige Aktion aus. | Nicht geprüft |
+| W42 | Eine gültige synthetische XRechnung prüfen und Bericht im Dialog, TXT, PDF-Ausgabe und CSV lesen. | Jede Ausgabe sagt deutlich: Eine erfolgreiche E-Rechnungsvalidierung ersetzt keine Prüfung auf Schadsoftware (Virenscan). | Nicht geprüft |

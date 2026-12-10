@@ -79,6 +79,14 @@ internal static class ValidationReportTests {
     internal static void Run(string[] args) {
         TestRules();
         TestCsv();
+        const string malwareNotice="Auch eine erfolgreiche E-Rechnungsvalidierung ersetzt keine Prüfung auf Schadsoftware (Virenscan).";
+        foreach(CheckStatus status in Enum.GetValues(typeof(CheckStatus))) {
+            var report=new CheckReport(status,"Testprofil","Synthetische Prüfung");
+            if(!report.Text.Contains(malwareNotice) ||
+                !ValidationCsv.Write(report,new KeyValuePair<string,string>[0]).Contains(malwareNotice))
+                throw new Exception("Missing malware caveat from local report and CSV.");
+        }
+        Console.WriteLine("All four status variants retain the malware caveat in report text and CSV.");
         const string head="<report xmlns='http://www.xoev.de/de/validator/varl/1'>";
         Expect(From(head+"<scenarioMatched/><assessment><accept/></assessment></report>",false),CheckStatus.Valid);
         Expect(From(head+"<scenarioMatched><validationStepResult><message code='BR-DE-15' level='error'>Käuferreferenz fehlt</message></validationStepResult></scenarioMatched><assessment><reject/></assessment></report>",false),CheckStatus.Invalid,"BR-DE-15");

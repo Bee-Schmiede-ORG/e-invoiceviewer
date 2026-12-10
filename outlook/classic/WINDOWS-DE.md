@@ -8,7 +8,7 @@ durchführen. Dieses Programm archiviert nicht; Originalanhänge unverändert se
 1. Windows mit **Outlook Classic** (x86 oder x64), .NET Framework 4.8 und Microsoft
    Edge WebView2 Runtime. Neues Outlook, Web und ARM64-Outlook werden nicht
    unterstützt. Es werden keine Microsoft-Komponenten ungefragt nachinstalliert.
-2. Die einzelne Datei **viewer-1.1.2-setup.exe** und die zugehörige SHA-256-Prüfsumme
+2. Die einzelne Datei **viewer-1.1.3-setup.exe** und die zugehörige SHA-256-Prüfsumme
    aus vertrauenswürdiger Quelle beziehen. Der Prüfkandidat ist unsigniert.
    Die Prüfsumme ist kein Herausgebernachweis. Windows-/Office-Schutz nicht umgehen.
 3. Outlook schließen, Setup doppelklicken und dem deutschen Assistenten folgen.
@@ -88,3 +88,16 @@ Schreiben gesperrt. **Vermerk kopieren** ist dann die Alternative (kein
 Bearbeiten der Originalmail). Der Vermerk ist kein Nachweis zur Echtheit,
 Zahlung oder rechtlichen Freigabe. Die Anzeige sitzt im Menüband, nicht im
 eingebauten Lesebereich direkt über dem Betreff.
+
+
+## Bewusst manuelle Verarbeitung
+
+Die erste öffentliche Version verarbeitet keine Anhänge beim Maileingang,
+beim Öffnen oder beim bloßen Auswählen einer E-Mail. Die Anzeige liest den
+Anhang erst nach „Rechnung anzeigen“. Validierung läuft ausschließlich nach
+„Rechnung prüfen“. Beim Wechsel der E-Mail zeigt das Menüband nur bereits
+vorhandene Ergebnisse für dieselbe Mailversion und Anlage. Keine automatische
+Änderung von E-Mails. Berichte werden lokal erstellt und nur auf ausdrückliche
+Aktion exportiert. Auch eine erfolgreiche E-Rechnungsvalidierung ersetzt
+keine Prüfung auf Schadsoftware (Virenscan). Automatische Eingangsprüfung
+ist für das erste Release ausgeschlossen (#38).

@@ -42,7 +42,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
             }
         }
-        internal const string Notice="Keine Aussage zu Echtheit, Zahlung, rechtlicher oder steuerlicher Freigabe.";
+        internal const string Notice="Keine Aussage zu Echtheit, Zahlung, rechtlicher oder steuerlicher Freigabe. Auch eine erfolgreiche E-Rechnungsvalidierung ersetzt keine Prüfung auf Schadsoftware (Virenscan).";
         internal string Text {get{return Summary+"\r\n"+Profile+"\r\n"+(String.IsNullOrEmpty(Counts)?"":Counts+"\r\n")+"\r\n"+Details+
             (String.IsNullOrEmpty(NextStep)?"":"\r\n\r\nNächster Schritt: "+NextStep)+"\r\n\r\n"+Notice;}}
     }
