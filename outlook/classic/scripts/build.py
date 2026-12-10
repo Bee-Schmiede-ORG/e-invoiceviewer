@@ -54,7 +54,7 @@ with zipfile.ZipFile(package) as archive:
             shutil.copyfile(sdk / name, folder / name)
         (folder / "WebView2Loader.dll").write_bytes(archive.read("runtimes/win-" + arch + "/native/WebView2Loader.dll"))
         compile_file(folder / "EInvoiceViewer.Outlook.dll", ["Addin.cs", "BridgeSupport.cs"], "library", "anycpu", viewer=False)
-        compile_file(folder / "OutlookPreview.exe", ["InvoiceEngine.cs", "ViewerForm.cs", "WindowBranding.cs", "BridgeSupport.cs", "Preview.cs"], "winexe", arch)
+        compile_file(folder / "OutlookPreview.exe", ["InvoiceEngine.cs", "GermanInvoice.cs", "ViewerForm.cs", "WindowBranding.cs", "BridgeSupport.cs", "Preview.cs"], "winexe", arch)
         compile_file(folder / "OutlookSetup.exe", ["Setup.cs", "WindowBranding.cs", "BridgeSupport.cs"], "winexe", arch, viewer=False)
         com_test = cache / ("ComStartupTests-" + arch + ".exe")
         subprocess.run([str(compiler), "/nologo", "/target:exe", "/platform:" + arch,
@@ -87,7 +87,7 @@ with zipfile.ZipFile(package) as archive:
 test_exe = cache / "InvoiceEngineTests.exe"
 command = [str(compiler), "/nologo", "/utf8output", "/target:exe", "/out:" + str(test_exe),
            "/reference:System.dll", "/reference:System.Core.dll", "/reference:System.Xml.dll",
-           "/reference:System.Security.dll", "/reference:System.Web.Extensions.dll", str(project / "src/BridgeSupport.cs"), str(project / "src/InvoiceEngine.cs"),
+           "/reference:System.Security.dll", "/reference:System.Web.Extensions.dll", str(project / "src/BridgeSupport.cs"), str(project / "src/InvoiceEngine.cs"), str(project / "src/GermanInvoice.cs"),
            str(project / "tests/InvoiceEngineTests.cs")]
 subprocess.run(command, check=True)
 subprocess.run([str(test_exe), str(root)], check=True)

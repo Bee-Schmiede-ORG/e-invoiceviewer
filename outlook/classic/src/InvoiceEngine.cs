@@ -54,8 +54,8 @@ namespace EInvoiceViewer.OutlookClassic {
             using (MemoryStream stream = new MemoryStream(bytes))
             using (XmlReader reader = XmlReader.Create(stream, settings)) { doc.Load(reader); }
             XmlElement root = doc.DocumentElement;
-            if (root == null || !Namespaces.Contains(root.NamespaceURI) ||
-                (root.LocalName != "FatturaElettronica" && root.LocalName != "FatturaElettronicaSemplificata"))
+            if (!GermanInvoice.IsSupported(root) && (root == null || !Namespaces.Contains(root.NamespaceURI) ||
+                (root.LocalName != "FatturaElettronica" && root.LocalName != "FatturaElettronicaSemplificata")))
                 throw new InvalidDataException("Unbekanntes oder noch nicht unterstütztes Rechnungs-XML.");
             Stack<Tuple<XmlNode,int>> stack = new Stack<Tuple<XmlNode,int>>();
             stack.Push(Tuple.Create((XmlNode)root,0));
@@ -65,9 +65,11 @@ namespace EInvoiceViewer.OutlookClassic {
                 if (++count > 100000 || item.Item2 > 64) throw new InvalidDataException("Die Rechnung ist zu komplex.");
                 foreach (XmlNode child in item.Item1.ChildNodes) stack.Push(Tuple.Create(child,item.Item2+1));
             }
+            if (GermanInvoice.IsSupported(root)) GermanInvoice.RequireStructure(root);
             return new Invoice { Name = name, Document = doc, SenderMatches = senderMatches };
         }
         public static string Render(Invoice invoice, string stylesheet) {
+            if (GermanInvoice.IsSupported(invoice.Document.DocumentElement)) return GermanInvoice.Render(invoice.Document.DocumentElement);
             XslCompiledTransform transform = new XslCompiledTransform();
             using (XmlReader reader = XmlReader.Create(stylesheet, new XmlReaderSettings {
                 DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }))
