@@ -27,3 +27,12 @@ Vor jedem Lauf Windows-Version, Outlook-Version/-Bitness, WebView2-Version, Pake
 - Viewer-Quellen mit .NET-Framework-4.8-Referenzassemblies, geprüftem WebView2-SDK und getrennten Build-Verzeichnissen x86/x64 kreuzkompiliert; PE-Architekturen geprüft. Setup und COM-Brücke kompiliert. NuGet-Prüfung der Viewer-Pakete zeigte keine bekannten Schwachstellen in den abgefragten Quellen; dies ersetzt keine Prüfung des PDF-Parsers oder Office-Betriebs.
 - Windows-Runner: Der Workflow kann Build, native Testprozesse, Handoff und ZIP-Artefakt prüfen. Selbst ein grüner Lauf ist **kein** Starttest in echtem Outlook und ersetzt keinen der manuellen Punkte oben.
 - W07/W13: Grenze der PDF-Verarbeitung separat prüfen. Die Eingangsdatei, die Anzahl der Anhänge und das ausgelesene XML sind begrenzt; eine harte Obergrenze für jede interne Dekompression des PDF-Parsers ist nicht nachgewiesen. Die PDF-Verarbeitung läuft außerhalb Outlooks.
+
+## Ergänzung #22 – Originalrechnung speichern
+
+| ID | Voraussetzungen | Durchführung | Erwartetes Ergebnis | Status |
+|---|---|---|---|---|
+| W14 | UBL/CII XML mit BOM/Zeilenenden, ZUGFeRD-/Factur-X-PDF, unterstütztes P7M, mehrere Rechnungen | Jeweils auswählen, „Original speichern“ betätigen und exportierte Bytes/Hashes mit dem Eingangsanhang vergleichen; WebView2-Fehler separat prüfen | Gewählte Originaldatei bytegleich, auch vollständiges Hybrid-PDF und CMS-Hülle; keine Neu-Serialisierung; keine Änderung von Mail oder Anhang | Offen |
+| W15 | Schreibbarer und nicht schreibbarer Zielordner, vorhandene Zieldatei | Dialog abbrechen; danach speichern, denselben Namen erneut auswählen und Schreibfehler simulieren | Abbruch ohne Datei, Erfolgsmeldung nur nach Abschluss, bestehende Datei bleibt unverändert, verständliche Fehler, kein sichtbarer Teilbeleg | Offen |
+
+#22 ergänzt native Regressionstests für XML/CMS-Originale, Kollisionsschutz und Schreibfehler. Testausführung für diesen Branch noch offen; bestehende CI-Ergebnisse des Vorgänger-PR gelten nicht als Nachweis für #22.
