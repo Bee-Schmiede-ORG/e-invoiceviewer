@@ -209,14 +209,16 @@ internal static class InvoiceEngineTests {
                 }
                 Check(method.Invoke(addin,new object[]{"Microsoft.Outlook.Mail.Compose"})==null,"compose should be excluded");
             });
-            Run("private jre ignores JAVA_HOME",()=>{
+            Test("private jre ignores JAVA_HOME",()=>{
                 string prev=Environment.GetEnvironmentVariable("JAVA_HOME");
                 string fake=Path.Combine(Path.GetTempPath(),"fake-java-home-"+Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(Path.Combine(fake,"bin"));
                 File.WriteAllBytes(Path.Combine(fake,"bin","java.exe"),new byte[]{0x4d,0x5a});
                 try {
                     Environment.SetEnvironmentVariable("JAVA_HOME",fake);
-                    string resolved=InvoiceValidation.ResolveJavaExecutable();
+                    var validationType=typeof(ViewerForm).Assembly.GetType("EInvoiceViewer.OutlookClassic.InvoiceValidation",true);
+                    var resolve=validationType.GetMethod("ResolveJavaExecutable",BindingFlags.Static|BindingFlags.NonPublic);
+                    string resolved=(string)resolve.Invoke(null,null);
                     Check(resolved==null || !resolved.StartsWith(fake,StringComparison.OrdinalIgnoreCase),
                         "ResolveJavaExecutable must never fall back to JAVA_HOME");
                 } finally {
