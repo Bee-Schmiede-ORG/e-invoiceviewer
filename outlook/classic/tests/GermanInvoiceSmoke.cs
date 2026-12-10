@@ -15,6 +15,9 @@ internal static class GermanInvoiceSmoke {
         string cii="<rsm:CrossIndustryInvoice xmlns:rsm='urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100' xmlns:ram='urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100'><rsm:ExchangedDocument><ram:ID>TEST-CII</ram:ID><ram:TypeCode>381</ram:TypeCode></rsm:ExchangedDocument><rsm:SupplyChainTradeTransaction><ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode><ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:DuePayableAmount>11.90</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation></ram:ApplicableHeaderTradeSettlement></rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>";
         string html=GermanInvoice.Render(Load(ubl));
         Check(html.Contains("TEST-UBL") && html.Contains("11.90") && html.Contains("EUR") && html.Contains("&lt;script&gt;") && !html.Contains("<script>"),"UBL values / encoding");
+        Check(html.Contains("<h2>Basisdaten und Beteiligte</h2>") && html.Contains("aria-label=\"Rechnungspositionen\"") &&
+            html.Contains("<h2>Summen und Zahlung</h2>") && html.Contains("default-src 'none'") &&
+            !html.Contains("<script>"),"structured safe section styling");
         string credit=GermanInvoice.Render(Load(ubl.Replace("Invoice-2","CreditNote-2").Replace("<Invoice ","<CreditNote ").Replace("</Invoice>","</CreditNote>")));
         Check(credit.Contains("Gutschrift"),"UBL CreditNote");
         string ciiHtml=GermanInvoice.Render(Load(cii));
@@ -29,6 +32,6 @@ internal static class GermanInvoiceSmoke {
         string multiHtml=GermanInvoice.Render(Load(multi));
         Check(multiHtml.Contains("1.91") && !multiHtml.Contains("999"),"VAT currency");
         Check(multiHtml.Contains("<th>Preisbasis</th>") && multiHtml.Contains("<td>100</td>"),"price base");
-        Console.WriteLine("8 German XML smoke checks passed");
+        Console.WriteLine("9 German XML smoke checks passed");
     }
 }

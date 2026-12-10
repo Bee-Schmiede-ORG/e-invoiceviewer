@@ -122,6 +122,7 @@ with zipfile.ZipFile(package) as archive:
             (root / "LICENSE", "LICENSE"),
             (project / "WINDOWS-DE.md", "INSTALLATION-DE.md"),
             (project / "VALIDIERUNG-DE.md", "VALIDIERUNG-DE.md"),
+            (project / "validation-versions.json", "VALIDIERUNG-VERSIONEN.json"),
             (project / "README.md", "LEGGIMI.md"),
             (project / "PRIVACY.md", "PRIVACY.md"),
         ):
@@ -144,7 +145,7 @@ payload_names = [
     "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll",
     "WebView2Loader.dll", "shared/assets/assofattura.xsl",
     "licenses/AssoInvoice-LICENSE.pdf", "licenses/assosoftware-provenance.json",
-    "THIRD_PARTY_NOTICES.md", "LICENSE", "INSTALLATION-DE.md", "VALIDIERUNG-DE.md", "LEGGIMI.md", "PRIVACY.md",
+    "THIRD_PARTY_NOTICES.md", "LICENSE", "INSTALLATION-DE.md", "VALIDIERUNG-DE.md", "VALIDIERUNG-VERSIONEN.json", "LEGGIMI.md", "PRIVACY.md",
     "WEBVIEW2-LICENSE.txt", "WEBVIEW2-ORIGIN.json", "licenses/PdfPig-Apache-2.0.txt", "licenses/Dotnet-MIT.txt",
 ]
 with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:

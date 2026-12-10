@@ -2,7 +2,7 @@
 
 **Manuelle Abnahme W01–W34: OFFEN / NICHT AUSGEFÜHRT.** Die automatisierten Windows-Nachweise unten sind getrennt und ersetzen keine Installation in Outlook Classic.
 
-Kandidat 1.1.1: Einzelsetup und SHA-256 aus dem zugehörigen CI-Lauf verwenden. 1.1.0 dient als Ausgangspunkt für den Upgrade- und Rückfalltest.
+Kandidat 1.1.2: Einzelsetup und SHA-256 aus dem zugehörigen CI-Lauf verwenden. [Prüfkandidat 1.1.1](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48550999161/artifacts/16408680002) dient als Ausgangspunkt für Upgrade und Rückfall.
 
 Vorheriges Prüfpaket: [Einzelsetup 1.1.0 mit SHA-256](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48537100924/artifacts/16402105861) (`viewer-1.1.0-setup.exe` mit eigener `.exe.sha256`, unsigniert). [Deutsche Installations- und Bedienungsanleitung](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/blob/feat/issue-27-single-setup/outlook/classic/WINDOWS-DE.md). Für den Einzelinstaller gelten W23–W26; der ZIP-Pfad in W01 bleibt nur ein Entwicklungs-/Notfalltest.
 
@@ -139,3 +139,20 @@ künftige Mailanhänge.
 | W32 | Synthetische E-Mails mit 0, 1 und mehreren Anhängen, gültigem und ungültigem XML sowie deaktivierter/nicht eingerichteter Validierung; Auswahl in Haupt- und Nachrichtenfenster wechseln | Gültig erst nach Regelergebnis für die konkrete Rechnung; „nicht geprüft“ und „technisch nicht prüfbar“ unterscheiden; kein Ergebnis einer anderen Mail übernehmen. | Nicht geprüft |
 | W33 | In einer einfachen Testmail einen Prüfvermerk zuerst abbrechen und dann bestätigen; erneut versuchen, Mail danach ändern und zwischen Mails wechseln. Mit HTML-, RTF-, geschützter und S/MIME-Mail sowie schreibgeschütztem Speicher wiederholen. | Keine automatische Mailänderung oder Versand; nach Bestätigung höchstens ein Vermerk in einem unterstützten Mailtyp, ursprünglicher Text und Anhänge unverändert; nicht unterstützte oder inzwischen geänderte Mail nicht umschreiben, nur Kopieren anbieten. | Nicht geprüft |
 | W34 | Zwischen mehreren Rechnungen wechseln, darunter zwei PDFs mit mehreren Seiten; ein Scan und eine XRechnung ohne PDF | Rechnungs- und Seitennavigation sind unterscheidbar. Beim Wechsel kein Bild/Prüfstatus des vorherigen Belegs; XRechnung bleibt als formatierte Übersicht lesbar. | Nicht geprüft |
+
+
+## Lokale Regelwerke und Befund-CSV (1.1.2)
+
+| ID | Durchführung in echtem Outlook Classic, nur synthetisch | Erwartetes Ergebnis | Status |
+|---|---|---|---|
+| W35 | Mit freigegebenem KoSIT aus einem Offline-Testprofil gültiges UBL/CII und referenzierten negativen Fall prüfen. Dann einen Regelbestand mit einer veränderten Datei versuchen. | Gültig/ungültig nach Originalregeln; verändertes oder fehlendes Paket technisch nicht prüfbar. Bei Warnungsbefund Schweregrad nicht eigenmächtig erhöhen. | Nicht geprüft |
+| W36 | Prüfbericht mit mehreren Befunden als CSV speichern; Datei in Tabellenprogramm öffnen und auf Inhalt, Spalten, Originaltext, Umlaute und Dateikollision prüfen. Danach TXT und PDF ausgeben. | Status, gekennzeichnete Versionen und echte Befunde, keine Formelberechnung, keine Überschreibung, kein automatisches Senden. | Nicht geprüft |
+| W37 | Von 1.1.1 auf 1.1.2 wechseln, installierte Regelwerkhashes dokumentieren, vorhandenen App-Rückfall ausführen und lokalen verifizierten Regelsatz wiederherstellen. | Richtiger Viewer und Regelstand, gleiche Testrechnung wird nach dem nachgewiesenen Regelstand geprüft; Outlook und Originale bleiben unverändert. | Nicht geprüft |
+
+## Eigener Outlook-Reiter „E-Rechnungen“
+
+| ID | Voraussetzung und Durchführung | Erwartetes Ergebnis | Status |
+|---|---|---|---|
+| W38 | Outlook Classic-Hauptfenster und separat geöffnete Testmail bei 100 und 150 % Skalierung. Reiter öffnen, Fenster auch schmal machen. | Eigener Reiter bleibt auffindbar, zwei große beschriftete Symbole. Anzeige/Prüfung, Status/Vermerk und Hilfe sind getrennt. Beim Verfassen kein zusätzlicher Reiter. | Nicht geprüft |
+| W39 | Ein eindeutiger synthetischer XRechnung-Anhang, dann eine Mail mit mehreren Anhängen, darunter mehr als eine Rechnung. Jeweils „Rechnung anzeigen“ und „Rechnung prüfen“ vergleichen. | Anzeigen startet keine Validierung. Prüfen validiert bei eindeutigem Einzelanhang lokal nach ausdrücklichem Klick. Für mehrere Kandidaten kein voreiliges Prüfergebnis; gewählten Beleg erst im Viewer prüfen. | Nicht geprüft |
+| W40 | Ohne Netzwerk „Kurzanleitung“ und „Info“ öffnen, danach Testmail wechseln und vorhandenen Prüfvermerk-Befehl testen. | Kurzanleitung und Version lokal verfügbar. Nebenwirkungen und bisherige Statusgrenzen bleiben unverändert. | Nicht geprüft |

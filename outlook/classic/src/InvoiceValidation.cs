@@ -14,8 +14,14 @@ namespace EInvoiceViewer.OutlookClassic {
         internal readonly string Profile;
         internal readonly string Details;
         internal readonly string Counts;
+        internal readonly IList<ValidationFinding> Findings;
+        internal readonly bool FindingsTruncated;
         internal CheckReport(CheckStatus status,string profile,string details) : this(status,profile,details,null) {}
-        internal CheckReport(CheckStatus status,string profile,string details,string counts) {Status=status; Profile=profile; Details=details; Counts=counts;}
+        internal CheckReport(CheckStatus status,string profile,string details,string counts,IList<ValidationFinding> findings=null,bool findingsTruncated=false) {
+            Status=status;Profile=profile;Details=details;Counts=counts;
+            Findings=new List<ValidationFinding>(findings??new ValidationFinding[0]).AsReadOnly();
+            FindingsTruncated=findingsTruncated;
+        }
         internal string Summary {
             get {
                 switch(Status) {
@@ -41,7 +47,7 @@ namespace EInvoiceViewer.OutlookClassic {
             (String.IsNullOrEmpty(NextStep)?"":"\r\n\r\nNächster Schritt: "+NextStep)+"\r\n\r\n"+Notice;}}
     }
     internal static class InvoiceValidation {
-        internal const string KositProfile="KoSIT 1.6.3 · XRechnung 3.0.2 · Regelpaket 2026-08-31";
+        internal const string KositProfile="KoSIT 1.6.3 · XRechnung 3.0.2 · Regelpaket 2026-08-31 · CEN 1.3.16";
         internal const string MustangProfile="Mustangproject 2.26.0 · PDF/A-/Hybridcontainer und XML-Profil";
         private const int ReportLimit=4*1024*1024;
         internal static string ToolDirectory {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BeeSchmiede","EInvoiceViewer","Validation");}}
@@ -68,6 +74,8 @@ namespace EInvoiceViewer.OutlookClassic {
                 var names=new XmlNamespaceManager(doc.NameTable);names.AddNamespace("r",ns);
                 scenario=root.SelectSingleNode("r:scenarioMatched",names);
                 if(scenario!=null) {
+                    var name=scenario.SelectSingleNode("r:name | r:scenario/r:name",names)?.InnerText;
+                    if(!String.IsNullOrWhiteSpace(name)) profile+=" · "+OneLine(name,140);
                     result=root.SelectSingleNode("r:assessment/r:accept",names)!=null ? "valid" :
                         (root.SelectSingleNode("r:assessment/r:reject",names)!=null ? "invalid" : null);
                 }
@@ -83,6 +91,9 @@ namespace EInvoiceViewer.OutlookClassic {
             int errorCount=0, warningCount=0, hintCount=0;
             var groups=new Dictionary<string,List<string>>(StringComparer.Ordinal);
             var order=new List<string>();
+            const int MaxFindings=2048;
+            var findings=new List<ValidationFinding>();
+            bool findingsTruncated=false;
             int captured=0;
             bool truncated=false;
             if(root!=null) foreach(XmlNode entry in root.SelectNodes(hybrid
@@ -97,10 +108,12 @@ namespace EInvoiceViewer.OutlookClassic {
                 if(String.Equals(kind,"error",StringComparison.OrdinalIgnoreCase) || String.Equals(kind,"fatal",StringComparison.OrdinalIgnoreCase)) {label="Fehler";errorCount++;}
                 else if(String.Equals(kind,"warning",StringComparison.OrdinalIgnoreCase) || String.Equals(kind,"warn",StringComparison.OrdinalIgnoreCase)) {label="Warnung";warningCount++;}
                 else {label="Hinweis";hintCount++;}
-                if(captured>=20000) {truncated=true;continue;}
-                string scope=!hybrid ? "XRechnung" : entry.ParentNode.ParentNode.LocalName=="pdf" ? "PDF/A-/Hybridcontainer" :
+                string scope=!hybrid ? "XML-Regeln" : entry.ParentNode.ParentNode.LocalName=="pdf" ? "PDF/A-/Hybridcontainer" :
                     entry.ParentNode.ParentNode.LocalName=="xml" ? "XML-Profil" : "Allgemein";
                 string rule=String.IsNullOrWhiteSpace(id) ? "ohne Regelnummer" : OneLine(id,120);
+                var finding=new ValidationFinding(id,kind,message,entry.Attributes?["location"]?.Value,scope);
+                if(findings.Count<MaxFindings) findings.Add(finding);else findingsTruncated=true;
+                if(captured>=20000) {truncated=true;continue;}
                 string key=scope+" · "+rule;
                 List<string> section;
                 if(!groups.TryGetValue(key,out section)) {
@@ -108,7 +121,8 @@ namespace EInvoiceViewer.OutlookClassic {
                     order.Add(key);
                     captured+=key.Length+4;
                 }
-                string line=label+": "+(message.Length>1500 ? message.Substring(0,1500)+"…" : message);
+                string line=label+": "+(String.IsNullOrEmpty(finding.Explanation) ? finding.Message :
+                    finding.Explanation+"\r\nOriginal: "+finding.Message);
                 section.Add(line);
                 captured+=line.Length+2;
             }
@@ -121,7 +135,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 "Meldungen des Prüfwerkzeugs: "+errorCount+" Fehler · "+warningCount+" Warnungen · "+hintCount+" Hinweise";
             CheckStatus status=result=="valid"?CheckStatus.Valid:(result=="invalid"?CheckStatus.Invalid:CheckStatus.Technical);
             if(detail.Length==0) detail.Append(status==CheckStatus.Technical ? "Kein eindeutiges offizielles Prüfergebnis bzw. kein passendes Szenario." : "Der Bericht enthält keine zusätzlichen Meldungen.");
-            return new CheckReport(status,profile,detail.ToString(),counts);
+            return new CheckReport(status,profile,detail.ToString(),counts,findings,findingsTruncated);
         }
         private static string OneLine(string text,int limit) {
             text=text.Replace('\r',' ').Replace('\n',' ').Trim();

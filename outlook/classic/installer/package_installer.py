@@ -55,7 +55,7 @@ def main():
                 if pe_machine(payload / folder / name) != machine:
                     raise ValueError(f"{folder}/{name}: falsche Architektur")
             for name in ("EInvoiceViewer.Outlook.dll", "UglyToad.PdfPig.dll", "OutlookPreview.exe.config",
-                         "INSTALLATION-DE.md", "VALIDIERUNG-DE.md"):
+                         "INSTALLATION-DE.md", "VALIDIERUNG-DE.md", "VALIDIERUNG-VERSIONEN.json"):
                 if not (payload / folder / name).is_file():
                     raise ValueError(f"{folder}/{name}: fehlt")
         subprocess.run(["makensis", "-VERSION"], check=True)

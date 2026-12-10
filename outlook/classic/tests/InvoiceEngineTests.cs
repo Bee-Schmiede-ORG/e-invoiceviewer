@@ -158,6 +158,13 @@ internal static class InvoiceEngineTests {
                     job.Attachments.Add(new InvoiceJobAttachment {File=name,Name="test.xml",SenderMatches=true});
                     string path=JobProtocol.Write(folder,job);
                     Check(JobProtocol.Read(path).Attachments.Count==1,"job round trip");
+                    Check(!JobProtocol.Read(path).CanCheckImmediately(1),"view-only request never starts validation");
+                    job.CheckOnOpen=true;
+                    var check=JobProtocol.Read(JobProtocol.Write(folder,job));
+                    Check(check.CanCheckImmediately(1) && !check.CanCheckImmediately(0) && !check.CanCheckImmediately(2),
+                        "explicit validation requires exactly one displayed invoice");
+                    check.Attachments.Add(check.Attachments[0]);
+                    Check(!check.CanCheckImmediately(1),"ambiguous input requires selection even when only one invoice loaded");
                     job.Attachments[0].File="../outside.xml";
                     JobProtocol.Write(folder,job);Reject(()=>JobProtocol.Read(path));
                     job.Attachments[0].File=name;job.ProtocolVersion=9;
@@ -184,11 +191,18 @@ internal static class InvoiceEngineTests {
                     string markup=(string)method.Invoke(addin,new object[]{context});
                     XmlDocument ribbon=new XmlDocument(); ribbon.LoadXml(markup);
                     const string ui="http://schemas.microsoft.com/office/2009/07/customui";
+                    var tabs=ribbon.GetElementsByTagName("tab",ui);
+                    Check(tabs.Count==1 && ((XmlElement)tabs[0]).GetAttribute("id")=="beeInvoiceTab" &&
+                          ((XmlElement)tabs[0]).GetAttribute("label")=="E-Rechnungen" &&
+                          !((XmlElement)tabs[0]).HasAttribute("idMso"),"own invoice tab, not a group in the standard tab");
+                    var groups=ribbon.GetElementsByTagName("group",ui);
+                    Check(groups.Count==3,"commands, status, help");
                     var buttons=ribbon.GetElementsByTagName("button",ui);
-                    Check(buttons.Count==3,"ribbon buttons");
-                    Check(((XmlElement)buttons[0]).GetAttribute("onAction")=="OpenInvoice" &&
-                          ((XmlElement)buttons[1]).GetAttribute("onAction")=="SaveInvoiceNote" &&
-                          ((XmlElement)buttons[2]).GetAttribute("onAction")=="CopyInvoiceNote","ribbon commands");
+                    string[] actions={"OpenInvoice","CheckInvoice","SaveInvoiceNote","CopyInvoiceNote","ShowInvoiceHelp","ShowInvoiceInfo"};
+                    Check(buttons.Count==actions.Length,"ribbon buttons");
+                    for(int i=0;i<actions.Length;i++) Check(((XmlElement)buttons[i]).GetAttribute("onAction")==actions[i],"ribbon command "+actions[i]);
+                    for(int i=0;i<2;i++) Check(((XmlElement)buttons[i]).GetAttribute("size")=="large" &&
+                        ((XmlElement)buttons[i]).HasAttribute("image"),"large icon command "+actions[i]);
                     var labels=ribbon.GetElementsByTagName("labelControl",ui);
                     Check(labels.Count==1 && ((XmlElement)labels[0]).GetAttribute("getLabel")=="GetInvoiceStatus","ribbon validation state callback");
                     Check(markup.Contains("OpenInvoice") && markup.Contains("Rechnung anzeigen") && !markup.Contains("Consenti qualsiasi mittente"),"callbacks");

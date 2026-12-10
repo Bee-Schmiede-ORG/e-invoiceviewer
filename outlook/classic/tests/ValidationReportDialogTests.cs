@@ -17,7 +17,7 @@ internal static class ValidationReportDialogTests {
             Test("Technical","Technisch nicht prüfbar");
             Test("NotChecked","Nicht geprüft");
             TestPagination();
-            Console.WriteLine("Validation dialog: four states, structured metadata, PDF pagination, read-only details and Close passed.");
+            Console.WriteLine("Validation dialog: four states, structured metadata, result summary, CSV action, PDF pagination, read-only details and Close passed.");
             return 0;
         } catch(Exception error) {Console.Error.WriteLine(error);return 1;}
     }
@@ -31,6 +31,16 @@ internal static class ValidationReportDialogTests {
         object status=Enum.Parse(viewer.GetType(ns+"CheckStatus",true),state);
         object report=Activator.CreateInstance(checkReport,BindingFlags.Instance|BindingFlags.NonPublic,
             null,new object[]{status,profile,details},null);
+        if(state=="Invalid") {
+            Type finding=viewer.GetType(ns+"ValidationFinding",true);
+            Array examples=Array.CreateInstance(finding,2);
+            examples.SetValue(Activator.CreateInstance(finding,BindingFlags.Instance|BindingFlags.NonPublic,null,
+                new object[]{"BR-CO-16","error","Testsumme",null,"XML-Regeln"},null),0);
+            examples.SetValue(Activator.CreateInstance(finding,BindingFlags.Instance|BindingFlags.NonPublic,null,
+                new object[]{"BR-CO-17","warning","Teststeuer",null,"XML-Regeln"},null),1);
+            report=Activator.CreateInstance(checkReport,BindingFlags.Instance|BindingFlags.NonPublic,null,
+                new object[]{status,profile,details,null,examples,false},null);
+        }
         var doc=new XmlDocument {XmlResolver=null};
         doc.LoadXml("<Invoice xmlns='urn:oasis:names:specification:ubl:schema:xsd:Invoice-2' "+
             "xmlns:cbc='urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2' "+
@@ -59,6 +69,15 @@ internal static class ValidationReportDialogTests {
                         throw new InvalidOperationException("Missing TXT export.");
                     if(!all.Exists(c=>c is Button && c.Text.StartsWith("Als PDF drucken",StringComparison.Ordinal)))
                         throw new InvalidOperationException("Missing PDF export.");
+                    if(!all.Exists(c=>c is Button && c.Text.StartsWith("Befunde als CSV",StringComparison.Ordinal)))
+                        throw new InvalidOperationException("Missing CSV export.");
+                    var grid=all.Find(c=>c is DataGridView && c.AccessibleName=="Befunde nach Regelgruppe") as DataGridView;
+                    if(state=="Invalid") {
+                        if(grid==null || grid.Rows.Count!=1 || !grid.Rows[0].Cells[0].Value.ToString().Contains("BR-CO") ||
+                           (int)grid.Rows[0].Cells[1].Value!=1 || (int)grid.Rows[0].Cells[2].Value!=1 ||
+                           (int)grid.Rows[0].Cells[3].Value!=0)
+                            throw new InvalidOperationException("The read-only rule group table must count actual outcomes.");
+                    } else if(grid!=null) throw new InvalidOperationException("No fabricated result groups if no findings exist.");
                     var close=all.Find(c=>c is Button && c.Text=="Schließen") as Button;
                     if(close==null) throw new InvalidOperationException("Missing Close button.");
                     close.PerformClick();

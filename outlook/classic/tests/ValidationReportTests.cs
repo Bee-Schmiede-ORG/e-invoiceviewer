@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Text;
 using EInvoiceViewer.OutlookClassic;
 namespace EInvoiceViewer.OutlookClassic {
@@ -55,8 +56,29 @@ internal static class ValidationReportTests {
         } finally { Directory.Delete(root,true); }
         Console.WriteLine("5 KoSIT package snapshot checks passed (exact, changed, extra file, extra directory, missing).");
     }
+    private static void TestCsv() {
+        const string prefix="<report xmlns='http://www.xoev.de/de/validator/varl/1'><scenarioMatched>";
+        var parsed=From(prefix+"<name>EN16931 (UBL Invoice)</name><validationStepResult>"+
+            "<message code='BR-CO-16' level='error' location='/Invoice[1]'>Expected &quot;amount&quot;.</message>"+
+            "<message id='TEST' level='warning'> &#13;&#10;=1+1</message>"+
+            "</validationStepResult></scenarioMatched><assessment><reject/></assessment></report>",false);
+        if(parsed.Findings.Count!=2 || parsed.Findings[0].Location!="/Invoice[1]" ||
+           !parsed.Details.Contains("Zahlbetrag passt") || !parsed.Details.Contains("Original: Expected") ||
+           !parsed.Profile.Contains("EN16931 (UBL Invoice)"))
+            throw new Exception("CSV findings must come from the original rule results.");
+        string csv=ValidationCsv.Write(parsed,new[]{new KeyValuePair<string,string>("Datei","\t@Prüfwert;Test.xml")});
+        if(!csv.Contains("BR-CO-16") || !csv.Contains("Warnung") || !csv.Contains("Expected \"\"amount\"\".") ||
+           !csv.Contains("\"'=1+1\"") || !csv.Contains("\"' @Prüfwert;Test.xml\"") ||
+           csv.Split(new[]{"\r\n"},StringSplitOptions.RemoveEmptyEntries).Length!=8)
+            throw new Exception("Escape CSV delimiters, lines, quotes and formula markers.");
+        string noFindings=ValidationCsv.Write(new CheckReport(CheckStatus.Technical,"Test","Werkzeug fehlt."),new KeyValuePair<string,string>[0]);
+        if(!noFindings.Contains("Werkzeug fehlt.") || noFindings.Contains("\"Befund\""))
+            throw new Exception("Never invent findings for missing tools.");
+        Console.WriteLine("3 report CSV checks passed (structured findings, escaping, no false findings).");
+    }
     internal static void Run(string[] args) {
         TestRules();
+        TestCsv();
         const string head="<report xmlns='http://www.xoev.de/de/validator/varl/1'>";
         Expect(From(head+"<scenarioMatched/><assessment><accept/></assessment></report>",false),CheckStatus.Valid);
         Expect(From(head+"<scenarioMatched><validationStepResult><message code='BR-DE-15' level='error'>Käuferreferenz fehlt</message></validationStepResult></scenarioMatched><assessment><reject/></assessment></report>",false),CheckStatus.Invalid,"BR-DE-15");

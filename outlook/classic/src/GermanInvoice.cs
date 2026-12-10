@@ -92,8 +92,18 @@ namespace EInvoiceViewer.OutlookClassic {
                 sum=s+"ram:SpecifiedTradeSettlementHeaderMonetarySummation/";
             bool credit=root.LocalName=="CreditNote" || (c && Value(root,n,d+"ram:TypeCode")=="381");
             string title=credit ? "Gutschrift" : "Rechnung";
-            var h=new StringBuilder("<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\"><style>body{font:15px Segoe UI, sans-serif;color:#142335;margin:24px}dt{font-weight:bold}dd{margin:0 0 8px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px;border-bottom:1px solid #bbb;overflow-wrap:anywhere}thead{display:table-header-group}tr{break-inside:avoid}small{color:#34445a}</style></head><body>");
-            h.Append("<h1>").Append(title).Append("</h1><p><small>Lokale Darstellung der strukturierten Daten, keine normative oder steuerliche Validierung.</small></p><dl>");
+            var h=new StringBuilder("<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\"><style>"+
+                "body{font:15px/1.45 'Segoe UI',sans-serif;color:#142335;background:#f4f7fb;margin:0}"+
+                "main{max-width:1100px;margin:auto;padding:20px} header{padding:0 2px 12px} h1{font-size:29px;line-height:1.2;margin:4px 0} header p{margin:4px 0;color:#415774}"+
+                ".panel{background:#fff;border:1px solid #bacadd;border-radius:8px;margin:0 0 16px} h2{color:#fff;background:#225a8a;border-radius:7px 7px 0 0;font-size:16px;margin:0;padding:9px 14px}"+
+                "dl{display:grid;grid-template-columns:minmax(8em,36%) 1fr;margin:0} dt,dd{margin:0;padding:8px 12px;min-width:0;overflow-wrap:anywhere;border-bottom:1px solid #e1e7ef} dt{font-weight:600;background:#eff4fa;color:#233c58}"+
+                ".table-wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}"+
+                "th,td{text-align:left;padding:8px;border-bottom:1px solid #dfe7ef;overflow-wrap:anywhere;vertical-align:top} th{background:#edf3fa;color:#203c5a} tbody tr:nth-child(even){background:#f6f9fc}"+
+                "thead{display:table-header-group}tr{break-inside:avoid} .summary dd{font-variant-numeric:tabular-nums}"+
+                "@media(max-width:440px){main{padding:10px}dl{grid-template-columns:42% 1fr}dt,dd,th,td{padding:6px}table{min-width:350px}}"+
+                "@media print{body{background:#fff}main{padding:0}h2{color:#142335;background:#edf3fa;break-after:avoid}.table-wrap{overflow:visible}.panel{border-color:#b8c0cc}thead{display:table-header-group}}"+
+                "</style></head><body><main>");
+            h.Append("<header><h1>").Append(title).Append("</h1><p>Strukturierte Rechnungsdaten · keine formale Validierung</p></header><section class=\"panel\"><h2>Basisdaten und Beteiligte</h2><dl>");
             Field(h,"Rechnungsnummer",Value(root,n,c ? d+"ram:ID" : "cbc:ID"));
             Field(h,"Datum",Value(root,n,c ? d+"ram:IssueDateTime/udt:DateTimeString" : "cbc:IssueDate"));
             Field(h,"Lieferant",c ? Value(root,n,agreement+"ram:SellerTradeParty/ram:Name") : UblParty(root,n,"cac:AccountingSupplierParty/cac:Party"));
@@ -102,7 +112,7 @@ namespace EInvoiceViewer.OutlookClassic {
             Field(h,"Empfängeranschrift",Address(root,n,c ? agreement+"ram:BuyerTradeParty/ram:PostalTradeAddress" : "cac:AccountingCustomerParty/cac:Party/cac:PostalAddress",c));
             string currency=Value(root,n,c ? s+"ram:InvoiceCurrencyCode" : "cbc:DocumentCurrencyCode");
             Field(h,"Währung",currency);
-            h.Append("</dl><h2>Positionen</h2><table><thead><tr><th>Nr.</th><th>Artikel / Leistung</th><th>Menge</th><th>Preis</th><th>Preisbasis</th><th>Netto</th><th>Steuer %</th></tr></thead><tbody>");
+            h.Append("</dl></section><section class=\"panel\"><h2>Positionen</h2><div class=\"table-wrap\" role=\"region\" aria-label=\"Rechnungspositionen\"><table><thead><tr><th>Nr.</th><th>Artikel / Leistung</th><th>Menge</th><th>Preis</th><th>Preisbasis</th><th>Netto</th><th>Steuer %</th></tr></thead><tbody>");
             foreach(XmlNode item in root.SelectNodes(c ? t+"ram:IncludedSupplyChainTradeLineItem" : "cac:InvoiceLine | cac:CreditNoteLine",n)) {
                 string ls="ram:SpecifiedLineTradeSettlement/";
                 Cells(h,Value(item,n,c ? "ram:AssociatedDocumentLineDocument/ram:LineID" : "cbc:ID"),
@@ -113,7 +123,7 @@ namespace EInvoiceViewer.OutlookClassic {
                     Value(item,n,c ? ls+"ram:SpecifiedTradeSettlementLineMonetarySummation/ram:LineTotalAmount" : "cbc:LineExtensionAmount"),
                     Value(item,n,c ? ls+"ram:ApplicableTradeTax/ram:RateApplicablePercent" : "cac:Item/cac:ClassifiedTaxCategory/cbc:Percent"));
             }
-            h.Append("</tbody></table><h2>Summen und Zahlung</h2><dl>");
+            h.Append("</tbody></table></div></section><section class=\"panel summary\"><h2>Summen und Zahlung</h2><dl>");
             Field(h,"Netto gesamt",Value(root,n,c ? sum+"ram:TaxBasisTotalAmount" : "cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount"));
             Field(h,"Steuer gesamt",TaxAmount(root,n,c ? sum+"ram:TaxTotalAmount" : "cac:TaxTotal/cbc:TaxAmount",currency));
             Field(h,"Brutto gesamt",Value(root,n,c ? sum+"ram:GrandTotalAmount" : "cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount"));
@@ -129,7 +139,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 Field(h,"IBAN / Konto",Value(pay,n,c ? "ram:PayeePartyCreditorFinancialAccount/ram:IBANID" : "cac:PayeeFinancialAccount/cbc:ID"));
                 Field(h,"Zahlungsart (Code)",Value(pay,n,c ? "ram:TypeCode" : "cbc:PaymentMeansCode"));
             }
-            h.Append("</dl></body></html>");
+            h.Append("</dl></section></main></body></html>");
             if(Encoding.UTF8.GetByteCount(h.ToString())>1400000) throw new InvalidDataException("Vorschau zu groß.");
             return h.ToString();
         }

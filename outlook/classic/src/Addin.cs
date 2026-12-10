@@ -30,6 +30,9 @@ namespace EInvoiceViewer.OutlookClassic {
         [DispId(105)] void LoadStatusRibbon([In,MarshalAs(UnmanagedType.IDispatch)] object ribbon);
         [DispId(106)] [return:MarshalAs(UnmanagedType.BStr)] string GetInvoiceStatus([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(107)] void SaveInvoiceNote([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(109)] void CheckInvoice([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(110)] void ShowInvoiceHelp([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(111)] void ShowInvoiceInfo([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(108)] void CopyInvoiceNote([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(104)] [return:MarshalAs(UnmanagedType.IDispatch)] object LoadRibbonImage([In,MarshalAs(UnmanagedType.BStr)] string imageId);
         [DispId(101)] void OpenInvoice([In,MarshalAs(UnmanagedType.IDispatch)] object control);
@@ -47,7 +50,7 @@ namespace EInvoiceViewer.OutlookClassic {
             private RibbonPicture() : base(Guid.Empty.ToString()) {}
             public static object FromImage(Image image) {return GetIPictureDispFromPicture(image);}
         }
-        private object ribbonPicture;
+        private object ribbonPicture, checkPicture;
         private object application;
         private bool busy;
         private Timer statusTimer;
@@ -81,19 +84,60 @@ namespace EInvoiceViewer.OutlookClassic {
         public void OnBeginShutdown(ref Array custom) {Diagnostics.Write("OnBeginShutdown");StopStatus();application=null;}
         public string GetCustomUI(string ribbonId) {
             Diagnostics.Write("GetCustomUI");
-            string tab;
-            if(ribbonId=="Microsoft.Outlook.Explorer") tab="TabMail";
-            else if(ribbonId=="Microsoft.Outlook.Mail.Read") tab="TabReadMessage";
+            string after;
+            if(ribbonId=="Microsoft.Outlook.Explorer") after="TabMail";
+            else if(ribbonId=="Microsoft.Outlook.Mail.Read") after="TabReadMessage";
             else return null;
-            return "<customUI xmlns=\"http://schemas.microsoft.com/office/2009/07/customui\" loadImage=\"LoadRibbonImage\" onLoad=\"LoadStatusRibbon\"><ribbon><tabs><tab idMso=\""+tab+
-                "\"><group id=\"ghedyInvoiceGroup\" label=\"E-Rechnungen\"><button id=\"ghedyOpenInvoice\" label=\"Rechnung anzeigen\" size=\"large\" image=\"InvoiceSearch\" onAction=\"OpenInvoice\"/>"+
+            return "<customUI xmlns=\"http://schemas.microsoft.com/office/2009/07/customui\" loadImage=\"LoadRibbonImage\" onLoad=\"LoadStatusRibbon\">"+
+                "<ribbon><tabs><tab id=\"beeInvoiceTab\" label=\"E-Rechnungen\" insertAfterMso=\""+after+"\">"+
+                "<group id=\"beeInvoiceActions\" label=\"Anzeige und Prüfung\">"+
+                "<button id=\"ghedyOpenInvoice\" label=\"Rechnung anzeigen\" size=\"large\" image=\"InvoiceSearch\" onAction=\"OpenInvoice\" "+
+                "screentip=\"Rechnung anzeigen\" supertip=\"Öffnet die Rechnungsanhänge der ausgewählten Mail im lokalen Viewer.\"/>"+
+                "<button id=\"beeCheckInvoice\" label=\"Rechnung prüfen\" size=\"large\" image=\"InvoiceCheck\" onAction=\"CheckInvoice\" "+
+                "screentip=\"Rechnung prüfen\" supertip=\"Startet die lokale formale Prüfung. Bei mehreren Anhängen wählen Sie die Rechnung im Viewer.\"/>"+
+                "</group><group id=\"beeInvoiceResult\" label=\"Prüfstatus und Vermerk\">"+
                 "<labelControl id=\"beeInvoiceStatus\" getLabel=\"GetInvoiceStatus\"/>"+
-                "<button id=\"beeSaveInvoiceNote\" label=\"Prüfvermerk in E-Mail schreiben\" onAction=\"SaveInvoiceNote\"/>"+
-                "<button id=\"beeCopyInvoiceNote\" label=\"Prüfvermerk kopieren\" onAction=\"CopyInvoiceNote\"/></group></tab></tabs></ribbon></customUI>";
+                "<button id=\"beeSaveInvoiceNote\" label=\"Vermerk in E-Mail schreiben\" onAction=\"SaveInvoiceNote\" "+
+                "screentip=\"Vermerk in E-Mail schreiben\" supertip=\"Ändert nach Bestätigung nur eine bearbeitbare, ungeschützte Nur-Text-Mail.\"/>"+
+                "<button id=\"beeCopyInvoiceNote\" label=\"Vermerk kopieren\" onAction=\"CopyInvoiceNote\"/>"+
+                "</group><group id=\"beeInvoiceHelp\" label=\"Hilfe\">"+
+                "<button id=\"beeInvoiceGuide\" label=\"Kurzanleitung\" onAction=\"ShowInvoiceHelp\"/>"+
+                "<button id=\"beeInvoiceAbout\" label=\"Info\" onAction=\"ShowInvoiceInfo\"/>"+
+                "</group></tab></tabs></ribbon></customUI>";
+        }
+        public void ShowInvoiceHelp(object control) {
+            MessageBox.Show("1. Eine E-Mail auswählen.\r\n"+
+                "2. „Rechnung anzeigen“ öffnet die Anlage im Viewer.\r\n"+
+                "3. „Rechnung prüfen“ führt eine lokale Regelprüfung aus. Bei mehreren Anhängen wählen Sie im Viewer.\r\n\r\n"+
+                "Ohne eingerichtetes oder unterstütztes Prüfwerkzeug bleibt die Anzeige verfügbar. Eine formale Prüfung bestätigt weder Echtheit noch Zahlung.\r\n\r\n"+
+                "Ein Prüfvermerk wird nur auf Wunsch übernommen. Bei HTML-Mails verwenden Sie „Vermerk kopieren“.",
+                "Kurzanleitung · "+ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Information);
+        }
+        public void ShowInvoiceInfo(object control) {
+            MessageBox.Show(ProductInfo.Title+" "+ProductInfo.Version+"\r\n"+
+                "Für Outlook Classic unter Windows. Die Darstellung und Regelprüfung erfolgen lokal.\r\n"+
+                "Der Viewer ist kein Rechnungsarchiv. Originalanhänge separat aufbewahren.",
+                "Info · E-Rechnungen",MessageBoxButtons.OK,MessageBoxIcon.Information);
         }
         public object LoadRibbonImage(string imageId) {
-            if(imageId!="InvoiceSearch") return null;
             try {
+                if(imageId=="InvoiceCheck") {
+                    if(checkPicture==null) {
+                        using(var image=new Bitmap(32,32))
+                        using(var graphics=Graphics.FromImage(image))
+                        using(var background=new SolidBrush(Color.FromArgb(21,100,63)))
+                        using(var pen=new Pen(Color.White,3.8f)) {
+                            graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                            graphics.FillEllipse(background,2,2,28,28);
+                            pen.StartCap=pen.EndCap=System.Drawing.Drawing2D.LineCap.Round;
+                            pen.LineJoin=System.Drawing.Drawing2D.LineJoin.Round;
+                            graphics.DrawLines(pen,new[]{new PointF(8,16),new PointF(13.5f,22),new PointF(24,10)});
+                            checkPicture=RibbonPicture.FromImage(image);
+                        }
+                    }
+                    return checkPicture;
+                }
+                if(imageId!="InvoiceSearch") return null;
                 if(ribbonPicture==null) {
                     using(Stream source=typeof(Addin).Assembly.GetManifestResourceStream("EInvoiceViewer.InvoiceSearch.png")) {
                         if(source==null) throw new InvalidDataException("Symbol nicht verfügbar.");
@@ -113,7 +157,9 @@ namespace EInvoiceViewer.OutlookClassic {
             try {using(RegistryKey key=Registry.CurrentUser.CreateSubKey(SettingsKey)) key.SetValue("AllowAnySender",pressed?1:0,RegistryValueKind.DWord);}
             catch {MessageBox.Show("Einstellung konnte nicht gespeichert werden.",ProductInfo.Title);}
         }
-        public void OpenInvoice(object control) {
+        public void OpenInvoice(object control) {OpenSelectedInvoice(control,false);}
+        public void CheckInvoice(object control) {OpenSelectedInvoice(control,true);}
+        private void OpenSelectedInvoice(object control,bool checkOnOpen) {
             if(busy || application==null) return;
             busy=true;
             object context=null, item=null, selection=null;
@@ -134,7 +180,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
                 string mailVersion=MailVersion(item);
                 temp=JobProtocol.CreateFolder();
-                InvoiceJob job=new InvoiceJob {AllowAnySender=true};
+                InvoiceJob job=new InvoiceJob {AllowAnySender=true,CheckOnOpen=checkOnOpen};
                 List<string> failures=new List<string>();
                 int budget=200;
                 long bytesRemaining=64L*1024*1024;
@@ -148,6 +194,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 string directory=Path.GetDirectoryName(typeof(Addin).Assembly.Location);
                 string exe=Path.Combine(directory,"OutlookPreview.exe");
                 if(!File.Exists(exe)) throw new FileNotFoundException("Vorschauprogramm nicht verfügbar.");
+                if(failures.Count>0) job.CheckOnOpen=false;
                 string manifest=JobProtocol.Write(temp,job);
                 if(fingerprints!=null && fingerprints.Count>0 && mailVersion==MailVersion(item))
                     ticket=StartTicket(mailVersion,fingerprints);
@@ -158,7 +205,8 @@ namespace EInvoiceViewer.OutlookClassic {
                 else {ticket.Pipe.Expect(process.Id);ticket.Process=process;runningChecks.Add(ticket);}
                 launched=true;
                 Diagnostics.Write("viewer launched");
-                if(failures.Count>0) MessageBox.Show("Einige Anhänge konnten nicht gelesen werden: "+String.Join("; ",failures.ToArray()),ProductInfo.Title);
+                if(failures.Count>0) MessageBox.Show("Einige Anhänge konnten nicht gelesen werden: "+String.Join("; ",failures.ToArray())+
+                    (checkOnOpen?"\n\nBitte den gewünschten Anhang im Viewer wählen und „Rechnung prüfen“ klicken.":""),ProductInfo.Title);
             } catch(Exception error) {
                 Diagnostics.Write("OpenInvoice failed",error);
                 MessageBox.Show("Die Nachricht konnte nicht gelesen werden. Bitte eine einzelne E-Mail mit lokal verfügbaren Anhängen auswählen.",ProductInfo.Title);

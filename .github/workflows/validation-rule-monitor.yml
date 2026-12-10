@@ -1,0 +1,45 @@
+name: Check official validator updates
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/validation-rule-monitor.yml'
+      - 'outlook/classic/validation-versions.json'
+      - 'outlook/classic/src/InvoiceValidation.cs'
+      - 'outlook/classic/src/KositRuleFiles.cs'
+      - 'tools/validation_maintenance.py'
+      - 'tools/test_validation_maintenance.py'
+  schedule:
+    - cron: '22 6 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 tools/test_validation_maintenance.py
+  upstream:
+    if: github.repository == 'Bee-Schmiede-ORG/e-invoiceviewer' && github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: validation-rule-upstream-issues
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 tools/validation_maintenance.py check --create-issues
+        env:
+          GH_TOKEN: ${{ github.token }}

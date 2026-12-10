@@ -83,3 +83,25 @@ Kandidaten **1.1.0**, nicht für die neue Setup-Datei.
   Aus Regelkonformität folgen weder Echtheit noch Zahlungssicherheit. Eine
   Formatprüfung bescheinigt auch nicht die Übereinstimmung der sichtbaren PDF
   mit der XML.
+
+## 1.1.2: Regelwerks- und Berichtsnacharbeit
+
+- Offizieller [Regelkatalog und Soll-Ist-Abgleich](docs/validation/RULE-INVENTORY.md).
+  Die vorhandene KoSIT-Integration bleibt auf dem vollständig geprüften
+  XRechnung-Bestand; EN 16931 1.3.17 dient als Vergleich, nicht als
+  ungeprüft eingewechselter Regelsatz. Die amtliche IBAN-Warnung führt nicht
+  zu einem künstlich ungültigen Beleg.
+- Der [Hybrid-Nachweis](docs/VALIDIERUNG-HYBRID-NACHWEIS.md) ist eine
+  reproduzierbare lokale Prüfung mit offiziellen synthetischen Testdateien.
+  Geprüft sind BASIC WL, EN 16931 und EXTENDED für PDF/A-3b, XSD und
+  Schematron. Nicht nachgewiesen sind die vollständigen Regeln zu
+  PDF/XML-Metadaten und Anhängen, die übrigen offiziellen Profile, Defender
+  und Netzverhalten des optionalen Werkzeugs auf Ziel-Windows. **Keine
+  Hybrid-Validierung im Produkt aktiviert, kein Mustang-Aufruf.**
+- CSV wird nur nach Nutzeraktion gespeichert; untrusted Zellen werden als
+  Text ausgegeben. Keine automatische E-Mail- oder Dateifreigabe.
+- [Regelpflege und lokaler Rückfall](docs/VALIDATION-RULE-MAINTENANCE.md):
+  Manifest, Prüfsummen und Wochenvergleich. Die Action erstellt im
+  Standardbranch gegebenenfalls ein Review-Issue; kein automatischer
+  Download im Viewer, keine automatische Regeländerung und kein Release.
+  Die Eingangsprüfung bleibt #38 und die Ziel-Windows-Abnahme #34.

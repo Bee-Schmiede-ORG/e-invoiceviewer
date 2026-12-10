@@ -48,7 +48,10 @@ namespace EInvoiceViewer.OutlookClassic {
                 var area=new RectangleF(bounds.Left,bounds.Top+header,bounds.Width,bounds.Height-header-footer);
                 if(area.Width<60 || area.Height<font.GetHeight(graphics))
                     throw new InvalidOperationException("Die Druckseite ist zu klein.");
-                graphics.DrawString("Validierungsbericht",title,Brushes.Black,bounds.Left,bounds.Top);
+                using(var blue=new SolidBrush(Color.FromArgb(34,90,138))) {
+                    graphics.FillRectangle(blue,bounds.Left,bounds.Top,bounds.Width,header-4);
+                    graphics.DrawString("Validierungsbericht",title,Brushes.White,bounds.Left+6,bounds.Top+1);
+                }
                 graphics.DrawString("Seite "+page.ToString(CultureInfo.GetCultureInfo("de-DE")),font,Brushes.Black,bounds.Left,bounds.Bottom-footer);
                 if(offset>=body.Length) return offset;
                 string remainder=body.Substring(offset);

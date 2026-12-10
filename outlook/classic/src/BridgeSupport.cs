@@ -45,6 +45,11 @@ namespace EInvoiceViewer.OutlookClassic {
     public sealed class InvoiceJob {
         public int ProtocolVersion {get;set;}
         public bool AllowAnySender {get;set;}
+        // An optional, explicit request from the Outlook “Rechnung prüfen” button.
+        public bool CheckOnOpen {get;set;}
+        public bool CanCheckImmediately(int displayedCount) {
+            return CheckOnOpen && Attachments.Count==1 && displayedCount==1;
+        }
         public List<InvoiceJobAttachment> Attachments {get;set;}
         public InvoiceJob() {ProtocolVersion=1; Attachments=new List<InvoiceJobAttachment>();}
     }
