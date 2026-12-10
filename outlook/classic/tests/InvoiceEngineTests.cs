@@ -198,7 +198,7 @@ internal static class InvoiceEngineTests {
                     var groups=ribbon.GetElementsByTagName("group",ui);
                     Check(groups.Count==3,"commands, status, help");
                     var buttons=ribbon.GetElementsByTagName("button",ui);
-                    string[] actions={"OpenInvoice","CheckInvoice","SaveInvoiceNote","CopyInvoiceNote","ShowInvoiceHelp","ShowInvoiceInfo"};
+                    string[] actions={"OpenInvoice","CheckInvoice","SaveInvoiceNote","CopyInvoiceNote","ShowInvoiceHelp","ShowInvoiceInfo","CheckInvoiceUpdates"};
                     Check(buttons.Count==actions.Length,"ribbon buttons");
                     for(int i=0;i<actions.Length;i++) Check(((XmlElement)buttons[i]).GetAttribute("onAction")==actions[i],"ribbon command "+actions[i]);
                     for(int i=0;i<2;i++) Check(((XmlElement)buttons[i]).GetAttribute("size")=="large" &&
