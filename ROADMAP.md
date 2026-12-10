@@ -47,6 +47,9 @@ Altbestand: vorhandene XML, Hybrid-PDF und gewöhnliche PDF-Rechnungen sowie rel
 
 ## Freigabeumfang der ersten öffentlichen Viewer-Version
 
+Produktname: **BEE-SCHMIEDE E-Rechnung**. Der erste öffentliche Download bleibt gesperrt, bis vollständige Hybridprüfung und die praktische Netz-/Outlook-Abnahme belegt sind. [Konkrete Freigabeschranken](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/blob/review/viewer-1.1.4-release-gates/docs/VIEWER-RELEASE-ABNAHME.md) und [Testkandidat #52](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/52). Neben #38 bleiben der Lesebereich #43 und der gemeinsame Export #51 ausdrücklich außerhalb von V1.
+
+
 - **Nur manuelle Verarbeitung.** Weder Maileingang noch Öffnen oder Auswahl einer E-Mail lösen das Einlesen oder Prüfen eines Anhangs aus. **„Rechnung anzeigen“** öffnet die Ansicht; **„Rechnung prüfen“** löst die formale Prüfung nach ausdrücklichem Klick aus.
 - Das Outlook-Menüband darf das bereits ermittelte Ergebnis für dieselbe Mailversion und dieselbe Anlage anzeigen. Kein stiller Neucheck und keine automatische Änderung von E-Mails. Berichte werden lokal erstellt und nur auf Nutzeraktion exportiert.
 - **[#38](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/38) ist zurückgestellt und nicht Bestandteil der ersten öffentlichen Version.** Diese Entscheidung bleibt auch nach bestandener manueller Sicherheitsabnahme bestehen; spätere Aufnahme erfordert eine neue Freigabe. Die Schutzmaßnahmen aus [#34](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/34) und die praktische Windows-Abnahme bleiben Pflicht.
