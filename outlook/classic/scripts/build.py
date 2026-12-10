@@ -47,6 +47,9 @@ with zipfile.ZipFile(package) as archive:
             command += ["/win32icon:" + icon, "/resource:" + icon + ",EInvoiceViewer.Invoice.ico"]
         command += [str(project / "src" / source) for source in sources]
         subprocess.run(command, check=True)
+    viewer_project = project / "Viewer.csproj"
+    subprocess.run(["dotnet", "restore", str(viewer_project), "--locked-mode"], check=True)
+    bundled = set()
     for arch in ("x86", "x64"):
         folder = output / arch
         folder.mkdir(parents=True, exist_ok=True)
@@ -54,7 +57,13 @@ with zipfile.ZipFile(package) as archive:
             shutil.copyfile(sdk / name, folder / name)
         (folder / "WebView2Loader.dll").write_bytes(archive.read("runtimes/win-" + arch + "/native/WebView2Loader.dll"))
         compile_file(folder / "EInvoiceViewer.Outlook.dll", ["Addin.cs", "BridgeSupport.cs"], "library", "anycpu", viewer=False)
-        compile_file(folder / "OutlookPreview.exe", ["InvoiceEngine.cs", "GermanInvoice.cs", "ViewerForm.cs", "WindowBranding.cs", "BridgeSupport.cs", "Preview.cs"], "winexe", arch)
+        viewer_output = cache / ("viewer-" + arch)
+        subprocess.run(["dotnet", "build", str(viewer_project), "--no-restore", "-c", "Release", "-o", str(viewer_output),
+                        "-p:WebViewSdk=" + str(sdk), "-p:PlatformTarget=" + arch], check=True)
+        for item in viewer_output.iterdir():
+            if item.suffix.lower() == ".dll" or item.name in ("OutlookPreview.exe", "OutlookPreview.exe.config"):
+                shutil.copyfile(item, folder / item.name)
+                bundled.add(item.name)
         compile_file(folder / "OutlookSetup.exe", ["Setup.cs", "WindowBranding.cs", "BridgeSupport.cs"], "winexe", arch, viewer=False)
         com_test = cache / ("ComStartupTests-" + arch + ".exe")
         subprocess.run([str(compiler), "/nologo", "/target:exe", "/platform:" + arch,
@@ -76,6 +85,8 @@ with zipfile.ZipFile(package) as archive:
             (root / "licenses/AssoInvoice-LICENSE.pdf", "licenses/AssoInvoice-LICENSE.pdf"),
             (root / "licenses/assosoftware-provenance.json", "licenses/assosoftware-provenance.json"),
             (project / "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"),
+            (project / "licenses/PdfPig-Apache-2.0.txt", "licenses/PdfPig-Apache-2.0.txt"),
+            (project / "licenses/Dotnet-MIT.txt", "licenses/Dotnet-MIT.txt"),
             (root / "LICENSE", "LICENSE"),
             (project / "README.md", "LEGGIMI.md"),
             (project / "PRIVACY.md", "PRIVACY.md"),
@@ -84,13 +95,14 @@ with zipfile.ZipFile(package) as archive:
         (folder / "WEBVIEW2-LICENSE.txt").write_bytes(license_text)
         (folder / "WEBVIEW2-ORIGIN.json").write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
     shutil.copyfile(root / "tests/fixtures/IT00000000000_TEST01.xml", output / "FATTURA-DI-PROVA.xml")
-test_exe = cache / "InvoiceEngineTests.exe"
+test_exe = output / "x64" / "InvoiceEngineTests.exe"
 command = [str(compiler), "/nologo", "/utf8output", "/target:exe", "/out:" + str(test_exe),
            "/reference:System.dll", "/reference:System.Core.dll", "/reference:System.Xml.dll",
-           "/reference:System.Security.dll", "/reference:System.Web.Extensions.dll", str(project / "src/BridgeSupport.cs"), str(project / "src/InvoiceEngine.cs"), str(project / "src/GermanInvoice.cs"),
+           "/reference:System.Security.dll", "/reference:System.Web.Extensions.dll", "/reference:" + str(output / "x64" / "OutlookPreview.exe"),
            str(project / "tests/InvoiceEngineTests.cs")]
 subprocess.run(command, check=True)
-subprocess.run([str(test_exe), str(root)], check=True)
+subprocess.run([str(test_exe), str(root)], check=True, timeout=30)
+test_exe.unlink()
 archive_path = root / "dist/outlook-classic-0.1.7-prototype.zip"
 # Include only the files produced for this prototype, never arbitrary folder contents.
 payload_names = [
@@ -99,13 +111,19 @@ payload_names = [
     "WebView2Loader.dll", "shared/assets/assofattura.xsl",
     "licenses/AssoInvoice-LICENSE.pdf", "licenses/assosoftware-provenance.json",
     "THIRD_PARTY_NOTICES.md", "LICENSE", "LEGGIMI.md", "PRIVACY.md",
-    "WEBVIEW2-LICENSE.txt", "WEBVIEW2-ORIGIN.json",
+    "WEBVIEW2-LICENSE.txt", "WEBVIEW2-ORIGIN.json", "licenses/PdfPig-Apache-2.0.txt", "licenses/Dotnet-MIT.txt",
 ]
 with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
     archive.write(output / "FATTURA-DI-PROVA.xml", "FATTURA-DI-PROVA.xml")
     for arch in ("x86", "x64"):
-        for name in payload_names:
+        for name in sorted(set(payload_names) | bundled):
             archive.write(output / arch / name, arch + "/" + name)
+with zipfile.ZipFile(archive_path) as archive:
+    assert archive.testzip() is None, "Damaged ZIP"
+    for arch in ("x86", "x64"):
+        missing = {arch + "/" + name for name in bundled} - set(archive.namelist())
+        assert not missing, "Missing runtime files: " + ", ".join(sorted(missing))
+        assert arch + "/UglyToad.PdfPig.dll" in archive.namelist(), "Missing PDF parser"
 archive_path.with_suffix(".zip.sha256").write_text(
     hashlib.sha256(archive_path.read_bytes()).hexdigest() + "  " + archive_path.name + "\n", encoding="ascii"
 )

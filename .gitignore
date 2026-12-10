@@ -11,3 +11,7 @@ dist/
 .test-artifacts/
 
 /android/signing/
+
+/outlook/classic/bin/
+/outlook/classic/obj/
+/outlook/classic/scripts/__pycache__/

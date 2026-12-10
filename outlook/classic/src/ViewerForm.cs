@@ -91,6 +91,7 @@ namespace EInvoiceViewer.OutlookClassic {
             Invoice invoice=invoices.SelectedItem as Invoice;
             if(invoice==null) return;
             status.Text="Lokale Darstellung. Herkunft, Signatur und fachliche Gültigkeit wurden nicht geprüft.";
+            if(invoice.OriginalPdf!=null) status.Text="Strukturierte CII-Daten. Das Original-PDF ist unten separat verfügbar; Abweichungen werden nicht automatisch abgeglichen.";
             try {
                 string html=InvoiceEngine.Render(invoice,stylesheet);
                 try {files.DataSource=InvoiceEngine.Embedded(invoice);}
@@ -117,6 +118,7 @@ namespace EInvoiceViewer.OutlookClassic {
             if(attachment==null) return;
             try {
                 if(attachment.Pdf) {
+                    if(MessageBox.Show(this,"Datei im externen PDF-Programm öffnen? Anhänge aus E-Mails können unsicher sein.","PDF öffnen",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
                     Directory.CreateDirectory(session);
                     string path=Path.Combine(session,Guid.NewGuid().ToString("N")+".pdf");
                     File.WriteAllBytes(path,attachment.Bytes);

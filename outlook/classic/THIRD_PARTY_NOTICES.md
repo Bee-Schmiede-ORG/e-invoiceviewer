@@ -23,3 +23,13 @@ Il runtime WebView2 è un requisito esterno installato da Microsoft e non viene 
 ## Codice originale
 
 Codice originale e configurazione: licenza ISC, vedi LICENSE.
+
+## PDF-Auslesung für ZUGFeRD/Factur-X
+
+[PdfPig 0.1.16](https://www.nuget.org/packages/PdfPig/0.1.16) (Apache-2.0) liest
+eingebettete Dateien. Es führt keinen PDF-Inhalt aus. Paket und transitive
+Abhängigkeiten sind in `packages.lock.json` festgeschrieben. Quellen:
+[PdfPig](https://github.com/UglyToad/PdfPig),
+[Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0),
+[.NET-Bibliotheken](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT).
+Die zugehörigen Lizenztexte werden beim Paketbau mitgeliefert.

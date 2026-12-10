@@ -62,6 +62,7 @@ namespace EInvoiceViewer.OutlookClassic {
             InvoiceJob job=JobProtocol.Read(manifest);
             string folder=Path.GetDirectoryName(Path.GetFullPath(manifest));
             int failures=0;
+            string reason=null;
             try {
                 foreach(InvoiceJobAttachment attachment in job.Attachments) {
                     try {
@@ -72,10 +73,10 @@ namespace EInvoiceViewer.OutlookClassic {
                             invoice.ContainerSenderMatches=attachment.ContainerSenderMatches && !invoice.SenderMatches;
                             invoices.Add(invoice);
                         }
-                    } catch(Exception error) {failures++; Diagnostics.Write("preview attachment failed",error);}
+                    } catch(Exception error) {failures++; if(error is InvalidDataException) reason=error.Message; Diagnostics.Write("preview attachment failed",error);}
                 }
             } finally {JobProtocol.Clean(folder);}
-            if(failures>0 && invoices.Count==0) throw new InvalidDataException("Kein lesbarer Rechnungsanhang. PDF-Rechnungsdaten und deutsche XML-Formate benötigen die folgenden Ausbaustufen.");
+            if(failures>0 && invoices.Count==0) throw new InvalidDataException(reason ?? "Kein lesbarer Rechnungsanhang.");
             return invoices;
         }
 

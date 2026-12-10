@@ -15,6 +15,7 @@ namespace EInvoiceViewer.OutlookClassic {
         public XmlDocument Document;
         public bool SenderMatches;
         public bool ContainerSenderMatches;
+        public byte[] OriginalPdf;
         public override string ToString() { return Name; }
     }
     public sealed class EmbeddedFile {
@@ -38,7 +39,8 @@ namespace EInvoiceViewer.OutlookClassic {
         public static bool IsInvoiceName(string name) {return MailPolicy.IsInvoiceName(name);}
         public static Invoice ReadInvoice(byte[] bytes, string name, bool senderMatches) {
             if (bytes.Length > MaxFile) throw new InvalidDataException("Rechnung größer als 20 MiB.");
-            if (name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("PDF-Rechnungsdaten werden in dieser Version noch nicht unterstützt.");
+            byte[] originalPdf = name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? bytes : null;
+            if (originalPdf != null) bytes = HybridInvoice.Extract(originalPdf);
             if (name.EndsWith(".p7m", StringComparison.OrdinalIgnoreCase)) {
                 // Decode the CMS envelope only. Deliberately do not call CheckSignature.
                 SignedCms cms = new SignedCms();
@@ -65,8 +67,9 @@ namespace EInvoiceViewer.OutlookClassic {
                 if (++count > 100000 || item.Item2 > 64) throw new InvalidDataException("Die Rechnung ist zu komplex.");
                 foreach (XmlNode child in item.Item1.ChildNodes) stack.Push(Tuple.Create(child,item.Item2+1));
             }
+            if (originalPdf != null && !GermanInvoice.IsCii(root)) throw new InvalidDataException("Das eingebettete XML ist keine unterstützte CII-Rechnung.");
             if (GermanInvoice.IsSupported(root)) GermanInvoice.RequireStructure(root);
-            return new Invoice { Name = name, Document = doc, SenderMatches = senderMatches };
+            return new Invoice { Name = name, Document = doc, SenderMatches = senderMatches, OriginalPdf = originalPdf };
         }
         public static string Render(Invoice invoice, string stylesheet) {
             if (GermanInvoice.IsSupported(invoice.Document.DocumentElement)) return GermanInvoice.Render(invoice.Document.DocumentElement);
@@ -92,6 +95,7 @@ namespace EInvoiceViewer.OutlookClassic {
         }
         public static IList<EmbeddedFile> Embedded(Invoice invoice) {
             List<EmbeddedFile> result = new List<EmbeddedFile>();
+            if (invoice.OriginalPdf != null) result.Add(new EmbeddedFile { Name=SafeName(invoice.Name),Bytes=invoice.OriginalPdf,Pdf=true });
             foreach (XmlNode node in invoice.Document.SelectNodes("//*[local-name()='Allegati']")) {
                 if (result.Count >= 200) throw new InvalidDataException("Troppi allegati.");
                 Func<string,string> text = key => {
