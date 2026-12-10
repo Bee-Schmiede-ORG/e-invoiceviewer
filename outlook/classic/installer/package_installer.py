@@ -1,0 +1,70 @@
+"""Build the single-user NSIS installer from the tested Windows job's ZIP."""
+import argparse
+import hashlib
+from pathlib import Path, PurePosixPath
+import re
+import stat
+import struct
+import subprocess
+import tempfile
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+
+def pe_machine(path):
+    body = path.read_bytes()
+    offset = struct.unpack_from("<I", body, 0x3c)[0]
+    if body[:2] != b"MZ" or body[offset:offset+4] != b"PE\0\0":
+        raise ValueError(f"{path.name}: keine PE-Datei")
+    return struct.unpack_from("<H", body, offset+4)[0]
+
+def sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("archive", type=Path)
+    parser.add_argument("--out", type=Path, default=Path("candidate"))
+    args = parser.parse_args()
+    version = re.search(r'Version="([0-9]+\.[0-9]+\.[0-9]+)"',
+                        (HERE.parent / "src/ProductInfo.cs").read_text(encoding="utf-8")).group(1)
+    if args.archive.name != f"viewer-{version}-windows.zip":
+        raise ValueError("Versionsname der Archivdatei stimmt nicht überein")
+    expected = args.archive.with_suffix(".zip.sha256").read_text(encoding="ascii").split()[0]
+    if sha(args.archive) != expected:
+        raise ValueError("Die SHA-256-Prüfsumme des Windows-Builds stimmt nicht überein")
+    output = args.out.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    target = output / f"viewer-{version}-setup.exe"
+    with tempfile.TemporaryDirectory(prefix="viewer-payload-") as work:
+        payload = Path(work)
+        with zipfile.ZipFile(args.archive) as source:
+            names = set()
+            for item in source.infolist():
+                name = PurePosixPath(item.filename)
+                if (name.is_absolute() or ".." in name.parts or "\\" in item.filename or ":" in item.filename
+                        or item.filename.casefold() in names or stat.S_ISLNK(item.external_attr >> 16)):
+                    raise ValueError("Nicht erlaubter oder doppelter ZIP-Eintrag")
+                names.add(item.filename.casefold())
+            if source.testzip() is not None:
+                raise ValueError("Beschädigtes Windows-ZIP")
+            source.extractall(payload)
+        for folder, machine in (("x86", 0x14c), ("x64", 0x8664)):
+            for name in ("OutlookSetup.exe", "OutlookPreview.exe", "WebView2Loader.dll"):
+                if pe_machine(payload / folder / name) != machine:
+                    raise ValueError(f"{folder}/{name}: falsche Architektur")
+            for name in ("EInvoiceViewer.Outlook.dll", "UglyToad.PdfPig.dll", "OutlookPreview.exe.config",
+                         "INSTALLATION-DE.md", "VALIDIERUNG-DE.md"):
+                if not (payload / folder / name).is_file():
+                    raise ValueError(f"{folder}/{name}: fehlt")
+        subprocess.run(["makensis", "-VERSION"], check=True)
+        subprocess.run(["makensis", f"-DPAYLOAD={payload.as_posix()}", f"-DVERSION={version}",
+                        f"-DOUTPUT={target.as_posix()}", str(HERE / "ViewerSetup.nsi")], check=True)
+    if pe_machine(target) not in (0x14c, 0x8664):
+        raise ValueError("Das Installationsprogramm ist keine unterstützte Windows-EXE")
+    target.with_suffix(".exe.sha256").write_text(f"{sha(target)}  {target.name}\n", encoding="ascii")
+    print("Einzelner Windows-Installer:", target)
+
+if __name__ == "__main__":
+    main()

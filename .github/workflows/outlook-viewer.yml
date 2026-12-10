@@ -28,6 +28,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python outlook/classic/scripts/test_preview.py x86
         continue-on-error: true
+      - name: Check installer probe without modifying registry
+        shell: pwsh
+        run: |
+          $probe = Get-ChildItem 'dist/viewer-*/x86/OutlookSetup.exe' | Select-Object -First 1
+          if (-not $probe) { throw 'Outlook probe missing' }
+          $result = Start-Process -FilePath $probe.FullName -ArgumentList '--probe' -PassThru -Wait
+          if ($result.ExitCode -notin 2,32,64) { throw "Probe exit code: $($result.ExitCode)" }
+          Write-Host "Outlook probe status: $($result.ExitCode); integration not registered"
       - name: Upload package for review only
         uses: actions/upload-artifact@v4
         with:
@@ -35,4 +43,32 @@ jobs:
           path: |
             dist/viewer-*-windows.zip
             dist/viewer-*-windows.zip.sha256
+          if-no-files-found: error
+
+  single-setup:
+    needs: outlook-package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: outlook-viewer-windows
+          path: windows-build
+      - name: Install build-only NSIS from signed Ubuntu repositories
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nsis
+      - name: Create and hash single Windows setup
+        run: |
+          python3 outlook/classic/installer/package_installer.py windows-build/viewer-*-windows.zip
+          cd candidate
+          sha256sum -c *.exe.sha256
+      - name: Upload single setup candidate, no release
+        uses: actions/upload-artifact@v4
+        with:
+          name: outlook-viewer-single-setup
+          path: |
+            candidate/viewer-*-setup.exe
+            candidate/viewer-*-setup.exe.sha256
           if-no-files-found: error

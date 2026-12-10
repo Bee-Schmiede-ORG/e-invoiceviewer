@@ -17,7 +17,25 @@ namespace EInvoiceViewer.OutlookClassic {
         private const string OutlookKeys=@"Software\Microsoft\Office\Outlook\Addins\";
         private static string Root {get {return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BeeSchmiede","EInvoiceViewer","Versions");}}
         private static readonly RegistryView View=Environment.Is64BitProcess?RegistryView.Registry64:RegistryView.Registry32;
-        [STAThread] private static void Main() {
+        [STAThread] private static int Main(string[] args) {
+            if(args.Length>0 && args[0]!="--manage") {
+                try {
+                    switch(args[0]) {
+                        case "--probe":
+                            var detected=FindClassic();
+                            if(detected==null) return 2;
+                            if(args.Length==2) File.WriteAllText(args[1],detected.ToString(),System.Text.Encoding.ASCII);
+                            return detected.Machine==0x8664 ? 64 : 32;
+                        case "--install": Change("install",false);return 0;
+                        case "--remove-all": RemoveAll();return 0;
+                        default: return 1;
+                    }
+                } catch(Exception error) {
+                    Diagnostics.Write("installer command failed",error);
+                    if(args[0]!="--probe") MessageBox.Show(error.Message,"Outlook-Einrichtung",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                    return 1;
+                }
+            }
             Application.EnableVisualStyles();
             using(var form=new Form {Text=ProductInfo.Title+" – Einrichtung",Width=640,Height=245}) {
                 WindowBranding.Apply(form);
@@ -25,7 +43,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 panel.Controls.Add(new Label {Text="Version "+ProductInfo.Version+" („"+
                     (Environment.Is64BitProcess?"64":"32")+" Bit“ muss zu Outlook Classic passen)."+
                     "\n"+DetectionSummary()+"\nOutlook vor Installation, Rückfall oder Entfernung vollständig schließen.",AutoSize=true,MaximumSize=new System.Drawing.Size(590,0)});
-                AddButton(panel,"Installieren / aktualisieren",()=>Change("install"));
+                if(args.Length==0) AddButton(panel,"Installieren / aktualisieren",()=>Change("install"));
                 AddButton(panel,"Vorherige Version wiederherstellen",()=>Change("rollback"));
                 AddButton(panel,"Integration entfernen",()=>Change("remove"));
                 AddButton(panel,"Diagnose anzeigen",()=> {
@@ -37,6 +55,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 });
                 form.Controls.Add(panel);Application.Run(form);
             }
+            return 0;
         }
         private static void AddButton(FlowLayoutPanel panel,string title,Action action) {
             var button=new Button {Text=title,AutoSize=true};
@@ -198,7 +217,19 @@ namespace EInvoiceViewer.OutlookClassic {
             root.DeleteSubKeyTree(@"Software\Classes\"+ProductInfo.ProgId,false);
             root.DeleteSubKeyTree(@"Software\Classes\CLSID\{"+ProductInfo.Clsid+"}",false);
         }
-        private static void Change(string mode) {
+        private static RegistryView[] Views() {
+            return Environment.Is64BitOperatingSystem ? new[]{RegistryView.Registry32,RegistryView.Registry64} : new[]{RegistryView.Registry32};
+        }
+        private static void RemoveAll() {
+            if(Process.GetProcessesByName("OUTLOOK").Length>0) throw new InvalidOperationException("Bitte Outlook zuerst vollständig schließen.");
+            foreach(var view in Views()) using(var root=RegistryKey.OpenBaseKey(RegistryHive.CurrentUser,view)) {
+                Unregister(root);
+                using(var state=root.OpenSubKey(ProductInfo.Settings+@"\Installation"+(view==RegistryView.Registry64?"64":"32"),true)) {
+                    if(state!=null) {state.DeleteValue("Current",false);state.DeleteValue("Previous",false);}
+                }
+            }
+        }
+        private static void Change(string mode,bool notify=true) {
             if(Process.GetProcessesByName("OUTLOOK").Length>0) throw new InvalidOperationException("Bitte Outlook zuerst vollständig schließen.");
             using(var root=RegistryKey.OpenBaseKey(RegistryHive.CurrentUser,View))
             using(var state=root.CreateSubKey(ProductInfo.Settings+@"\Installation"+(Environment.Is64BitProcess?"64":"32"))) {
@@ -209,16 +240,25 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
                 using(var upstream=root.OpenSubKey(OutlookKeys+"Ghedy.EInvoiceViewer.Outlook"))
                     if(upstream!=null) throw new InvalidOperationException("Die italienische Vorschau ist noch registriert. Bitte mit ihrem ursprünglichen Setup zuerst entfernen.");
+                foreach(var view in Views()) {
+                    if(view==View) continue;
+                    using(var other=RegistryKey.OpenBaseKey(RegistryHive.CurrentUser,view))
+                    using(var otherState=other.OpenSubKey(ProductInfo.Settings+@"\Installation"+(view==RegistryView.Registry64?"64":"32"))) {
+                        if(otherState!=null && !String.IsNullOrEmpty(Convert.ToString(otherState.GetValue("Current",""))))
+                            throw new InvalidOperationException("Die Office-Bitness hat sich geändert. Bitte den Viewer zuerst über Windows deinstallieren.");
+                    }
+                }
                 string source=AppDomain.CurrentDomain.BaseDirectory;
-                CheckPrerequisites(source);
                 string target;
                 if(mode=="rollback") {
                     if(String.IsNullOrEmpty(previous)) throw new InvalidOperationException("Keine frühere Paketkopie vorhanden.");
                     target=FolderName(previous);
+                    CheckPrerequisites(target);
                 } else {
                     if(!String.IsNullOrEmpty(current) && File.Exists(Path.Combine(FolderName(current),Dll)) &&
                         AssemblyName.GetAssemblyName(Path.Combine(current,Dll)).Version>new Version(ProductInfo.Version+".0"))
                         throw new InvalidOperationException("Eine neuere Version ist installiert. Für einen Rückfall bitte die Rückfallfunktion nutzen.");
+                    CheckPrerequisites(source);
                     target=Stage(source);
                 }
                 try {Register(root,target);state.SetValue("Current",target);state.SetValue("Previous",current);}
@@ -229,7 +269,7 @@ namespace EInvoiceViewer.OutlookClassic {
                     } catch(Exception error) {Diagnostics.Write("setup recovery failed",error);}
                     throw;
                 }
-                MessageBox.Show("Integration eingerichtet. Jetzt Outlook Classic starten.",ProductInfo.Title);
+                if(notify) MessageBox.Show("Integration eingerichtet. Jetzt Outlook Classic starten.",ProductInfo.Title);
             }
         }
     }

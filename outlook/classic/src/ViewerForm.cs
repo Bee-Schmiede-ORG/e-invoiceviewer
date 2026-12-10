@@ -48,7 +48,9 @@ namespace EInvoiceViewer.OutlookClassic {
             FlowLayoutPanel toolbar=new FlowLayoutPanel {Dock=DockStyle.Top,AutoSize=true,Padding=new Padding(8),WrapContents=true};
             invoices.DropDownStyle=ComboBoxStyle.DropDownList; invoices.Width=360;
             files.DropDownStyle=ComboBoxStyle.DropDownList; files.Width=250;
-            toolbar.Controls.AddRange(new Control[]{invoices,print,saveOriginal,files,open,compare,validate,validationState,update,automatic,status});
+            var help=new Button {Text="Hilfe",AutoSize=true};
+            help.Click+=delegate {ShowHelp();};
+            toolbar.Controls.AddRange(new Control[]{invoices,print,saveOriginal,files,open,compare,validate,validationState,update,automatic,help,status});
             using(var settings=Registry.CurrentUser.OpenSubKey(ProductInfo.Settings))
                 automatic.Checked=settings!=null && (int)settings.GetValue("UpdateOptIn",0)==1;
             automatic.CheckedChanged+=delegate {
@@ -260,6 +262,19 @@ namespace EInvoiceViewer.OutlookClassic {
                         MessageBox.Show(dialog,"Prüfbericht konnte nicht gespeichert werden. Bitte einen neuen Namen und einen schreibbaren Ordner wählen.","Prüfbericht");}
                 };
                 dialog.Controls.Add(text);dialog.Controls.Add(save);dialog.ShowDialog(this);
+            }
+        }
+        private void ShowHelp() {
+            using(var dialog=new Form {Text="Hilfe zum E-Rechnungsviewer",Width=680,Height=510,StartPosition=FormStartPosition.CenterParent}) {
+                var instructions=new StringBuilder("Rechnung anzeigen, drucken oder unverändert speichern. Keine Archivierung.\r\n\r\n");
+                foreach(string file in new[]{"INSTALLATION-DE.md","VALIDIERUNG-DE.md"}) {
+                    try {
+                        string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,file);
+                        if(File.Exists(path)) instructions.AppendLine(File.ReadAllText(path)).AppendLine();
+                    } catch(Exception error) {Diagnostics.Write("help unavailable",error);}
+                }
+                dialog.Controls.Add(new TextBox {Text=instructions.ToString(),ReadOnly=true,Multiline=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill});
+                dialog.ShowDialog(this);
             }
         }
         private void UpdateOriginalButton() {

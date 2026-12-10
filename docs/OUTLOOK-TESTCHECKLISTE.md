@@ -63,3 +63,15 @@ Die Textansicht führt keine PDF-Skripte oder Links aus; kein PDF-Plugin eingebe
 |---|---|---|---|---|
 | W21 | Freigegebene lokale KoSIT-Pakete und Java; offizielle gültige UBL/CII und Ableitung ohne Käuferreferenz | Prüfen, Meldungen/Regel-ID vergleichen, Prüfbericht speichern, zwischen Rechnungen wechseln | Gültig/ungültig korrekt, Profil und Regel-ID sichtbar, neuer Beleg zunächst nicht geprüft, gespeichertes Original identisch | Offen |
 | W22 | Mustang-CLI; offizielle oder synthetische Hybridfälle, danach Java entfernen | PDF prüfen, Container und XML getrennt lesen; fehlenden Validator und Offline-Modus prüfen | Kein pauschales Gültigkeitsurteil für technisch nicht prüfbare Fälle. Kein Upload/Netz nötig; Anzeige bleibt nutzbar | Offen |
+
+## Ergänzung #27 – einzelner Setup-Freigabekandidat
+
+| ID | Voraussetzungen | Durchführung | Erwartetes Ergebnis | Status |
+|---|---|---|---|---|
+| W23 | Saubere Windows-VM, je x86 und x64 Outlook Classic auf passendem Windows, Runtime vorhanden | Eine Setup-EXE anhand SHA-256 prüfen, doppelklicken, erkannten Build ansehen, Outlook starten | Deutsch, keine ZIP-/Bitness-Auswahl, richtige Benutzerregistrierung, Anzeige funktioniert, Mails unverändert | Offen |
+| W24 | Nur neues Outlook / fehlende .NET- oder WebView2-Runtime / Outlook geöffnet / mehrdeutige Pfade | Jeweils Setup starten; Installation abbrechen oder wiederholen | Verständlicher Abbruch, keine neue COM-Registrierung, keine ungefragte Abhängigkeitsinstallation | Offen |
+| W25 | Zwei geprüfte Installerstände | Erstinstallieren, aktualisieren, per Startmenü auf vorherigen Stand zurückgehen, erneut aktualisieren, über Windows deinstallieren | Richtige Version registriert, Rückfall und Entfernung funktionieren, Outlook und Originale unverändert; Windows-Apps-Eintrag passend | Offen |
+| W26 | Office-Bitness nach Installation bewusst gewechselt | Neues Setup versuchen, über Windows entfernen, mit neuer Bitness neu installieren | Kein doppeltes Add-in; kontrollierter Wechsel und Kaltstart ohne Office-Schutzumgehung | Offen |
+
+CI führt den Einzelinstallerbau und ZIP-/PE-/Hash-Kontrollen aus; ein grüner Lauf
+ist weder Authenticode-Signierung noch eine Installation im echten Outlook.
