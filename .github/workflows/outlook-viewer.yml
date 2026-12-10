@@ -72,3 +72,26 @@ jobs:
             candidate/viewer-*-setup.exe
             candidate/viewer-*-setup.exe.sha256
           if-no-files-found: error
+
+  candidate-defender:
+    # Hosted scan of artifacts, never installs/runs the candidate. A real Windows
+    # Outlook acceptance, including network checks, remains a separate release gate.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: [outlook-package, single-setup]
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: outlook-viewer-windows
+          path: native-build
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: outlook-viewer-single-setup
+          path: candidate
+      - name: Scan the exact candidate and extracted files with Microsoft Defender
+        shell: pwsh
+        run: ./outlook/classic/scripts/scan_candidate.ps1 -SetupDirectory candidate -PackageDirectory native-build

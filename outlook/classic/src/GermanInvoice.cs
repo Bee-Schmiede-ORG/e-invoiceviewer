@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Xml;
@@ -58,6 +59,22 @@ namespace EInvoiceViewer.OutlookClassic {
         }
         private static string UblParty(XmlNode root,XmlNamespaceManager n,string path) {
             return Value(root,n,path+"/cac:PartyLegalEntity/cbc:RegistrationName | "+path+"/cac:PartyName/cbc:Name");
+        }
+        internal static string[] ReadReportMetadata(XmlElement root) {
+            if(!IsSupported(root)) return new string[3];
+            var n=Names(root);
+            bool c=IsCii(root);
+            string d="rsm:ExchangedDocument/";
+            string number=Value(root,n,c ? d+"ram:ID" : "cbc:ID");
+            string seller=c ? Value(root,n,"rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty/ram:Name") :
+                UblParty(root,n,"cac:AccountingSupplierParty/cac:Party");
+            var dateNode=root.SelectSingleNode(c ? d+"ram:IssueDateTime/udt:DateTimeString" : "cbc:IssueDate",n);
+            string date=dateNode==null ? "" : dateNode.InnerText.Trim();
+            DateTime parsed;
+            if((!c || dateNode?.Attributes?["format"]?.Value=="102") &&
+               DateTime.TryParseExact(date,c?"yyyyMMdd":"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))
+                date=parsed.ToString("dd.MM.yyyy",CultureInfo.InvariantCulture);
+            return new[]{seller,number,date};
         }
         private static string Address(XmlNode root,XmlNamespaceManager n,string p,bool c) {
             string street=Value(root,n,p+(c ? "/ram:LineOne" : "/cbc:StreetName"));

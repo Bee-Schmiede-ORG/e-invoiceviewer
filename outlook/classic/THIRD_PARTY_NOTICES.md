@@ -33,3 +33,12 @@ Abhängigkeiten sind in `packages.lock.json` festgeschrieben. Quellen:
 [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0),
 [.NET-Bibliotheken](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT).
 Die zugehörigen Lizenztexte werden beim Paketbau mitgeliefert.
+
+## Bildvorschau von PDF-Seiten unter Windows
+
+Die lokale Rasterdarstellung verwendet die unter Windows vorhandene API
+[`Windows.Data.Pdf`](https://learn.microsoft.com/de-de/uwp/api/windows.data.pdf).
+Die API-Verträge aus dem offiziellen NuGet-Paket
+[Microsoft.Windows.SDK.Contracts 10.0.19041.1](https://www.nuget.org/packages/Microsoft.Windows.SDK.Contracts/10.0.19041.1)
+und dessen Runtime-Referenzen dienen der Kompilierung und sind in
+`packages.lock.json` festgehalten. Der Windows-PDF-Renderer wird nicht gebündelt.

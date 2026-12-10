@@ -7,7 +7,8 @@ namespace EInvoiceViewer.OutlookClassic {
     internal static class HybridCompare {
         internal const int MaxPages=12;
         private const int MaxText=24000;
-        internal static string ReadVisibleText(byte[] pdf) {
+        internal static string ReadVisibleText(byte[] pdf) { return BoundedPdfWorker.ReadVisibleText(pdf); }
+        internal static string ReadVisibleTextCore(byte[] pdf) {
             if(pdf==null || pdf.Length==0 || pdf.Length>20*1024*1024)
                 throw new InvalidDataException("PDF für den Vergleich fehlt oder ist zu groß.");
             var result=new StringBuilder();

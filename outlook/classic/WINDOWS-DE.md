@@ -8,7 +8,7 @@ durchführen. Dieses Programm archiviert nicht; Originalanhänge unverändert se
 1. Windows mit **Outlook Classic** (x86 oder x64), .NET Framework 4.8 und Microsoft
    Edge WebView2 Runtime. Neues Outlook, Web und ARM64-Outlook werden nicht
    unterstützt. Es werden keine Microsoft-Komponenten ungefragt nachinstalliert.
-2. Die einzelne Datei **viewer-1.1.0-setup.exe** und die zugehörige SHA-256-Prüfsumme
+2. Die einzelne Datei **viewer-1.1.1-setup.exe** und die zugehörige SHA-256-Prüfsumme
    aus vertrauenswürdiger Quelle beziehen. Der Prüfkandidat ist unsigniert.
    Die Prüfsumme ist kein Herausgebernachweis. Windows-/Office-Schutz nicht umgehen.
 3. Outlook schließen, Setup doppelklicken und dem deutschen Assistenten folgen.
@@ -20,14 +20,18 @@ durchführen. Dieses Programm archiviert nicht; Originalanhänge unverändert se
 ## Benutzen
 
 - XRechnung UBL/CII und verbreitete ZUGFeRD-/Factur-X-PDFs lokal anzeigen und drucken.
-  Bei hybriden Rechnungen werden strukturierte Daten angezeigt; PDF-Text mit
-  „PDF-Text gegenüberstellen“ vergleichen. Für Layout/Scans das PDF separat
-  nach Bestätigung öffnen. Keine automatische Aussage zur Übereinstimmung.
+  Bei hybriden Rechnungen „Original-PDF gegenüberstellen“ wählen. Links steht
+  das Original seitenweise als Bild (auch bei Scans ohne PDF-Text), rechts die
+  strukturierten Rechnungsdaten. „Zurück“ und „Weiter“ wechseln die PDF-Seite,
+  „Vorherige Rechnung“ und „Nächste Rechnung“ den Rechnungsanhang.
+  Keine automatische Aussage zur Übereinstimmung. Wenn die Bildvorschau nicht
+  möglich ist, lässt sich das Original nach Bestätigung separat öffnen.
 - „Original speichern“ speichert unveränderte Bytes der ausgewählten Rechnung.
   Bestehende Zieldateien werden nicht überschrieben; keine Archivierung.
 - „Rechnung prüfen“ ist eine **optionale** Offline-Regelprüfung; siehe
   [Validierung](VALIDIERUNG-DE.md). Ohne lokal eingerichtete Prüfwerkzeuge bleibt
   das Ergebnis „technisch nicht prüfbar“. Die Rechnungsanzeige funktioniert weiter.
+  Der Bericht zeigt die aus dem Rechnungs-XML entnommenen Basisinformationen und nur die vom Prüfwerkzeug gemeldeten Befunde. **Als PDF drucken …** verwendet ausschließlich **Microsoft Print to PDF**; Windows fragt nach dem Speicherort. Fehlt der PDF-Drucker, **Prüfbericht speichern …** für TXT nutzen. Der Viewer sendet keine Datei. Vor manueller Weitergabe den Inhalt auf vertrauliche Rechnungsdaten prüfen.
 - „Nach Updates suchen“ ruft nur öffentliche GitHub-Release-Metadaten ab.
   Hintergrundabfrage ist standardmäßig aus. Selbst herunterladen und bewusst
   installieren; kein automatischer Download oder Programmstart.
@@ -54,3 +58,28 @@ eine einzelne Setup-EXE und SHA-256. Der Installerbau benutzt vorab das geprüft
 Windows-ZIP und verifiziert die enthaltenen PE-Architekturen. Nur CI-Artefakt, kein
 GitHub Release, kein Auto-Merge. Auslieferungsfreigabe und Herausgebersignatur
 separat entscheiden; die native CI startet Outlook Classic nicht.
+
+## Prüfstatus und Prüfvermerk in Outlook
+
+Im Menüband **E-Rechnungen** zeigt Outlook den Status der ausgewählten Mail.
+„Gültig“ bedeutet ausschließlich, dass mindestens ein direkter Anhang dieses
+unveränderten Nachrichtenstands mit den eingerichteten Regeln erfolgreich
+geprüft wurde. Nur öffnen oder die Endung erkennen ist keine Validierung.
+Prüfung: **Rechnung anzeigen → Rechnung prüfen**; dort lässt sich der lokale
+Bericht lesen und speichern. Die Prüfung startet nicht automatisch. Das
+Menüband zeigt keine dauerhaft gespeicherten Prüfungen: lokaler Arbeitsspeicher
+für bis zu 30 Minuten, kein Upload und keine Änderung der Nachricht allein fürs
+Anzeigen. Bei fehlender eindeutiger Nachrichtenrevision bleibt der Status
+„noch nicht geprüft“ statt ein möglicherweise veraltetes Ergebnis anzuzeigen.
+
+Nur wenn für genau einen direkten Rechnungsanhang ein Ergebnis vorliegt,
+können Sie bewusst **Prüfvermerk in E-Mail schreiben** auswählen. Das ändert
+nach Bestätigung den gespeicherten Text einer gewöhnlichen, dafür
+bearbeitbaren, ungeschützten **Nur-Text-Mail**. Der bisherige Text und die
+Anhänge werden nicht absichtlich verändert; der Vermerk wird vorangestellt,
+nicht erneut hinzugefügt und nicht gesendet. Outlook kann die Mail mit dem
+Postfach synchronisieren. Bei HTML/RTF oder geschützten Nachrichten ist das
+Schreiben gesperrt. **Prüfvermerk kopieren** ist dann die Alternative (kein
+Bearbeiten der Originalmail). Der Vermerk ist kein Nachweis zur Echtheit,
+Zahlung oder rechtlichen Freigabe. Die Anzeige sitzt im Menüband, nicht im
+eingebauten Lesebereich direkt über dem Betreff.

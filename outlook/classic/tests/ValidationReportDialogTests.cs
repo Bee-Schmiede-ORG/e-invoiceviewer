@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Text;
+using System.Reflection;
+using System.Windows.Forms;
+using System.Xml;
+using EInvoiceViewer.OutlookClassic;
+
+internal static class ValidationReportDialogTests {
+    [STAThread] private static int Main() {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        try {
+            Test("Valid","Gültig nach geprüftem Profil");
+            Test("Invalid","Ungültig nach geprüftem Profil");
+            Test("Technical","Technisch nicht prüfbar");
+            Test("NotChecked","Nicht geprüft");
+            TestPagination();
+            Console.WriteLine("Validation dialog: four states, structured metadata, PDF pagination, read-only details and Close passed.");
+            return 0;
+        } catch(Exception error) {Console.Error.WriteLine(error);return 1;}
+    }
+
+    private static void Test(string state,string expectedStatus) {
+        const string file="Synthetische-Rechnung.xml", profile="Synthetisches Testprofil",
+            details="Synthetische Meldung für diesen Dialogtest.";
+        Assembly viewer=typeof(Invoice).Assembly;
+        const string ns="EInvoiceViewer.OutlookClassic.";
+        Type checkReport=viewer.GetType(ns+"CheckReport",true);
+        object status=Enum.Parse(viewer.GetType(ns+"CheckStatus",true),state);
+        object report=Activator.CreateInstance(checkReport,BindingFlags.Instance|BindingFlags.NonPublic,
+            null,new object[]{status,profile,details},null);
+        var doc=new XmlDocument {XmlResolver=null};
+        doc.LoadXml("<Invoice xmlns='urn:oasis:names:specification:ubl:schema:xsd:Invoice-2' "+
+            "xmlns:cbc='urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2' "+
+            "xmlns:cac='urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2'>"+
+            "<cbc:ID>TEST-001</cbc:ID><cbc:IssueDate>2026-01-02</cbc:IssueDate>"+
+            "<cac:AccountingSupplierParty><cac:Party><cac:PartyLegalEntity><cbc:RegistrationName>Testlieferant</cbc:RegistrationName>"+
+            "</cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty></Invoice>");
+        var invoice=new Invoice {Name=file,Document=doc};
+        MethodInfo show=viewer.GetType(ns+"ValidationReportDialog",true).GetMethod("Show",BindingFlags.Static|BindingFlags.NonPublic);
+
+        Exception problem=null;
+        using(var timer=new Timer {Interval=100}) {
+            timer.Tick+=delegate {
+                Form dialog=Application.OpenForms["Validierungsbericht"];
+                if(dialog==null) foreach(Form f in Application.OpenForms) if(f.Text=="Validierungsbericht") {dialog=f;break;}
+                if(dialog==null) return;
+                timer.Stop();
+                try {
+                    var all=new List<Control>();
+                    Collect(dialog,all);
+                    foreach(string expected in new[]{expectedStatus,file,profile,"XML-Rechnung (UBL)","OASIS UBL","Zeitpunkt","Prüfdetails","Basisinformationen","Testlieferant","TEST-001","02.01.2026"})
+                        if(!all.Exists(c=>c.Text==expected)) throw new InvalidOperationException("Missing: "+expected);
+                    if(!all.Exists(c=>c is TextBox && ((TextBox)c).ReadOnly && c.Text.StartsWith(details,StringComparison.Ordinal) && c.Height>0))
+                        throw new InvalidOperationException("Missing readable details.");
+                    if(!all.Exists(c=>c is Button && c.Text.StartsWith("Prüfbericht speichern",StringComparison.Ordinal)))
+                        throw new InvalidOperationException("Missing TXT export.");
+                    if(!all.Exists(c=>c is Button && c.Text.StartsWith("Als PDF drucken",StringComparison.Ordinal)))
+                        throw new InvalidOperationException("Missing PDF export.");
+                    var close=all.Find(c=>c is Button && c.Text=="Schließen") as Button;
+                    if(close==null) throw new InvalidOperationException("Missing Close button.");
+                    close.PerformClick();
+                } catch(Exception error) {problem=error;dialog.Close();}
+            };
+            timer.Start();
+            show.Invoke(null,new object[]{null,report,invoice});
+        }
+        if(problem!=null) throw problem;
+    }
+
+    private static void TestPagination() {
+        var draw=typeof(Invoice).Assembly.GetType("EInvoiceViewer.OutlookClassic.ValidationReportPrint",true)
+            .GetMethod("DrawPage",BindingFlags.Static|BindingFlags.NonPublic);
+        using(var surface=new Bitmap(800,1100))
+        using(var graphics=Graphics.FromImage(surface))
+        using(var font=new Font("Segoe UI",10))
+        using(var title=new Font("Segoe UI",15,FontStyle.Bold)) {
+            var builder=new StringBuilder("Basisinformationen\r\nPrüfergebnis\r\n");
+            for(int i=1;i<=180;i++) builder.Append("Synthetische Meldung ").Append(i).Append(": später prüfen – Testwort ✓.\r\n");
+            string body=builder.ToString();
+            int offset=0, pages=0;
+            while(offset<body.Length) {
+                int next=(int)draw.Invoke(null,new object[]{graphics,new Rectangle(40,40,520,710),title,font,body,offset,++pages});
+                if(next<=offset || next>body.Length || pages>20)
+                    throw new InvalidOperationException("The pagination did not advance correctly.");
+                offset=next;
+            }
+            if(pages<2 || offset!=body.Length) throw new InvalidOperationException("A long report did not use all required pages.");
+        }
+    }
+
+    private static void Collect(Control parent,List<Control> output) {
+        foreach(Control child in parent.Controls) {output.Add(child);Collect(child,output);}
+    }
+}

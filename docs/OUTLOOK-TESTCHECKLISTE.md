@@ -1,8 +1,10 @@
 # Praktische Abnahme: E-Rechnungsviewer für Outlook Classic
 
-**Manuelle Abnahme W01–W26: OFFEN / NICHT AUSGEFÜHRT.** Die automatisierten Windows-Nachweise unten sind getrennt und ersetzen keine Installation in Outlook Classic.
+**Manuelle Abnahme W01–W34: OFFEN / NICHT AUSGEFÜHRT.** Die automatisierten Windows-Nachweise unten sind getrennt und ersetzen keine Installation in Outlook Classic.
 
-Prüfpaket: [Einzelsetup 1.1.0 mit SHA-256](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48537100924/artifacts/16402105861) (`viewer-1.1.0-setup.exe` mit eigener `.exe.sha256`, unsigniert). [Deutsche Installations- und Bedienungsanleitung](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/blob/feat/issue-27-single-setup/outlook/classic/WINDOWS-DE.md). Für den Einzelinstaller gelten W23–W26; der ZIP-Pfad in W01 bleibt nur ein Entwicklungs-/Notfalltest.
+Kandidat 1.1.1: Einzelsetup und SHA-256 aus dem zugehörigen CI-Lauf verwenden. 1.1.0 dient als Ausgangspunkt für den Upgrade- und Rückfalltest.
+
+Vorheriges Prüfpaket: [Einzelsetup 1.1.0 mit SHA-256](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48537100924/artifacts/16402105861) (`viewer-1.1.0-setup.exe` mit eigener `.exe.sha256`, unsigniert). [Deutsche Installations- und Bedienungsanleitung](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/blob/feat/issue-27-single-setup/outlook/classic/WINDOWS-DE.md). Für den Einzelinstaller gelten W23–W26; der ZIP-Pfad in W01 bleibt nur ein Entwicklungs-/Notfalltest.
 
 Vor jedem Lauf Windows-Version, Outlook-Version/-Bitness, WebView2-Version, Paketversion, Commit und Prüfsumme notieren. Nur synthetische Belege und ein separates Testprofil nutzen. Bei Startfehler Add-in mit dem Setup entfernen, keine Office-Sperren umgehen, bereinigte Diagnose sichern. Freigabe und Release erst nach dokumentierter Abnahme.
 
@@ -59,17 +61,17 @@ Weitere ältere Outlook-Versionen nur als Best-effort mit tatsächlichem Nachwei
 
 | ID | Voraussetzungen | Durchführung | Erwartetes Ergebnis | Status |
 |---|---|---|---|---|
-| W19 | Hybridrechnungen mit gleichen und abweichenden Beträgen; ein PDF mit reinem Scan | PDF-Text gegenüberstellen, Beträge vergleichen, Rechnung wechseln, Hinweis beim Scan lesen und PDF separat öffnen | Beide Datenquellen eindeutig, kein Gleichheitsurteil, keine alte Vergleichsansicht. PDF-Text ohne Layout; externe Anzeige nur nach Bestätigung. | Offen |
+| W19 | Synthetische Hybridrechnungen mit gleichen und abweichenden Beträgen; ein PDF mit reinem Scan; ein mehrseitiges PDF; mehrere Rechnungen in derselben Mail | „Original-PDF gegenüberstellen“ öffnen, PDF-Seiten und Rechnungen mit den getrennten Pfeilaktionen wechseln; während eines Seitenwechsels eine andere Rechnung auswählen. PDF separat öffnen und Abbruch der Bestätigung prüfen. | Links Originallayout auch beim Scan, rechts strukturierte Daten; eindeutige Quellen und Seitenzahlen, nur die zur neuen Hybridrechnung gehörige erste Seite und keine automatische Gleichheitsbehauptung. Externe Anzeige nur nach Bestätigung. | Offen |
 | W20 | Mehrseitige Hybridrechnung, Offline-Modus, 125/150 % Anzeige | Vergleich ein-/ausblenden, Text scrollen, Druck auslösen, Original speichern und Hash vergleichen | Strukturansicht bleibt druckbar, Vergleich löst keine Netzverbindung aus, Originalbytefolge unverändert. Textgrenze wird angezeigt. | Offen |
 
-Die Textansicht führt keine PDF-Skripte oder Links aus; kein PDF-Plugin eingebettet. Für Layout, Scan oder vollständige Sichtprüfung das PDF bewusst separat öffnen. PdfPig bleibt ein Parser außerhalb des Outlook-Prozesses.
+Die Bildvorschau reicht ausschließlich Seitenbilder an die Benutzeroberfläche weiter. Windows-PDF-Rasterung arbeitet pro Seite im ressourcenbegrenzten Kindprozess; kein PDF-Plugin oder aktiver PDF-Inhalt in WebView2. Die manuelle Windows-/Outlook-Abnahme prüft das Verhalten einschließlich Offline-Betrieb und Fehlschlägen.
 
 ## Ergänzung #24 – lokale formale Validierung
 
 | ID | Voraussetzungen | Durchführung | Erwartetes Ergebnis | Status |
 |---|---|---|---|---|
 | W21 | Freigegebene lokale KoSIT-Pakete und Java; offizielle gültige UBL/CII und Ableitung ohne Käuferreferenz | Prüfen, Meldungen/Regel-ID vergleichen, Prüfbericht speichern, zwischen Rechnungen wechseln | Gültig/ungültig korrekt, Profil und Regel-ID sichtbar, neuer Beleg zunächst nicht geprüft, gespeichertes Original identisch | Offen |
-| W22 | Mustang-CLI; offizielle oder synthetische Hybridfälle, danach Java entfernen | PDF prüfen, Container und XML getrennt lesen; fehlenden Validator und Offline-Modus prüfen | Kein pauschales Gültigkeitsurteil für technisch nicht prüfbare Fälle. Kein Upload/Netz nötig; Anzeige bleibt nutzbar | Offen |
+| W22 | Synthetisches Hybrid-PDF mit und ohne installierte Java-Umgebung; freigegebener V1-Kandidat | „Rechnung prüfen“ klicken, dann Rechnung anzeigen, speichern und drucken | „Nicht geprüft“ für Hybrid, kein Mustang-Aufruf, Anzeige bleibt nutzbar | Offen |
 
 ## Ergänzung #27 – einzelner Setup-Freigabekandidat
 
@@ -82,3 +84,58 @@ Die Textansicht führt keine PDF-Skripte oder Links aus; kein PDF-Plugin eingebe
 
 CI führt den Einzelinstallerbau und ZIP-/PE-/Hash-Kontrollen aus; ein grüner Lauf
 ist weder Authenticode-Signierung noch eine Installation im echten Outlook.
+
+## Freigabeblocker #34 – Netzverkehr und Microsoft Defender
+
+Nur auf einer isolierten Windows-VM mit Outlook Classic und einem leeren Testprofil
+prüfen. Kein produktives Postfach, keine echten Rechnungen, keine Netzfreigaben
+oder Netzwerkdrucker mit Echtdaten. Defender, Firewall, SmartScreen und
+Office-Schutz nicht ausschalten. Für jeden Lauf Commit, CI-Artefakt, SHA-256,
+Windows-/Outlook-Build, Bitness und WebView2-Version notieren.
+
+| ID | Durchführung | Erwartetes Ergebnis | Status |
+|---|---|---|---|
+| W27 | Synthetisches mehrseitiges Hybrid-PDF und Hybrid-Scan öffnen. Original-PDF neben XML anzeigen, blättern und den Beleg wechseln. | Scan visuell lesbar, beide Quellen beschriftet, kein automatisches Gleichheitsurteil, keine alte PDF-Seite nach Belegwechsel. | Nicht geprüft |
+| W28 | Synthetischen XML-Beleg mit regelgerechtem und fehlerhaftem Beispiel prüfen. Dann lokales Prüfwerkzeug fehlen lassen. Bericht lesen, TXT speichern und PDF lokal über „Microsoft Print to PDF“ ausgeben. | Gültig, ungültig und technisch nicht prüfbar eindeutig; Export enthält Befund statt Freigabeversprechen; PDF zeigt alle Seiten und wird nicht automatisch gesendet. | Nicht geprüft |
+| W29 | Kontrolliert einen harmlosen Testworker an Timeout/Arbeitsgrenze bringen. Danach in Outlook Standardbeleg, Scan und normales PDF öffnen. | Verarbeitung endet, Outlook bleibt bedienbar, deutsche Meldung und keine temporären Reste; Standardfälle funktionieren weiter. | Nicht geprüft |
+| W30 | Phasen unten mit Prozess- und Netzwerkaufzeichnung durchführen. | Verbindungen ihren Prozessen und Auslösern zugeordnet. Unerwartete Ziele oder nicht einordenbare Verbindungen bleiben offen. | Nicht geprüft |
+| W31 | CI-Setup und natives ZIP anhand SHA-256 verifizieren. Setup und entpackte Komponenten auf dem Ziel-Windows mit aktiver Echtzeitüberwachung per Defender scannen. | Scanabschluss pro Verzeichnis und keine Erkennung belegt. Schutzkonfiguration unverändert. | Nicht geprüft |
+
+**Netzprüfung (W30):** Prozessstarts, TCP/UDP und DNS erfassen, z. B. mit
+[Microsoft Sysmon](https://learn.microsoft.com/de-de/sysinternals/downloads/sysmon)
+mit bereits für die Test-VM eingerichtetem Ereignisprotokoll (Ereignisse 1, 3,
+22). Nur bei Bedarf [Windows Pktmon](https://learn.microsoft.com/de-de/windows-server/administration/windows-commands/pktmon)
+für kurze Metadatenaufzeichnungen ergänzen. In jeder Phase Beginn und Ende in
+UTC markieren. Prozessbaum und Zeitstempel gemeinsam betrachten; Outlook,
+Viewer, PDF-Worker, WebView2, optional Java sowie bewusst gestartete Browser und
+PDF-Programme getrennt auswerten. Erst den Windows-Leerlauf und Outlook ohne
+Viewer als Vergleich messen, dann:
+
+1. Viewer mit synthetischem Hybrid-PDF und XRechnung starten, anzeigen,
+   blättern, lokal in eine Testdatei drucken und bytegetreu speichern.
+2. Dieselben Anzeigefunktionen offline wiederholen. Optionale lokale KoSIT-Abnahme
+   separat erfassen, falls die freigegebene Prüfwerkzeug-Version eingerichtet ist.
+3. Bewusst die Updateprüfung anklicken. Den Metadatenabruf und eine ggf.
+   bestätigte Browsernavigation auseinanderhalten. Externes PDF-Öffnen separat
+   nach Bestätigung mit einem synthetischen Testdokument erfassen.
+
+Für Verbindungen Zielname/IP/Port, Protokoll, Prozess und Auslöser festhalten.
+Eine Microsoft-IP ist kein Beweis für Diagnosedaten oder für eine
+Rechnungsübertragung. Eine verschlüsselte Verbindung ohne Inhaltseinblick als
+solche dokumentieren. Keine Rohprotokolle aus produktiven Profilen veröffentlichen.
+
+**Defender (W31):** `outlook/classic/scripts/scan_candidate.ps1` prüft die
+SHA-256-Dateien und scannt Setup, entpacktes Setup und natives Paket. 7-Zip
+muss als vertrauenswürdiges Testwerkzeug vorhanden sein. Kandidat wird dabei
+nicht ausgeführt. Scanabschluss, Engine-/Signaturversion und Status des
+Echtzeitschutzes festhalten. Hosted Windows-CI mit vorgefundenem deaktivierten
+Echtzeitschutz ersetzt W31 nicht. Aus dem Scan folgt keine Aussage über beliebige
+künftige Mailanhänge.
+
+## Status an der Outlook-Mail und Prüfvermerk
+
+| ID | Voraussetzungen und Durchführung | Erwartetes Ergebnis | Status |
+|---|---|---|---|
+| W32 | Synthetische E-Mails mit 0, 1 und mehreren Anhängen, gültigem und ungültigem XML sowie deaktivierter/nicht eingerichteter Validierung; Auswahl in Haupt- und Nachrichtenfenster wechseln | Gültig erst nach Regelergebnis für die konkrete Rechnung; „nicht geprüft“ und „technisch nicht prüfbar“ unterscheiden; kein Ergebnis einer anderen Mail übernehmen. | Nicht geprüft |
+| W33 | In einer einfachen Testmail einen Prüfvermerk zuerst abbrechen und dann bestätigen; erneut versuchen, Mail danach ändern und zwischen Mails wechseln. Mit HTML-, RTF-, geschützter und S/MIME-Mail sowie schreibgeschütztem Speicher wiederholen. | Keine automatische Mailänderung oder Versand; nach Bestätigung höchstens ein Vermerk in einem unterstützten Mailtyp, ursprünglicher Text und Anhänge unverändert; nicht unterstützte oder inzwischen geänderte Mail nicht umschreiben, nur Kopieren anbieten. | Nicht geprüft |
+| W34 | Zwischen mehreren Rechnungen wechseln, darunter zwei PDFs mit mehreren Seiten; ein Scan und eine XRechnung ohne PDF | Rechnungs- und Seitennavigation sind unterscheidbar. Beim Wechsel kein Bild/Prüfstatus des vorherigen Belegs; XRechnung bleibt als formatierte Übersicht lesbar. | Nicht geprüft |

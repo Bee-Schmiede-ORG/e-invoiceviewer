@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import struct
 import urllib.request
 import zipfile
@@ -59,7 +60,7 @@ with zipfile.ZipFile(package) as archive:
         for name in ("Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll"):
             shutil.copyfile(sdk / name, folder / name)
         (folder / "WebView2Loader.dll").write_bytes(archive.read("runtimes/win-" + arch + "/native/WebView2Loader.dll"))
-        compile_file(folder / "EInvoiceViewer.Outlook.dll", ["Addin.cs", "BridgeSupport.cs", "ProductInfo.cs"], "library", "anycpu", viewer=False)
+        compile_file(folder / "EInvoiceViewer.Outlook.dll", ["Addin.cs", "BridgeSupport.cs", "OutlookCheckStatus.cs", "ProductInfo.cs"], "library", "anycpu", viewer=False)
         viewer_output = cache / ("viewer-" + arch)
         subprocess.run(["dotnet", "build", str(viewer_project), "--no-restore", "-p:RuntimeIdentifier=", "-c", "Release", "-o", str(viewer_output),
                         "-p:WebViewSdk=" + str(sdk), "-p:PlatformTarget=" + arch, "-p:Version=" + version,
@@ -88,8 +89,27 @@ with zipfile.ZipFile(package) as archive:
                         "/out:" + str(collection_test), "/reference:" + str(folder / "EInvoiceViewer.Outlook.dll"),
                         str(project / "tests/AttachmentCollectionTests.cs")], check=True)
         subprocess.run([str(collection_test)], check=True, timeout=30)
+        status_test = cache / ("OutlookCheckStatusTests-" + arch + ".exe")
+        subprocess.run([str(compiler), "/nologo", "/codepage:65001", "/target:exe", "/platform:" + arch,
+                        "/out:" + str(status_test), "/reference:System.Core.dll", "/reference:System.Web.Extensions.dll",
+                        str(project / "src/OutlookCheckStatus.cs"), str(project / "src/BridgeSupport.cs"),
+                        str(project / "src/ProductInfo.cs"), str(project / "tests/OutlookCheckStatusTests.cs")], check=True)
+        subprocess.run([str(status_test)], check=True, timeout=30)
         subprocess.run([str(folder / "OutlookPreview.exe"), "--startup-test"], check=True, timeout=30)
         print(arch + ": native WinForms startup passed")
+        subprocess.run([sys.executable, str(project / "scripts/test_pdf_raster.py"), str(folder / "OutlookPreview.exe")],
+                       check=True, timeout=60)
+        worker_test = cache / ("BoundedPdfWorkerTests-" + arch + ".exe")
+        subprocess.run([str(compiler), "/nologo", "/codepage:65001", "/target:exe", "/platform:" + arch,
+                        "/out:" + str(worker_test), str(project / "tests/BoundedPdfWorkerTests.cs")], check=True)
+        subprocess.run([str(worker_test), str(folder / "OutlookPreview.exe")], check=True, timeout=30)
+        report_test = folder / "ValidationReportDialogTests.exe"
+        subprocess.run([str(compiler), "/nologo", "/codepage:65001", "/target:exe", "/platform:" + arch,
+                        "/out:" + str(report_test), "/reference:System.Xml.dll", "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll",
+                        "/reference:" + str(folder / "OutlookPreview.exe"),
+                        str(project / "tests/ValidationReportDialogTests.cs")], check=True)
+        subprocess.run([str(report_test)], check=True, timeout=30)
+        report_test.unlink()
         (folder / "shared/assets").mkdir(parents=True,exist_ok=True)
         (folder / "licenses").mkdir(exist_ok=True)
         shutil.copyfile(root / "shared/assets/assofattura.xsl", folder / "shared/assets/assofattura.xsl")

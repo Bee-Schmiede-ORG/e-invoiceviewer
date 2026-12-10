@@ -39,7 +39,7 @@ internal static class AttachmentCollectionTests {
         try {
             List<InvoiceJobAttachment> attachments=new List<InvoiceJobAttachment>();
             List<string> failures=new List<string>();
-            object[] args={mail,folder,false,false,0,200,64L*1024*1024,attachments,failures};
+            object[] args={mail,folder,false,false,0,200,64L*1024*1024,attachments,failures,null};
             typeof(Addin).GetMethod("Collect",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(addin,args);
             Check(failures.Count==0,"attachment collection failure");
             // Validate the very same exchange files consumed by the preview.
