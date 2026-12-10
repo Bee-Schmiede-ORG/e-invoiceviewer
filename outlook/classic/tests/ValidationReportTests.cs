@@ -76,9 +76,62 @@ internal static class ValidationReportTests {
             throw new Exception("Never invent findings for missing tools.");
         Console.WriteLine("3 report CSV checks passed (structured findings, escaping, no false findings).");
     }
+    private static void TestOverview() {
+        var validXml=new CheckReport(CheckStatus.Valid,InvoiceValidation.KositProfile,"Keine Meldungen.").WithCounts(0,0,0);
+        var validAreas=ValidationOverview.Create(validXml,false);
+        if(validAreas.Count!=5 ||
+           validAreas[0].Status!=ValidationAreaStatus.Passed ||
+           validAreas[1].Status!=ValidationAreaStatus.Passed ||
+           validAreas[2].Status!=ValidationAreaStatus.Passed ||
+           validAreas[3].Status!=ValidationAreaStatus.NotApplicable ||
+           validAreas[4].Status!=ValidationAreaStatus.NotApplicable)
+            throw new Exception("Unexpected overview for valid XML invoice.");
+
+        var findings=new[] {
+            new ValidationFinding("cvc-complex-type.2.4.a","error","XSD-Fehler","/Invoice[1]","XML-Regeln"),
+            new ValidationFinding("BR-CO-16","error","Summenfehler","/Invoice[1]","XML-Regeln"),
+            new ValidationFinding("BR-DE-15","warning","Warnung","/Invoice[1]","XML-Regeln")
+        };
+        var invalidXml=new CheckReport(CheckStatus.Invalid,InvoiceValidation.KositProfile,"Fehler",null,findings,false).WithCounts(2,1,0);
+        var invalidAreas=ValidationOverview.Create(invalidXml,false);
+        int sumErr=0, sumWarn=0, sumHint=0;
+        foreach(var a in invalidAreas) {sumErr+=a.Errors;sumWarn+=a.Warnings;sumHint+=a.Hints;}
+        if(sumErr!=2 || sumWarn!=1 || sumHint!=0 ||
+           invalidAreas[0].Status!=ValidationAreaStatus.Failed ||
+           invalidAreas[1].Status!=ValidationAreaStatus.Failed ||
+           invalidAreas[2].Status!=ValidationAreaStatus.Warnings)
+            throw new Exception("Overview double-counted or misclassified findings.");
+
+        var techXml=new CheckReport(CheckStatus.Technical,InvoiceValidation.KositProfile,"Java fehlt.");
+        foreach(var a in ValidationOverview.Create(techXml,false))
+            if(a.Status==ValidationAreaStatus.Passed)
+                throw new Exception("Technical report must never show a green area.");
+
+        var containerFail=new CheckReport(CheckStatus.Invalid,"ZUGFeRD / Factur-X","Container ungültig.")
+            .WithContainerStatus(CheckStatus.Invalid)
+            .WithRawReport("verapdf-report.xml",Encoding.UTF8.GetBytes("<report/>"));
+        var cfAreas=ValidationOverview.Create(containerFail,true);
+        if(cfAreas[0].Status!=ValidationAreaStatus.NotChecked ||
+           cfAreas[3].Status!=ValidationAreaStatus.Failed ||
+           cfAreas[4].Status!=ValidationAreaStatus.Failed ||
+           containerFail.RawReports.Count!=1)
+            throw new Exception("Hybrid container failure must not mark XML as checked or passed.");
+
+        var minimumValid=new CheckReport(CheckStatus.Valid,"FeRD ZUGFeRD 2.5.2 / Factur-X 1.09.2 · MINIMUM","OK")
+            .WithContainerStatus(CheckStatus.Valid);
+        var minAreas=ValidationOverview.Create(minimumValid,true);
+        if(minAreas[1].Status!=ValidationAreaStatus.NotApplicable ||
+           minAreas[2].Status!=ValidationAreaStatus.Passed ||
+           minAreas[3].Status!=ValidationAreaStatus.Passed)
+            throw new Exception("Restricted ZUGFeRD profile must mark EN 16931 as not applicable.");
+
+        Console.WriteLine("5 validation overview checks passed (valid, no double counting, no false green, container fail, restricted profile).");
+    }
+
     internal static void Run(string[] args) {
         TestRules();
         TestCsv();
+        TestOverview();
         const string malwareNotice="Auch eine erfolgreiche E-Rechnungsvalidierung ersetzt keine Prüfung auf Schadsoftware (Virenscan).";
         foreach(CheckStatus status in Enum.GetValues(typeof(CheckStatus))) {
             var report=new CheckReport(status,"Testprofil","Synthetische Prüfung");

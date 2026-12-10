@@ -16,11 +16,42 @@ namespace EInvoiceViewer.OutlookClassic {
         internal readonly string Counts;
         internal readonly IList<ValidationFinding> Findings;
         internal readonly bool FindingsTruncated;
+        internal readonly int ErrorCount, WarningCount, HintCount;
+        internal readonly CheckStatus? ContainerStatus;
+        internal readonly IList<KeyValuePair<string,byte[]>> RawReports;
         internal CheckReport(CheckStatus status,string profile,string details) : this(status,profile,details,null) {}
-        internal CheckReport(CheckStatus status,string profile,string details,string counts,IList<ValidationFinding> findings=null,bool findingsTruncated=false) {
+        internal CheckReport(CheckStatus status,string profile,string details,string counts,IList<ValidationFinding> findings=null,bool findingsTruncated=false)
+            : this(status,profile,details,counts,findings,findingsTruncated,null,null,null,null) {}
+        private CheckReport(CheckStatus status,string profile,string details,string counts,IList<ValidationFinding> findings,bool findingsTruncated,
+            int? errors,int? warnings,int? hints,CheckStatus? containerStatus,IList<KeyValuePair<string,byte[]>> rawReports=null) {
             Status=status;Profile=profile;Details=details;Counts=counts;
             Findings=new List<ValidationFinding>(findings??new ValidationFinding[0]).AsReadOnly();
             FindingsTruncated=findingsTruncated;
+            ContainerStatus=containerStatus;
+            RawReports=new List<KeyValuePair<string,byte[]>>(rawReports??new KeyValuePair<string,byte[]>[0]).AsReadOnly();
+            if(errors.HasValue && warnings.HasValue && hints.HasValue) {
+                ErrorCount=errors.Value;WarningCount=warnings.Value;HintCount=hints.Value;
+            } else {
+                foreach(var f in Findings) {
+                    switch(f.GermanLevel) {
+                        case "Fehler": ErrorCount++;break;
+                        case "Warnung": WarningCount++;break;
+                        default: HintCount++;break;
+                    }
+                }
+            }
+        }
+        internal CheckReport WithCounts(int errors,int warnings,int hints) {
+            return new CheckReport(Status,Profile,Details,Counts,Findings,FindingsTruncated,errors,warnings,hints,ContainerStatus,RawReports);
+        }
+        internal CheckReport WithContainerStatus(CheckStatus containerStatus) {
+            return new CheckReport(Status,Profile,Details,Counts,Findings,FindingsTruncated,ErrorCount,WarningCount,HintCount,containerStatus,RawReports);
+        }
+        internal CheckReport WithRawReport(string fileName,byte[] bytes) {
+            if(String.IsNullOrWhiteSpace(fileName) || bytes==null || bytes.Length==0) return this;
+            var next=new List<KeyValuePair<string,byte[]>>(RawReports);
+            next.Add(new KeyValuePair<string,byte[]>(fileName,bytes));
+            return new CheckReport(Status,Profile,Details,Counts,Findings,FindingsTruncated,ErrorCount,WarningCount,HintCount,ContainerStatus,next);
         }
         internal string Summary {
             get {
@@ -30,6 +61,11 @@ namespace EInvoiceViewer.OutlookClassic {
                     case CheckStatus.Technical: return "Technisch nicht prüfbar";
                     default: return "Nicht geprüft";
                 }
+            }
+        }
+        internal string SummaryWithCounts {
+            get {
+                return Summary+" · "+ErrorCount+" Fehler · "+WarningCount+" Warnungen · "+HintCount+" Hinweise";
             }
         }
         internal string NextStep {
@@ -139,7 +175,8 @@ namespace EInvoiceViewer.OutlookClassic {
                 "Meldungen des Prüfwerkzeugs: "+errorCount+" Fehler · "+warningCount+" Warnungen · "+hintCount+" Hinweise";
             CheckStatus status=result=="valid"?CheckStatus.Valid:(result=="invalid"?CheckStatus.Invalid:CheckStatus.Technical);
             if(detail.Length==0) detail.Append(status==CheckStatus.Technical ? "Kein eindeutiges offizielles Prüfergebnis bzw. kein passendes Szenario." : "Der Bericht enthält keine zusätzlichen Meldungen.");
-            return new CheckReport(status,profile,detail.ToString(),counts,findings,findingsTruncated);
+            return new CheckReport(status,profile,detail.ToString(),counts,findings,findingsTruncated)
+                .WithCounts(errorCount,warningCount,hintCount);
         }
         private static string OneLine(string text,int limit) {
             text=text.Replace('\r',' ').Replace('\n',' ').Trim();
@@ -203,7 +240,9 @@ namespace EInvoiceViewer.OutlookClassic {
                     string report=Path.Combine(temp,"rechnung-report.xml");
                     if(!File.Exists(report) || new FileInfo(report).Length>ReportLimit)
                         return new CheckReport(CheckStatus.Technical,profile,"Kein vollständiger Prüfbericht erhalten.");
-                    using(var source=File.OpenRead(report)) return Interpret(ReadSafe(source),false);
+                    byte[] rawReport=File.ReadAllBytes(report);
+                    using(var source=new MemoryStream(rawReport))
+                        return Interpret(ReadSafe(source),false).WithRawReport("kosit-report.xml",rawReport);
                 }
             } catch(Exception error) {
                 Diagnostics.Write("local validation failed",error);

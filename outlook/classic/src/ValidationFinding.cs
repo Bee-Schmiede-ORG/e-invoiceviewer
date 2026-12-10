@@ -39,6 +39,104 @@ namespace EInvoiceViewer.OutlookClassic {
         }
     }
 
+    internal enum ValidationAreaStatus { Passed, Failed, Warnings, NotChecked, NotApplicable }
+
+    internal sealed class ValidationAreaSummary {
+        internal readonly string Name;
+        internal ValidationAreaStatus Status;
+        internal int Errors,Warnings,Hints;
+        internal ValidationAreaSummary(string name,ValidationAreaStatus status) {Name=name;Status=status;}
+        internal string StatusText {
+            get {
+                switch(Status) {
+                    case ValidationAreaStatus.Passed: return "Bestanden";
+                    case ValidationAreaStatus.Failed: return "Fehlgeschlagen";
+                    case ValidationAreaStatus.Warnings: return "Warnungen";
+                    case ValidationAreaStatus.NotApplicable: return "Nicht zutreffend";
+                    default: return "Nicht geprüft / technisch unvollständig";
+                }
+            }
+        }
+    }
+
+    internal static class ValidationOverview {
+        internal const string AreaXsd="XML / XSD-Schema";
+        internal const string AreaEn16931="EN 16931 (Geschäftsregeln)";
+        internal const string AreaXRechnung="XRechnung-Zusatzregeln";
+        internal const string AreaHybridProfile="ZUGFeRD-/Factur-X-Profilregeln";
+        internal const string AreaPdfA="PDF/A-Konformität";
+        internal const string AreaHybridContainer="Hybridcontainer / Einbettung / Metadaten";
+
+        internal static string AreaForFinding(ValidationFinding finding,bool isHybrid,bool isRestrictedHybrid) {
+            if(finding==null) return isHybrid ? AreaHybridProfile : AreaXRechnung;
+            string code=finding.Rule??"";
+            if(code.StartsWith("cvc-",StringComparison.Ordinal) || code.StartsWith("XSD",StringComparison.OrdinalIgnoreCase))
+                return AreaXsd;
+            if(isHybrid) {
+                if(String.Equals(finding.Scope,"PDF/A-/Hybridcontainer",StringComparison.Ordinal))
+                    return code.IndexOf("XMP",StringComparison.OrdinalIgnoreCase)>=0 ? AreaHybridContainer : AreaPdfA;
+                if(!isRestrictedHybrid && (code.StartsWith("BR-",StringComparison.Ordinal) || code.StartsWith("PEPPOL-",StringComparison.Ordinal)))
+                    return AreaEn16931;
+                return AreaHybridProfile;
+            }
+            if(code.StartsWith("BR-DE",StringComparison.Ordinal)) return AreaXRechnung;
+            if(code.StartsWith("BR-",StringComparison.Ordinal)) return AreaEn16931;
+            return AreaXRechnung;
+        }
+
+        internal static List<ValidationAreaSummary> Create(CheckReport report,bool isHybrid) {
+            bool isRestricted=isHybrid && HybridXmlResult.IsRestrictedReport(report);
+            var list=new List<ValidationAreaSummary> {
+                new ValidationAreaSummary(AreaXsd,ValidationAreaStatus.NotChecked),
+                new ValidationAreaSummary(AreaEn16931,isRestricted ? ValidationAreaStatus.NotApplicable : ValidationAreaStatus.NotChecked),
+                new ValidationAreaSummary(isHybrid ? AreaHybridProfile : AreaXRechnung,ValidationAreaStatus.NotChecked),
+                new ValidationAreaSummary(AreaPdfA,isHybrid ? ValidationAreaStatus.NotChecked : ValidationAreaStatus.NotApplicable),
+                new ValidationAreaSummary(AreaHybridContainer,isHybrid ? ValidationAreaStatus.NotChecked : ValidationAreaStatus.NotApplicable)
+            };
+            var byName=new Dictionary<string,ValidationAreaSummary>(StringComparer.Ordinal);
+            foreach(var item in list) byName[item.Name]=item;
+
+            if(report!=null) {
+                foreach(var finding in report.Findings) {
+                    string areaName=AreaForFinding(finding,isHybrid,isRestricted);
+                    ValidationAreaSummary area;
+                    if(!byName.TryGetValue(areaName,out area)) continue;
+                    switch(finding.GermanLevel) {
+                        case "Fehler": area.Errors++;break;
+                        case "Warnung": area.Warnings++;break;
+                        default: area.Hints++;break;
+                    }
+                }
+                bool xmlNotRun=report.Status==CheckStatus.NotChecked || report.Status==CheckStatus.Technical ||
+                    (isHybrid && report.ContainerStatus.HasValue && report.ContainerStatus.Value!=CheckStatus.Valid);
+                foreach(var area in list) {
+                    if(area.Status==ValidationAreaStatus.NotApplicable) continue;
+                    bool isContainerArea=area.Name==AreaPdfA || area.Name==AreaHybridContainer;
+                    if(isContainerArea) {
+                        if(report.Status==CheckStatus.NotChecked) {area.Status=ValidationAreaStatus.NotChecked;continue;}
+                        if(report.ContainerStatus.HasValue) {
+                            var cs=report.ContainerStatus.Value;
+                            if(cs==CheckStatus.Valid) area.Status=area.Errors>0 ? ValidationAreaStatus.Failed : (area.Warnings>0 ? ValidationAreaStatus.Warnings : ValidationAreaStatus.Passed);
+                            else if(cs==CheckStatus.Invalid) area.Status=ValidationAreaStatus.Failed;
+                            else area.Status=ValidationAreaStatus.NotChecked;
+                            continue;
+                        }
+                        if(report.Status==CheckStatus.Technical) {area.Status=ValidationAreaStatus.NotChecked;continue;}
+                        if(report.Status==CheckStatus.Invalid && area.Errors==0) {area.Status=report.ErrorCount==0 ? ValidationAreaStatus.Failed : ValidationAreaStatus.NotChecked;continue;}
+                    } else if(xmlNotRun) {
+                        area.Status=ValidationAreaStatus.NotChecked;
+                        continue;
+                    }
+                    if(area.Errors>0) area.Status=ValidationAreaStatus.Failed;
+                    else if(area.Warnings>0) area.Status=ValidationAreaStatus.Warnings;
+                    else if(report.Status==CheckStatus.Invalid && report.ErrorCount==0) area.Status=ValidationAreaStatus.Failed;
+                    else area.Status=ValidationAreaStatus.Passed;
+                }
+            }
+            return list;
+        }
+    }
+
     internal sealed class ValidationGroup {
         internal readonly string Name;
         internal int Errors,Warnings,Other;

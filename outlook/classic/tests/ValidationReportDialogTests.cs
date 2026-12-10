@@ -48,7 +48,7 @@ internal static class ValidationReportDialogTests {
             "<cbc:ID>TEST-001</cbc:ID><cbc:IssueDate>2026-01-02</cbc:IssueDate>"+
             "<cac:AccountingSupplierParty><cac:Party><cac:PartyLegalEntity><cbc:RegistrationName>Testlieferant</cbc:RegistrationName>"+
             "</cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty></Invoice>");
-        var invoice=new Invoice {Name=file,Document=doc};
+        var invoice=new Invoice {Name=file,Document=doc,OriginalBytes=Encoding.UTF8.GetBytes("<Invoice/>")};
         MethodInfo show=viewer.GetType(ns+"ValidationReportDialog",true).GetMethod("Show",BindingFlags.Static|BindingFlags.NonPublic);
 
         Exception problem=null;
@@ -61,23 +61,50 @@ internal static class ValidationReportDialogTests {
                 try {
                     var all=new List<Control>();
                     Collect(dialog,all);
-                    foreach(string expected in new[]{expectedStatus,file,profile,"XML-Rechnung (UBL)","OASIS UBL","Zeitpunkt","Prüfdetails","Basisinformationen","Testlieferant","TEST-001","02.01.2026"})
+                    if(!all.Exists(c=>c.Text.StartsWith(expectedStatus,StringComparison.Ordinal)))
+                        throw new InvalidOperationException("Missing status: "+expectedStatus);
+                    foreach(string expected in new[]{file,profile,"XML-Rechnung (UBL)","OASIS UBL","Zeitpunkt","SHA-256 (Original)","PDF/XML-Abgleich","Prüfdetails","Basisinformationen","Prüfübersicht","Testlieferant","TEST-001","02.01.2026"})
                         if(!all.Exists(c=>c.Text==expected)) throw new InvalidOperationException("Missing: "+expected);
                     if(!all.Exists(c=>c is TextBox && ((TextBox)c).ReadOnly && c.Text.StartsWith(details,StringComparison.Ordinal) && c.Height>0))
                         throw new InvalidOperationException("Missing readable details.");
                     if(!all.Exists(c=>c is Button && c.Text.StartsWith("Prüfbericht speichern",StringComparison.Ordinal)))
                         throw new InvalidOperationException("Missing TXT export.");
+                    if(!all.Exists(c=>c is Button && c.Text.StartsWith("Als PDF speichern",StringComparison.Ordinal)))
+                        throw new InvalidOperationException("Missing direct PDF export.");
                     if(!all.Exists(c=>c is Button && c.Text.StartsWith("Als PDF drucken",StringComparison.Ordinal)))
-                        throw new InvalidOperationException("Missing PDF export.");
+                        throw new InvalidOperationException("Missing PDF print.");
+                    if(!all.Exists(c=>c is Button && c.Text.StartsWith("Validator-XML speichern",StringComparison.Ordinal)))
+                        throw new InvalidOperationException("Missing raw validator XML export.");
                     if(!all.Exists(c=>c is Button && c.Text.StartsWith("Befunde als CSV",StringComparison.Ordinal)))
                         throw new InvalidOperationException("Missing CSV export.");
-                    var grid=all.Find(c=>c is DataGridView && c.AccessibleName=="Befunde nach Regelgruppe") as DataGridView;
+                    var grid=all.Find(c=>c is DataGridView && c.AccessibleName=="Prüfübersicht") as DataGridView;
+                    if(grid==null || grid.Rows.Count!=5)
+                        throw new InvalidOperationException("Prüfübersicht must list all 5 check areas.");
                     if(state=="Invalid") {
-                        if(grid==null || grid.Rows.Count!=1 || !grid.Rows[0].Cells[0].Value.ToString().Contains("BR-CO") ||
-                           (int)grid.Rows[0].Cells[1].Value!=1 || (int)grid.Rows[0].Cells[2].Value!=1 ||
-                           (int)grid.Rows[0].Cells[3].Value!=0)
-                            throw new InvalidOperationException("The read-only rule group table must count actual outcomes.");
-                    } else if(grid!=null) throw new InvalidOperationException("No fabricated result groups if no findings exist.");
+                        if(!grid.Rows[1].Cells[0].Value.ToString().Contains("EN 16931") ||
+                           grid.Rows[1].Cells[1].Value.ToString()!="Fehlgeschlagen" ||
+                           (int)grid.Rows[1].Cells[2].Value!=1 || (int)grid.Rows[1].Cells[3].Value!=1 ||
+                           (int)grid.Rows[1].Cells[4].Value!=0)
+                            throw new InvalidOperationException("The read-only overview table must count actual outcomes.");
+                        var detailsGrid=all.Find(c=>c is DataGridView && c.AccessibleName=="Detailbefunde") as DataGridView;
+                        var filter=all.Find(c=>c is ComboBox && c.AccessibleName=="Schweregradfilter") as ComboBox;
+                        if(detailsGrid==null || filter==null || detailsGrid.Rows.Count!=2)
+                            throw new InvalidOperationException("Missing Detailbefunde grid or severity filter.");
+                        filter.SelectedItem="Fehler";
+                        if(detailsGrid.Rows.Count!=1 || detailsGrid.Rows[0].Cells[0].Value.ToString()!="Fehler")
+                            throw new InvalidOperationException("Severity filter did not filter to errors.");
+                        filter.SelectedItem="Warnungen";
+                        if(detailsGrid.Rows.Count!=1 || detailsGrid.Rows[0].Cells[0].Value.ToString()!="Warnung")
+                            throw new InvalidOperationException("Severity filter did not filter to warnings.");
+                        filter.SelectedItem="Alle";
+                    } else if(state=="Technical" || state=="NotChecked") {
+                        if(grid.Rows[0].Cells[1].Value.ToString()!="Nicht geprüft / technisch unvollständig" ||
+                           grid.Rows[3].Cells[1].Value.ToString()!="Nicht zutreffend")
+                            throw new InvalidOperationException("Technical/NotChecked must not show false green.");
+                    } else if(grid.Rows[0].Cells[1].Value.ToString()!="Bestanden" ||
+                              grid.Rows[3].Cells[1].Value.ToString()!="Nicht zutreffend") {
+                        throw new InvalidOperationException("Valid XML overview mismatch.");
+                    }
                     if(!all.Exists(c=>c is Label && c.Text.Contains("ersetzt keine Prüfung auf Schadsoftware (Virenscan)")))
                         throw new InvalidOperationException("The on-screen report must clarify the scope of validation.");
                     var close=all.Find(c=>c is Button && c.Text=="Schließen") as Button;

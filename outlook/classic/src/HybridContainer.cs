@@ -9,10 +9,10 @@ using System.Xml;
 namespace EInvoiceViewer.OutlookClassic {
     internal sealed class HybridContainerResult {
         internal readonly CheckStatus Status;
-        internal readonly byte[] Xml;
+        internal readonly byte[] Xml,VeraReportXml;
         internal readonly string Profile,Flavour,Details;
-        internal HybridContainerResult(CheckStatus status,byte[] xml,string profile,string flavour,string details) {
-            Status=status; Xml=xml; Profile=profile; Flavour=flavour; Details=details;
+        internal HybridContainerResult(CheckStatus status,byte[] xml,string profile,string flavour,string details,byte[] veraReportXml=null) {
+            Status=status; Xml=xml; Profile=profile; Flavour=flavour; Details=details; VeraReportXml=veraReportXml;
         }
     }
 
@@ -63,8 +63,10 @@ namespace EInvoiceViewer.OutlookClassic {
                 int exit=runJava(java,args,work,out string stdout,out string stderr);
                 string detail;
                 var status=ReadVeraReport(stdout,exit,flavour,out detail);
+                byte[] veraBytes=(status==CheckStatus.Valid || status==CheckStatus.Invalid) && !String.IsNullOrEmpty(stdout)
+                    ? Encoding.UTF8.GetBytes(stdout) : null;
                 return new HybridContainerResult(status,status==CheckStatus.Valid ? File.ReadAllBytes(infoXml.FullName) : null,
-                    profile,flavour,detail);
+                    profile,flavour,detail,veraBytes);
             } catch(Exception error) {
                 Diagnostics.Write("local hybrid container check incomplete",error);
                 return Technical("Die lokale PDF/A-/Containerprüfung konnte nicht abgeschlossen werden. " +

@@ -66,7 +66,8 @@ namespace EInvoiceViewer.OutlookClassic {
             if(truncated) details.Append("\r\n[Weitere Befunde gekürzt.]");
             string counts="Meldungen der XML-Prüfung: "+errorCount+" Fehler · "+warningCount+" Warnungen · "+infoCount+" Hinweise";
             return new CheckReport(outcome=="valid"?CheckStatus.Valid:CheckStatus.Invalid,
-                Edition+" · "+expectedProfile,details.ToString(),counts,list,truncated);
+                Edition+" · "+expectedProfile,details.ToString(),counts,list,truncated)
+                .WithCounts(errorCount,warningCount,infoCount);
         }
     }
 }

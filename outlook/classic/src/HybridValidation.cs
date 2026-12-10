@@ -19,19 +19,28 @@ namespace EInvoiceViewer.OutlookClassic {
                 var container=HybridContainer.Check(originalPdf,BoundedPdfWorker.RunJava);
                 if(container.Status!=CheckStatus.Valid) {
                     var scope=container.Status==CheckStatus.Invalid ? CheckStatus.Invalid : CheckStatus.Technical;
-                    return new CheckReport(scope,Profile,"Hybridcontainer: "+container.Details+"\r\nXML-Regelprüfung nicht als Gesamturteil übernommen.");
+                    return new CheckReport(scope,Profile,"Hybridcontainer: "+container.Details+"\r\nXML-Regelprüfung nicht als Gesamturteil übernommen.")
+                        .WithContainerStatus(container.Status)
+                        .WithRawReport("verapdf-report.xml",container.VeraReportXml);
                 }
                 string canonical=container.Profile=="EN 16931" ? "EN16931" : container.Profile;
                 if(!HybridXmlResult.KnownProfile(canonical) || container.Xml==null ||
                     container.Xml.Length==0 || container.Xml.Length>XmlLimit || String.IsNullOrEmpty(container.Flavour))
-                    return HybridXmlResult.Technical("Der Hybridcontainer lieferte kein eindeutiges Profil und keine zugehörige XML.");
+                    return HybridXmlResult.Technical("Der Hybridcontainer lieferte kein eindeutiges Profil und keine zugehörige XML.")
+                        .WithContainerStatus(container.Status)
+                        .WithRawReport("verapdf-report.xml",container.VeraReportXml);
                 var xml=CheckXml(container.Xml,canonical);
                 string restricted=container.Profile=="MINIMUM" || container.Profile=="BASIC WL" ?
                     "\r\nDieses eingeschränkte Profil ist kein EN-16931-Vollprofil." : "";
-                return new CheckReport(xml.Status,xml.Profile,
+                var combined=new CheckReport(xml.Status,xml.Profile,
                     "Container: PDF/A "+container.Flavour+" und unterstützte Hybrid-Metadaten/Zuordnung geprüft.\r\n"+
                     xml.Details+restricted+"\r\nKeine inhaltliche Gleichheitsprüfung zwischen sichtbarem PDF und XML.",
-                    xml.Counts,xml.Findings,xml.FindingsTruncated);
+                    xml.Counts,xml.Findings,xml.FindingsTruncated)
+                    .WithCounts(xml.ErrorCount,xml.WarningCount,xml.HintCount)
+                    .WithContainerStatus(container.Status)
+                    .WithRawReport("verapdf-report.xml",container.VeraReportXml);
+                foreach(var raw in xml.RawReports) combined=combined.WithRawReport(raw.Key,raw.Value);
+                return combined;
             } catch(Exception error) when(error is IOException || error is InvalidDataException || error is UnauthorizedAccessException || error is ArgumentException || error is System.Xml.XmlException || error is NotSupportedException) {
                 Diagnostics.Write("local hybrid validation failed",error);
                 return HybridXmlResult.Technical("Die Hybridprüfung wurde nicht vollständig abgeschlossen. Anzeige und Original bleiben verfügbar.");
@@ -68,7 +77,9 @@ namespace EInvoiceViewer.OutlookClassic {
                 if(code!=0 || !info.Exists || info.Length<1 || info.Length>1024*1024 ||
                     (info.Attributes & FileAttributes.ReparsePoint)!=0)
                     return HybridXmlResult.Technical("Der lokale XML-Prüfer lieferte keinen vollständigen Bericht.");
-                using(var file=info.OpenRead()) return HybridXmlResult.Interpret(file,expectedProfile);
+                byte[] rawResult=File.ReadAllBytes(result);
+                using(var file=new MemoryStream(rawResult))
+                    return HybridXmlResult.Interpret(file,expectedProfile).WithRawReport("hybrid-xml-report.xml",rawResult);
             } finally {
                 try {Directory.Delete(temp,true);} catch(IOException) {} catch(UnauthorizedAccessException) {}
             }
