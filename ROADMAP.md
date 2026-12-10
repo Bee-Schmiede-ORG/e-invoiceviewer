@@ -1,22 +1,31 @@
 # Roadmap – Windows E-Rechnungsviewer und Archiv
 
-Stand: 10.12.2026. Beschlossene Zielrichtung, keine Aussage über bereits implementierte Funktionen. Produktnamen und Versionsnummern sind vorläufig. Details und Abnahmen stehen in den verlinkten Issues.
+Stand: 10.12.2026. Viewer-Kandidat 1.1.0 ist gebaut, aber nicht gemergt, praktisch abgenommen oder veröffentlicht. Die PRs und Issues unten trennen Implementierung, CI und Freigabe.
 
 ## Ziel und Grenzen
 
 Ein Windows-PC, Outlook Classic, ungefähr zehn Eingangsrechnungen monatlich. Zuerst ein deutscher Offline-Viewer, später ein unabhängiges lokales Archiv. Keine eigene Buchhaltung, kein DATEV, kein Docker, kein Webdashboard, kein externer Server, kein Abo oder Lizenzserver. Keine Telemetrie. Optionaler Internetzugriff ausschließlich für die Updateprüfung und den bewusst gewählten Download; Rechnungsanzeige und Archivbetrieb bleiben offline möglich. Keine echten Rechnungen, personenbezogenen Daten oder Geheimnisse in GitHub.
 
-## Phase A – zuerst den Viewer ausliefern
+## Phase A – Viewer-Kandidat und Freigabe
 
-| Reihenfolge | Issue | Ergebnis |
-|---|---|---|
-| A1 | [#1](../../issues/1) | Ist-Stand, Lizenz, reproduzierbarer Windows-Build |
-| A2 | [#2](../../issues/2) | Stabile Outlook-Classic-Integration, deutsche UI |
-| A3 | [#3](../../issues/3) | XRechnung UBL/CII |
-| A4 | [#4](../../issues/4) | ZUGFeRD/Factur-X |
-| A5 | [#14](../../issues/14) | Eigenständiger Installer, Viewer-Sicherheitsprüfung, Windows-E2E, Updatehinweis und erster Release |
+| Issue | PRs | Stand am Kandidaten | Praktisch noch offen |
+|---|---|---|---|
+| [#1](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/1) | [#17](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/17) | Bestandsaufnahme und Lizenzinventar dokumentiert | Ziel-Office und Baseline protokollieren |
+| [#2](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/2) | [#18](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/18) | Deutscher Outlook-Einstieg, Anhangübergabe und separater Viewer | Echter Outlook-Start, Menüs, Anhänge, Last und Shutdown |
+| [#3](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/3) | [#19](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/19) | UBL/CII und Gutschriften lokal dargestellt | Beträge, Preisbasis, Währung und Druck |
+| [#4](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/4) | [#20](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/20) | Hybrid-PDF und strukturiertes CII; Original erhalten | Weitere Container/Profile und PDF-Ressourcengrenzen |
+| [#14](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/14) | [#21](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/21) | Viewer-Basis, Entwicklungs-ZIP und freiwilliger Updatehinweis | Offline/Update/Rückfall und gesonderte Release-Freigabe |
+| [#22](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/22) | [#25](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/25) (Draft) | Original bytegleich speichern, ohne Überschreiben | Dialog, Abbruch, Auswahl und Dateirechte |
+| [#26](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/26) | [#28](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/28) (Draft), [#29](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/29) | Classic-Erkennung per Registry/PE, Buildanzeige und deutsche Oberfläche | Tatsächliche Office-Matrix und Startstabilität |
+| [#23](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/23) | [#30](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/30), Zeilenumbruchkorrektur in [#31](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/31) | PDF-Text neben den strukturierten Daten, Layout separat; kein Gleichheitsnachweis | Scan, abweichende Werte, Skalierung und Druck |
+| [#24](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/24) | [#31](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/31) | Optionale Offline-Regelprüfung über separat eingerichtete Java-/KoSIT-/Mustang-Werkzeuge | Einrichtung und Prüfbericht am Windows-Zielrechner |
+| [#27](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/27) | [#32](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/32) | Einzelne deutsche Setup-EXE mit Bitness-Auswahl, Rückfall und Entfernung | Erstinstallation, Upgrade, Rückfall und Deinstallation |
 
-**Meilenstein A:** freigegebener Viewer-Installer für Outlook Classic, ohne Archiv oder PostgreSQL. Kein Start der Archivimplementierung erforderlich. Nutzer kann Rechnungen anzeigen und drucken. Originale bis zur Archivfreigabe weiterhin unverändert sichern, einschließlich relevanter Begleitunterlagen. Fehlende echte Windows-/Outlook-Abnahme ist Freigabeblocker.
+**PR-Stapel:** Roadmap [#16](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/16) separat; für den Viewer [#17](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/17) → [#18](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/18) → [#19](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/19) → [#20](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/20) → [#21](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/21) → [#25](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/25) → [#28](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/28) → [#29](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/29) → [#30](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/30) → [#31](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/31) → [#32](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/32). Alle offen; niemand soll PRs automatisch mergen oder unfertige Issues schließen.
+
+**Belegter Kandidat:** Quellstand `55bcbd0c2afe54574497f6c81430921995efdcb1`, [Einzelsetup 1.1.0 mit SHA-256](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48537100924/artifacts/16402105861), [Windows-CI 48537100924](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48537100924). 34 portable XML/PDF/Update-/Berichtsprüfungen, 16 native Engine-Tests, acht Erkennungschecks je Architektur, jeweils sechs Handoff-Tests sowie WebView2-Vorschau x86 und x64. [JavaScript-/XPI-CI](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48537100842): 18 Tests. Der Windows-Runner hatte kein Outlook Classic; die Probe endete mit Status 2, ohne Registrierung. Es wurde keine echte Office-Installation getestet.
+
+**Freigabeschranke:** Die [Outlook-Testcheckliste](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/blob/feat/issue-27-single-setup/docs/OUTLOOK-TESTCHECKLISTE.md) am echten Outlook Classic abarbeiten, blockierende Befunde klären, Herausgebersignatur bzw. unsignierten Status bewerten und Veröffentlichung separat freigeben. Die EXE ist ein unsignierter CI-Prüfkandidat, kein Release. Viewer bleibt unabhängig vom Archiv.
 
 ## Phase B – unabhängig davon das Archiv
 
@@ -39,7 +48,7 @@ Altbestand: vorhandene XML, Hybrid-PDF und gewöhnliche PDF-Rechnungen sowie rel
 ## Installation und Release-Modell
 
 - Zwei eigenständige Produkte, getrennte Produktidentitäten und Versionsstände, ein Repository. Viewer läuft ohne Archiv/DB. Archiv läuft ohne Outlook/Viewer.
-- Viewer-Installer (MSI oder EXE nach vorhandener Technik), Tags `viewer-vX.Y.Z`; Archiv-Installer, Tags `archiv-vX.Y.Z`. Keine gemeinsame Installation als Pflicht.
+- Viewer: einzelne Setup-EXE zum Doppelklick; ZIP nur für Entwicklung/Notfälle. Tags `viewer-vX.Y.Z` erst nach Freigabe. Archiv später separat, Tags `archiv-vX.Y.Z`. Keine gemeinsame Installation als Pflicht.
 - Natives PostgreSQL nur lokal, getrennte Rollen/Konten, dokumentierter Installationsschritt. Kein ungefragtes Verändern fremder DB-Instanzen.
 - PR/CI darf bauen und testen, aber niemals allein durch Merge veröffentlichen oder beim Anwender installieren. Betreiber gibt jedes Release explizit frei. Versionierte unverwechselbare Installer-Assets, SHA-256, Release Notes, Installations-/Upgradeanleitung; frühere stabile Versionen als Rückfalloption erhalten. Authenticode-Signierung prüfen; fehlende Signatur offen ausweisen. Hash aus demselben Release ist kein unabhängiger Herausgebernachweis.
 - Öffentliche GitHub Releases sind der Downloadkanal. Kein Konto, Git, gh oder eigener Server beim Anwender erforderlich. Erster Installer kann auch direkt übergeben werden. Keine automatische Installation, keine Hintergrunddownloads ausführbarer Dateien.
@@ -62,4 +71,4 @@ Monatliche verschlüsselte USB-Kopie (rotierende getrennte Medien empfohlen), un
 
 ## Arbeitsregeln für AGI
 
-Ein Issue pro Session, Branch vom aktuellen main und separater PR, keine automatischen Merges/Releases. Abhängigkeiten erst nach Review/Merge abarbeiten. Zuerst ausschließlich #1, dann A2–A5 in Reihenfolge; Phase B erst nach Betreiberfreigabe beginnen. Bestehende Komponenten wiederverwenden, klein und pragmatisch bleiben. Tests, Blocker und Abweichungen im PR dokumentieren. Keine Produktionsdaten oder unfreigegebenen Deployments. Roadmap nur bei bewusst abgestimmter Scope-Änderung aktualisieren; detaillierte Abnahmen stehen in den Issues.
+Ein Issue pro Arbeitsabschnitt, eigener Branch und separater PR. Abhängige Änderungen auf den dokumentierten Vorgängerstand setzen und den Stapel in Reihenfolge prüfen. Keine automatischen Merges/Releases. Jetzt steht die praktische Viewer-Abnahme an; Phase B erst nach separater Betreiberfreigabe. Bestehende Komponenten wiederverwenden, klein und pragmatisch bleiben. Tests, Blocker und Abweichungen im PR dokumentieren. Keine Produktionsdaten oder unfreigegebenen Deployments. Roadmap nur bei bewusst abgestimmter Scope-Änderung aktualisieren; detaillierte Abnahmen stehen in den Issues.
