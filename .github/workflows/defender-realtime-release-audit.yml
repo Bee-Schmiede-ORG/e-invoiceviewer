@@ -1,0 +1,47 @@
+name: Scoped Defender real-time release evidence
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/defender-realtime-release-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.event.pull_request.head.ref == 'audit/viewer-1.2.0-defender-realtime' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: outlook-viewer-windows
+          path: native-build
+          github-token: ${{ github.token }}
+          run-id: 48568658035
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: outlook-viewer-single-setup
+          path: candidate
+          github-token: ${{ github.token }}
+          run-id: 48568658035
+      - name: Require real-time protection and scan exact candidate
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!(Get-MpComputerStatus).RealTimeProtectionEnabled) {
+            Set-MpPreference -DisableRealtimeMonitoring $false
+            for ($i=0; $i -lt 12 -and !(Get-MpComputerStatus).RealTimeProtectionEnabled; $i++) {
+              Start-Sleep -Seconds 2
+            }
+          }
+          if (!(Get-MpComputerStatus).RealTimeProtectionEnabled) {
+            throw 'NOT VERIFIED: hosted runner did not permit real-time protection to be enabled; no protective setting was turned off.'
+          }
+          ./outlook/classic/scripts/scan_candidate.ps1 -SetupDirectory candidate -PackageDirectory native-build
+          if (!(Get-MpComputerStatus).RealTimeProtectionEnabled) { throw 'Real-time protection not active after scan.' }
+          $exe = Get-ChildItem -LiteralPath 'candidate' -Filter 'viewer-1.2.0-setup.exe' -File | Select-Object -First 1
+          $sig = Get-AuthenticodeSignature -LiteralPath $exe.FullName
+          Write-Host "Candidate Authenticode: $($sig.Status)"
