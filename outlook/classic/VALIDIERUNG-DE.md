@@ -1,95 +1,50 @@
-# Optionale Offline-Prüfung
+# Lokale Offline-Validierung
 
-Die Anzeige benötigt weder Java noch Validatoren. „Rechnung prüfen“ führt
-die Regelprüfung ausdrücklich auf Anforderung aus, in einem separaten
-Java-Prozess aus dem Viewer, nie aus Outlook. Die Originalrechnung bleibt
-unverändert. Kein Upload und kein lokaler Server.
+Die Rechnungsanzeige benötigt weder Java noch Validatoren. **„Rechnung prüfen“** führt die formale Regelprüfung ausschließlich auf ausdrückliche Nutzeraktion in separaten, begrenzten Java-Hilfsprozessen aus dem Viewer aus – niemals automatisch beim Maileingang oder Öffnen einer E-Mail. Die Originalrechnung bleibt unverändert; es gibt keinen Upload und keinen lokalen Server.
 
-Für die Prüfung liefert der Offline-Installer eine private Java-21-Laufzeit
-(per `jlink`, ohne Änderungen an `JAVA_HOME` oder `PATH`) sowie alle
-Prüfwerkzeuge direkt unter `%LOCALAPPDATA%\BeeSchmiede\EInvoiceViewer\Validation` mit:
+---
 
-- [KoSIT Validator 1.6.3](https://github.com/itplr-kosit/validator/releases/tag/v1.6.3):
-  validator-1.6.3-standalone.jar. Komplette
-  [XRechnung-Konfiguration 2026-08-31](https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31)
-  unverändert in den Unterordner XRechnung entpacken (scenarios.xml direkt
-  darin; SHA-256 des ZIP: 2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8).
-## ZUGFeRD / Factur-X (manuelle Prüfung)
+## Gebündelte Offline-Prüfumgebung (seit Version 1.3.0 / 1.4.0)
 
-Unterstützte Prüfprofile von ZUGFeRD 2.5.2 / Factur-X 1.09.2: MINIMUM,
-BASIC WL, BASIC, EN16931 und EXTENDED. Befund „gültig“ setzt ein passendes
-Profil, genau die zugeordnete XML, PDF/A und bestandene XSD-/Schematronregeln
-voraus. In MINIMUM und BASIC WL gilt nur das eingeschränkte Profil, kein
-EN-16931-Vollprofil. Nicht unterstützte Beziehungen oder widersprüchliche
-Metadaten erhalten kein grünes Gesamturteil. Der Viewer prüft keine visuelle
-Gleichheit von PDF-Inhalt und XML. Mustang 2.26.0 bleibt deaktiviert.
+Der Einzelinstaller **`viewer-1.4.0-setup.exe`** liefert eine **private Java-21-Laufzeit** (per `jlink` aus Eclipse Temurin erzeugt, ohne Änderungen an `JAVA_HOME` oder `PATH`) sowie alle geprüften Validatoren und Regelpakete direkt unter `%LOCALAPPDATA%\BeeSchmiede\EInvoiceViewer\Validation` mit:
 
-Lokale Voraussetzungen (nur für die Prüfung, nicht für die Anzeige):
+- **KoSIT Validator 1.6.3** (`validator-1.6.3-standalone.jar`, Apache-2.0, enthält Saxon-HE 12.9 unter MPL-2.0) und das komplette **[XRechnung-Regelwerk 2026-08-31](https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31)** (XRechnung 3.0.2 / EN 16931; ZIP-SHA-256: `2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8`).
+- **veraPDF 1.30.4** (`cli-1.30.4.jar`, MPL-2.0; SHA-256: `61f833f6766ca277784fe70b2048161b2ca65ee0de2f3ba092b822ba883c63ac`) für die PDF/A- und Hybrid-Container-Prüfung.
+- **FeRD ZUGFeRD 2.5.2 / Factur-X 1.09.2** (`Validation\Factur-X\ZUGFeRD_2.5.2_DE.zip`, SHA-256: `4d35c28b486de495b9db58581b1e5b5e38eeaf83b409e813bd8fe1ace7f7d72e`) für alle fünf offiziellen Profile.
 
-- Ein lokal installiertes JDK 21, mit `JAVA_HOME` auf dessen Hauptordner
-  (der Hybrid-XML-Helfer verwendet den Java-Quelltextstart). Für den Validator
-  eine gepflegte, vertrauenswürdige Windows-Distribution verwenden.
-- Das unveränderte offizielle FeRD-ZIP `ZUGFeRD_2.5.2_DE.zip` mit SHA-256
-  `4d35c28b486de495b9db58581b1e5b5e38eeaf83b409e813bd8fe1ace7f7d72e`
-  unter `Validation/Factur-X` ablegen.
-- Den zur vorhandenen KoSIT-Prüfung verwendeten `validator-1.6.3-standalone.jar`
-  im Verzeichnis `Validation` ablegen. Das XRechnung-Regelpaket ist für
-  eigenständige XRechnungen, nicht für das ZUGFeRD-XML erforderlich.
-- `cli-1.30.4.jar` aus `installed/bin` des offiziellen signierten
-  veraPDF-Greenfield-Installationspakets unter `Validation` ablegen.
-  Die EXE/JAR-Prüffassung lautet SHA-256
-  `61f833f6766ca277784fe70b2048161b2ca65ee0de2f3ba092b822ba883c63ac`.
-  Der ähnlich benannte Maven-Download hat eine andere Prüfsumme und wird
-  nicht akzeptiert. Quellen und Signaturprüfung:
-  [VALIDIERUNG-HYBRID-NACHWEIS](../../docs/VALIDIERUNG-HYBRID-NACHWEIS.md).
+### Integritätsprüfung vor jedem Lauf
+- Der Viewer lädt zur Laufzeit **keine** Prüfpakete herunter und nutzt kein fremdes `JAVA_HOME`.
+- Vor der Ausführung prüft der Viewer die SHA-256-Prüfsummen der JARs, des FeRD-Archivs sowie aller 97 Dateien der entpackten XRechnung-Konfiguration gegen fest hinterlegte Originalwerte. Fehlende, veränderte oder zusätzliche Einträge sowie symbolische Links und Windows-Verzeichnisverknüpfungen werden abgelehnt.
+- Nur die geprüften Bytes werden in einen temporären Arbeitsordner kopiert. Windows-Jobgrenzen begrenzen Zeit, Speicher und Kindprozesse (keine Betriebssystem-Netzsandbox).
 
-Basis für `Validation` ist `%LOCALAPPDATA%/BeeSchmiede/EInvoiceViewer`.
-Der Viewer lädt keine Prüfpakete herunter. Fehlende, nicht verifizierte oder
-unvollständige Bestandteile führen zu „Technisch nicht prüfbar“. Für
-abweichende Profile, insbesondere einen eigenständigen eingebetteten
-XRechnung-Referenzfall, erfolgt in diesem Prüfkandidaten kein stiller
-Wechsel auf ein anderes Regelwerk. Keine Prüfung beim E-Mail-Empfang.
+---
 
-Die Windows-Jobgrenzen begrenzen Zeit, Speicher und Kindprozesse, ersetzen
-aber keine Betriebssystem-Netzsandbox. Die praktische Sicherheitsabnahme
-dieses neuen Validatorpfads auf Ziel-Windows bleibt Freigabevoraussetzung.
+## ZUGFeRD / Factur-X (manuelle Hybridprüfung)
 
-Validatoren und die private Java-21-Laufzeit werden vollständig offline mitgeliefert.
-Nur geprüfte Originalpakete werden verwendet. Der Viewer prüft den SHA‑256-Wert des KoSIT-JARs
-  und alle 97 Dateien der entpackten Konfiguration gegen die fest hinterlegte
-  Originalfassung. Fehlende, geänderte oder zusätzliche Einträge sowie symbolische
-  Links und Windows-Verzeichnisverknüpfungen werden abgelehnt. Nur die geprüften
-  Bytes werden in einen lokalen Arbeitsordner kopiert und von Java verwendet;
-  es wird nichts automatisch heruntergeladen. KoSIT ist Apache-2.0; Saxon-HE ist MPL-2.0, in KoSIT bereits integriert; veraPDF wird unter MPL-2.0 verwendet.
-Kein separater Saxon-/IKVM-Stack und keine proprietäre Komponente werden
-übernommen. Die Versionspins müssen bei neuen fachlichen Anforderungen und
-Sicherheitsmeldungen kontrolliert aktualisiert werden.
+Unterstützte Prüfprofile von **ZUGFeRD 2.5.2 / Factur-X 1.09.2**: **MINIMUM**, **BASIC WL**, **BASIC**, **EN16931** und **EXTENDED**.
 
-Das Ergebnis unterscheidet „nicht geprüft“, gültig/ungültig nach
-angegebenem Profil und „technisch nicht prüfbar“. Fehlende Werkzeuge,
-falsches XML-Profil oder Timeout sind kein gültiger Bericht. Regelhinweise
-stammen unverändert vom Validator, teilweise in englischer Sprache.
-Als Klartext lokal speicherbar, kein Zahlungs- oder Signatururteil.
+- Ein Befund **„Bestanden“ / „Gültig“** setzt ein erkanntes Profil, genau die zugeordnete XML-Datei im Container, bestandene PDF/A-Prüfung durch veraPDF sowie bestandene XSD- und Schematron-Regeln voraus.
+- Bei **MINIMUM** und **BASIC WL** wird ausdrücklich nur das jeweilige eingeschränkte Profil ausgewiesen, kein EN-16931-Vollprofil.
+- Nicht unterstützte Beziehungen, fehlende/beschädigte Werkzeuge, Zeitüberschreitungen oder widersprüchliche Metadaten erhalten **kein** grünes Gesamturteil, sondern werden klar als *„Fehlgeschlagen“* oder *„Nicht geprüft / technisch unvollständig“* getrennt ausgewiesen.
+- Der Viewer prüft **keine visuelle Gleichheit** zwischen PDF-Darstellung und XML-Daten. **Mustang 2.26.0 bleibt dauerhaft deaktiviert.**
+- Hintergrund und Referenzläufe: [VALIDIERUNG-HYBRID-NACHWEIS.md](../../docs/VALIDIERUNG-HYBRID-NACHWEIS.md) und [VALIDIERUNG-HYBRID-FERD-252.md](../../docs/VALIDIERUNG-HYBRID-FERD-252.md).
 
-## Bericht weiterverwenden
+---
 
-„Befunde als CSV …“ speichert lokal eine UTF-8-Datei mit Semikolon,
-Gesamtstatus, Prüfwerkzeug/Profil und den tatsächlich ausgegebenen Befunden
-(Regel-ID, Schweregrad, XML-Position soweit gemeldet, Originalmeldung).
-Verständliche Ergänzungen werden nur für eindeutig zugeordnete Regeln
-angezeigt, z. B. [BR-CO-16](https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-16/)
-(Zahlbetrag) und [BR-CO-17](https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-17/)
-(Umsatzsteuerbetrag). Nicht übersetzte Regeln behalten den Originaltext;
-die Ergänzungen ändern das Ergebnis der offiziellen Prüfung nicht.
-Fehlende Validatoren erzeugen keine fingierten Einzelbefunde. Inhalte,
-die Tabellenprogramme als Formeln interpretieren könnten, werden beim
-Export als Klartext behandelt. Der CSV-Export ist kein Regelwerkskatalog
-und kann Rechnungsdaten enthalten: Nur bewusst weitergeben.
+## Prüfbericht, Übersicht und Exporte (Version 1.4.0)
 
-Keine Datei wird automatisch gespeichert, hochgeladen oder versendet.
-TXT und die lokale PDF-Ausgabe bleiben wie bisher verfügbar.
+Der Prüfbericht trennt eindeutig zwischen **Bestanden**, **Warnungen**, **Fehlgeschlagen**, **Nicht geprüft / technisch unvollständig** und **Nicht zutreffend** je Prüfbereich (XML/XSD, EN 16931, XRechnung-/ZUGFeRD-Regeln, PDF/A, Hybridcontainer) ohne Doppelzählung.
 
-Beispiel aus der synthetischen KoSIT-Abnahme: Eine fehlerhafte IBAN-Prüfsumme
-meldet das gepinnte XRechnung-Profil unter BR-DE-19 als **Warnung**. Das
-Rechenergebnis der IBAN bestätigt weder das Konto noch den Kontoinhaber.
-Der Viewer wertet eine amtliche Warnung nicht eigenständig als Ablehnung.
+- **Basisinformationen & Nachvollziehbarkeit:** Enthält u. a. die **SHA-256-Prüfsumme der Originalrechnung**, Dateiname, Prüfzeitpunkt, verwendete Werkzeug-/Regelversionen sowie den Hinweis zum PDF/XML-Abgleich und PDF-Exportformat.
+- **Detailbefunde mit Filter:** Filterbar nach *Alle*, *Fehler*, *Warnungen* und *Hinweise*. Regelhinweise stammen unverändert vom Validator (teils auf Englisch); verständliche deutsche Ergänzungen werden nur für eindeutig zugeordnete Regeln ergänzt (z. B. [BR-CO-16](https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-16/) oder [BR-CO-17](https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-17/)), ohne das amtliche Urteil zu verändern.
+- **Exportoptionen (ausschließlich auf Klick, ohne stilles Überschreiben):**
+  - **Als PDF speichern …:** Direkter Export als Standard-PDF (ehrlich ausgewiesen – derzeit kein PDF/A-2b).
+  - **Rechnung & Prüfbericht speichern …:** Legt das bytegetreue Rechnungsoriginal und den zugehörigen PDF-Prüfbericht gemeinsam in einem gewählten lokalen Ordner ab.
+  - **Validator-XML speichern …:** Exportiert die unveränderten maschinenlesbaren Originalberichte der eingesetzten Validatoren (z. B. KoSIT-XML, veraPDF-XML).
+  - **Befunde als CSV …:** UTF-8 mit Semikolon und Formelschutz gegen Tabellenkalkulations-Formeln.
+  - **Prüfbericht speichern … (TXT)** und **Als PDF drucken …** (über Microsoft Print to PDF).
+
+### Wichtige Hinweise
+- Beispiel aus der synthetischen KoSIT-Prüfung: Eine fehlerhafte IBAN-Prüfsumme meldet das gepinnte XRechnung-Profil unter `BR-DE-19` als **Warnung**. Das Rechenergebnis der IBAN bestätigt weder Konto noch Kontoinhaber; der Viewer wertet eine amtliche Warnung nicht eigenständig als Ablehnung.
+- Eine formale E-Rechnungsvalidierung ersetzt **weder einen Virenscan** noch eine **fachliche, steuerliche oder rechtliche Prüfung** und stellt **kein GoBD-Archiv** dar.
+- Berichte können vertrauliche Rechnungsdaten enthalten – nur bewusst weitergeben.

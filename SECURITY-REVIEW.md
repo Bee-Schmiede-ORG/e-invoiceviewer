@@ -1,6 +1,23 @@
-# Unabhängiges Sicherheitsreview – Outlook-E-Rechnungsviewer 1.1.0
+# Sicherheitsreview – BEE-SCHMIEDE E-Rechnung (Outlook-Viewer)
 
-**Historischer Stand 1.1.0, 10.12.2026 · Entscheidung: keine Freigabe für echte Rechnungen oder Veröffentlichung.** Im geprüften Viewer-Quellcode wurde kein absichtlicher Upload, keine Backdoor und keine eigene versteckte Telemetrie gefunden. Das ist keine Garantie für alle Laufzeiten oder Binärdateien. Ein WebView2-Kindprozess hatte beim Öffnen einer synthetischen Datei ohne Updateaktion tatsächlich eine externe Verbindung. Übertragener Inhalt und Zweck sind nicht belegt. Zudem sind mehrere bekannte Schwachstellen in einer optionalen Java-Komponente offen. Keine Produktänderung und keine Schutzfunktion deaktiviert.
+## Aktueller Konsolidierungsstand: Version 1.4.0 (`viewer-v1.4.0`, 10.12.2026)
+
+Die nachfolgenden Abschnitte ab *1.1.0* bis *1.2.0* dokumentieren unverändert den historischen Auditverlauf. Für das veröffentlichte Release **[`viewer-v1.4.0`](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.4.0)** (Commit `c69213c8a473cc1df04aa12565116bc2ce27b201`, [Windows-CI 48601245404](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48601245404): `outlook-package`, `single-setup` und `candidate-defender` grün) gelten gegenüber 1.2.0 folgende konsolidierte Sicherheits- und Architekturänderungen:
+
+- **Vollständige Offline-Bündelung (ab 1.3.0):** Private, per `jlink` erzeugte Java-21-Laufzeit (Eclipse Temurin) ohne Abhängigkeit von oder Änderung an `JAVA_HOME`/`PATH`. KoSIT 1.6.3, XRechnung `2026-08-31`, veraPDF 1.30.4 (`cli-1.30.4.jar`) und FeRD `ZUGFeRD_2.5.2_DE.zip` werden fest gebündelt und per SHA-256 verifiziert; der Viewer lädt zur Laufzeit keine Validatoren oder Regelwerke herunter (`EnsureDependencies.ps1` führt keine Downloads mehr aus). **Mustang 2.26.0 (SR-02) bleibt dauerhaft deaktiviert.**
+- **Keine automatischen Hintergrund-Updateabfragen (ab 1.3.0):** Die optionale Hintergrund-Updateprüfung wurde entfernt. **„Nach Updates suchen“** kontaktiert ausschließlich auf ausdrücklichen Klick die GitHub-Release-API für `Bee-Schmiede-ORG/e-invoiceviewer` (ohne Belegdaten) und verifiziert heruntergeladene Setup-Pakete per SHA-256.
+- **Prüfbericht & Exporte (1.4.0):** Standard-PDF-, CSV- (mit Formelschutz), TXT-, Validator-XML-Export sowie gemeinsames Speichern von Original und Bericht laufen ausschließlich auf ausdrückliche Nutzeraktion, mit Dateinamenbereinigung, SHA-256-Bindung an die Originalbytes und ohne stilles Überschreiben.
+- **Veröffentlichtes 1.4.0-Setup:** `viewer-1.4.0-setup.exe`, SHA-256 `98af8046193d15b27abcc5e1d1439f377dbdeb4cce70abb788c2feace483e33b`, CI-Defender-Job (`candidate-defender`) ohne Fund.
+- **Offene Restpunkte & ehrliche Grenzen:**
+  1. **Keine Authenticode-Signatur:** Der Installer bleibt unsigniert; Windows SmartScreen kann vor unbekanntem Herausgeber warnen.
+  2. **Microsoft Edge WebView2 Runtime:** Im 1.2.0-NetLog-Audit war die einzige externe Verbindung `config.edge.skype.com` in der leeren Startphase (`0` Bytes in den Rechnungsphasen). Eine absolute Netzwerkfreiheits-Garantie für alle künftigen Microsoft-Runtime-Versionen ergibt sich daraus nicht.
+  3. **Praktische Ziel-PC-Abnahme von 1.4.0:** Die protokollierte praktische Abnahme von `viewer-1.4.0-setup.exe` in echtem Microsoft Outlook Classic (synthetische XRechnung + ZUGFeRD, Offline-Validierung, Exporte, Rückfall) ist in [docs/VIEWER-RELEASE-ABNAHME.md](docs/VIEWER-RELEASE-ABNAHME.md) noch offen.
+
+---
+
+## Historisches Sicherheitsreview – Stand 1.1.0
+
+**Historischer Stand 1.1.0, 10.12.2026 · Entscheidung damals: keine Freigabe für echte Rechnungen oder Veröffentlichung.** Im geprüften Viewer-Quellcode wurde kein absichtlicher Upload, keine Backdoor und keine eigene versteckte Telemetrie gefunden. Das ist keine Garantie für alle Laufzeiten oder Binärdateien. Ein WebView2-Kindprozess hatte beim Öffnen einer synthetischen Datei ohne Updateaktion tatsächlich eine externe Verbindung. Übertragener Inhalt und Zweck sind nicht belegt. Zudem sind mehrere bekannte Schwachstellen in einer optionalen Java-Komponente offen. Keine Produktänderung und keine Schutzfunktion deaktiviert.
 
 ## 1.2.0: WebView2-Verbindung erklärt; allgemeine Abnahme getrennt
 

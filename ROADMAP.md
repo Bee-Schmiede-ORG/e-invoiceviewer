@@ -1,17 +1,17 @@
 # Roadmap – BEE-SCHMIEDE E-Rechnung (Windows-Viewer und Archiv)
 
 **Stand:** 10.12.2026  
-**Aktuelles Release:** **[BEE-SCHMIEDE E-Rechnung 1.4.0 (`viewer-v1.4.0`)](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.4.0)** auf `main` gemergt und veröffentlicht.
+**Aktuelles Release:** **[BEE-SCHMIEDE E-Rechnung 1.4.0 (`viewer-v1.4.0`)](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.4.0)** auf `main` gemergt und veröffentlicht (CI grün; **praktische Ziel-PC-Abnahme in echtem Outlook Classic noch offen**).
 
 ## Ziel und Grenzen
 
-Ein Windows-PC, Microsoft Outlook Classic, ungefähr zehn Eingangsrechnungen monatlich. Zuerst ein deutscher Offline-Viewer (**Phase A – abgeschlossen**), anschließend ein unabhängiges lokales GoBD-Archiv (**Phase B – offen**). Keine eigene Buchhaltung, kein DATEV, kein Docker, kein Webdashboard, kein externer Server, kein Abo oder Lizenzserver, keine Telemetrie. Optionaler Internetzugriff ausschließlich für die manuelle Updateprüfung und den bewusst gewählten Download; Rechnungsanzeige, Validierung und Archivbetrieb funktionieren vollständig offline. Keine echten Rechnungen, personenbezogenen Daten oder Geheimnisse in GitHub.
+Ein Windows-PC, Microsoft Outlook Classic, ungefähr zehn Eingangsrechnungen monatlich. Zuerst ein deutscher Offline-Viewer (**Phase A – funktional umgesetzt & eingefroren, praktische Ziel-PC-Abnahme von v1.4.0 ausstehend**), anschließend ein unabhängiges lokales GoBD-Archiv (**Phase B – offen**). Keine eigene Buchhaltung, kein DATEV, kein Docker, kein Webdashboard, kein externer Server, kein Abo oder Lizenzserver, keine Telemetrie. Optionaler Internetzugriff ausschließlich für die manuelle Updateprüfung und den bewusst gewählten Download; Rechnungsanzeige, Validierung und Archivbetrieb funktionieren vollständig offline. Keine echten Rechnungen, personenbezogenen Daten oder Geheimnisse in GitHub.
 
 ---
 
-## Phase A – Outlook-Classic-Viewer (abgeschlossen mit v1.4.0)
+## Phase A – Outlook-Classic-Viewer (technisch umgesetzt mit v1.4.0, Ziel-PC-Abnahme offen)
 
-Alle Kern- und Komfortfunktionen der ersten Produktphase wurden umgesetzt, in `main` zusammengeführt ([PR #63](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/63) + Nachweis-Doku) und als **`viewer-v1.2.0`**, **`viewer-v1.3.0`** und **`viewer-v1.4.0`** veröffentlicht.
+Alle Kern- und Komfortfunktionen der ersten Produktphase wurden umgesetzt, in `main` zusammengeführt ([PR #63](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/63) + Nachweis-Doku) und als **`viewer-v1.2.0`**, **`viewer-v1.3.0`** und **`viewer-v1.4.0`** veröffentlicht. Der Viewer ist jetzt funktional eingefroren; als letzter Schritt vor Phase B steht die protokollierte praktische Abnahme von `v1.4.0` auf einem echten Windows-PC mit Outlook Classic an (siehe [VIEWER-RELEASE-ABNAHME.md](docs/VIEWER-RELEASE-ABNAHME.md)).
 
 | Issue | Status | Umgesetzter Stand in `main` (`v1.4.0`) |
 |---|---|---|
