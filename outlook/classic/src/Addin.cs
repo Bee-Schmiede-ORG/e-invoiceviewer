@@ -37,6 +37,7 @@ namespace EInvoiceViewer.OutlookClassic {
         [DispId(109)] void CheckInvoice([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(110)] void ShowInvoiceHelp([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(111)] void ShowInvoiceInfo([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(112)] void CheckInvoiceUpdates([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(108)] void CopyInvoiceNote([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(104)] [return:MarshalAs(UnmanagedType.IDispatch)] object LoadRibbonImage([In,MarshalAs(UnmanagedType.BStr)] string imageId);
         [DispId(101)] void OpenInvoice([In,MarshalAs(UnmanagedType.IDispatch)] object control);
@@ -107,6 +108,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 "</group><group id=\"beeInvoiceHelp\" label=\"Hilfe\">"+
                 "<button id=\"beeInvoiceGuide\" label=\"Kurzanleitung\" onAction=\"ShowInvoiceHelp\"/>"+
                 "<button id=\"beeInvoiceAbout\" label=\"Info\" onAction=\"ShowInvoiceInfo\"/>"+
+                "<button id=\"beeInvoiceUpdates\" label=\"Nach Updates suchen\" onAction=\"CheckInvoiceUpdates\"/>"+
                 "</group></tab></tabs></ribbon></customUI>";
         }
         public void ShowInvoiceHelp(object control) {
@@ -123,6 +125,15 @@ namespace EInvoiceViewer.OutlookClassic {
                 "Für Outlook Classic unter Windows. Die Darstellung und Regelprüfung erfolgen lokal.\r\n"+
                 "Der Viewer ist kein Rechnungsarchiv. Originalanhänge separat aufbewahren.",
                 "Info · E-Rechnungen",MessageBoxButtons.OK,MessageBoxIcon.Information);
+        }
+        public void CheckInvoiceUpdates(object control) {
+            try {
+                string folder=Path.GetDirectoryName(typeof(Addin).Assembly.Location);
+                Process.Start(new ProcessStartInfo(Path.Combine(folder,"OutlookPreview.exe"),"--check-updates"){UseShellExecute=false});
+            } catch(Exception error) {
+                Diagnostics.Write("ribbon update launch failed",error);
+                MessageBox.Show("Die Updateprüfung konnte nicht gestartet werden.","Updates · "+ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }
         }
         public object LoadRibbonImage(string imageId) {
             try {

@@ -42,6 +42,7 @@ namespace EInvoiceViewer.OutlookClassic {
                     }
                     return 0;
                 }
+                if(args.Length==1 && args[0]=="--check-updates") return ViewerForm.RunStandaloneUpdateCheck();
                 Guid value;
                 Guid? statusToken=jobMode && args.Length==4 && args[2]=="--status-token" &&
                     Guid.TryParseExact(args[3],"N",out value) ? (Guid?)value : null;

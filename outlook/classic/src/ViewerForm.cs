@@ -183,7 +183,7 @@ namespace EInvoiceViewer.OutlookClassic {
                     if(manual) MessageBox.Show(this,"Keine neuere passende Version gefunden. Installiert: "+ProductInfo.Version,"Updates");
                     return;
                 }
-                var choice=OfferUpdate(cached);
+                var choice=OfferUpdate(this,cached);
                 if(choice==DialogResult.OK) {
                     Process.Start(new ProcessStartInfo(cached.Url){UseShellExecute=true});
                 } else if(choice==DialogResult.Yes) {
@@ -205,6 +205,29 @@ namespace EInvoiceViewer.OutlookClassic {
                 if(manual && !IsDisposed) MessageBox.Show(this,"Updateprüfung oder Download nicht möglich: "+error.Message,"Updates");
             } finally {checking=false;if(!IsDisposed) update.Enabled=true;}
         }
+        internal static int RunStandaloneUpdateCheck() {
+            try {
+                ReleaseItem release=ReleaseUpdates.Check().GetAwaiter().GetResult();
+                if(release==null) {
+                    MessageBox.Show("Keine neuere passende Version gefunden. Installiert: "+ProductInfo.Version,"Updates",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                    return 0;
+                }
+                var choice=OfferUpdate(null,release);
+                if(choice==DialogResult.OK) {
+                    Process.Start(new ProcessStartInfo(release.Url){UseShellExecute=true});
+                } else if(choice==DialogResult.Yes) {
+                    string setupPath=ReleaseUpdates.DownloadVerifiedSetupAsync(release).GetAwaiter().GetResult();
+                    LaunchUpdateAfterOutlookExit(setupPath);
+                    MessageBox.Show("Das Update auf Version "+release.Version+" wurde heruntergeladen und per SHA-256 geprüft.\r\n\r\nBitte schließen Sie jetzt Outlook – die Installation startet danach automatisch.",
+                        "Update bereit",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                }
+                return 0;
+            } catch(Exception error) {
+                Diagnostics.Write("standalone update check failed",error);
+                MessageBox.Show("Updateprüfung oder Download nicht möglich: "+error.Message,"Updates",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                return 1;
+            }
+        }
         private static void LaunchUpdateAfterOutlookExit(string setupPath) {
             string escaped=setupPath.Replace("'","''");
             string script="$end=(Get-Date).AddMinutes(10); while((Get-Process -Name OUTLOOK -ErrorAction SilentlyContinue) -and (Get-Date) -lt $end){ Start-Sleep -Seconds 1 }; Start-Sleep -Seconds 1; Start-Process -FilePath '"+escaped+"'";
@@ -216,8 +239,9 @@ namespace EInvoiceViewer.OutlookClassic {
                 UseShellExecute=false
             });
         }
-        private DialogResult OfferUpdate(ReleaseItem release) {
-            using(var dialog=new Form {Text="Update verfügbar", Width=565, Height=295, StartPosition=FormStartPosition.CenterParent,
+        private static DialogResult OfferUpdate(IWin32Window owner,ReleaseItem release) {
+            using(var dialog=new Form {Text="Update verfügbar", Width=565, Height=295,
+                StartPosition=owner!=null ? FormStartPosition.CenterParent : FormStartPosition.CenterScreen,
                 FormBorderStyle=FormBorderStyle.FixedDialog, MinimizeBox=false, MaximizeBox=false}) {
                 var layout=new TableLayoutPanel {Dock=DockStyle.Fill, Padding=new Padding(12), ColumnCount=1, RowCount=3};
                 layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -236,7 +260,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 dialog.CancelButton=later;
                 dialog.Controls.Add(layout);
                 dialog.Shown+=delegate {installNow.Select();};
-                return dialog.ShowDialog(this);
+                return owner!=null ? dialog.ShowDialog(owner) : dialog.ShowDialog();
             }
         }
         private void ShowInvoice() {
