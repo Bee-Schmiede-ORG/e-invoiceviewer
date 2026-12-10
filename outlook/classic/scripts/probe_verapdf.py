@@ -33,7 +33,7 @@ def verified_bytes(path, expected, limit):
     return data
 
 
-def interpret(report_bytes, exit_code, expected_filename):
+def interpret(report_bytes, exit_code, expected_filename, flavour="3b"):
     if (len(report_bytes) > REPORT_SIZE_LIMIT or b"\0" in report_bytes
             or b"<!DOCTYPE" in report_bytes.upper() or b"<!ENTITY" in report_bytes.upper()):
         raise ValueError("unapproved report format")
@@ -58,7 +58,7 @@ def interpret(report_bytes, exit_code, expected_filename):
     result = findings[0]
     attrs = result.attrib
     metrics = batch[0].attrib
-    if (attrs.get("jobEndStatus") != "normal" or attrs.get("profileName") != "PDF/A-3b validation profile"
+    if (attrs.get("jobEndStatus") != "normal" or attrs.get("profileName") != f"PDF/A-{flavour} validation profile"
             or metrics.get("totalJobs") != "1" or any(metrics.get(k) != "0"
             for k in ("failedToParse", "encrypted", "outOfMemory", "veraExceptions"))
             or summary[0].attrib.get("failedJobs") != "0"):
@@ -74,7 +74,9 @@ def interpret(report_bytes, exit_code, expected_filename):
     return state == "true", rules
 
 
-def run_case(java, work, name):
+def run_case(java, work, name, flavour="3b"):
+    if flavour not in ("3b", "3u"):
+        raise ValueError("unsupported reference flavour")
     # This is intentionally a Linux test only. Process-group cleanup / output size
     # enforcement here are not the application's Windows production isolation.
     import resource
@@ -87,7 +89,7 @@ def run_case(java, work, name):
     command = [str(java), "-Xmx384m", "-Djava.io.tmpdir=" + str(work), "-Djava.awt.headless=true",
                "-Djavax.xml.accessExternalDTD=", "-Djavax.xml.accessExternalSchema=",
                "-Djavax.xml.accessExternalStylesheet=", "-jar", "vera-cli.jar",
-               "--format", "xml", "--flavour", "3b", name + ".pdf"]
+               "--format", "xml", "--flavour", flavour, name + ".pdf"]
     with tempfile.TemporaryFile(dir=work) as stdout, tempfile.TemporaryFile(dir=work) as stderr:
         proc = subprocess.Popen(command, cwd=work, env=env, stdin=subprocess.DEVNULL,
                                 stdout=stdout, stderr=stderr, start_new_session=True,
@@ -99,7 +101,7 @@ def run_case(java, work, name):
             proc.wait()
             raise ValueError("veraPDF exceeded the synthetic test deadline") from e
         stdout.seek(0)
-        return interpret(stdout.read(REPORT_SIZE_LIMIT + 1), code, name + ".pdf")
+        return interpret(stdout.read(REPORT_SIZE_LIMIT + 1), code, name + ".pdf", flavour)
 
 
 def main():
