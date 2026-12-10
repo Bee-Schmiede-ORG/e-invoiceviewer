@@ -46,3 +46,13 @@ Vor jedem Lauf Windows-Version, Outlook-Version/-Bitness, WebView2-Version, Pake
 | W18 | Deutsche XML-/PDF-/EML- und Fehler-Fixtures, installierter Viewer | Menüs, Setup, Speichern, Fehler, Diagnosedialog, Update, Hilfe und ausgelieferte Nutzerdateien prüfen | Deutscher Standardpfad; keine italienischen Bedienmeldungen; Legacy-FatturaPA-Darstellung und Originalinhalte ausdrücklich getrennt | Offen |
 
 Weitere ältere Outlook-Versionen nur als Best-effort mit tatsächlichem Nachweis aufführen. Synthetische PE-Tests ersetzen weder Registry-Integration auf realen Installationen noch echte Outlook-Starts. Windows-CI des Vorgängers #28 war grün (Run 48534106285). Den neuen Test für zwei gleich-bittige Installationen separat im Folge-PR prüfen. W16: den erkannten EXE-Build mit Datei → Office-Konto → Info zu Outlook abgleichen; die klassische Installationsvariante zusätzlich notieren.
+
+
+## Ergänzung #23 – manueller PDF/XML-Vergleich
+
+| ID | Voraussetzungen | Durchführung | Erwartetes Ergebnis | Status |
+|---|---|---|---|---|
+| W19 | Hybridrechnungen mit gleichen und abweichenden Beträgen; ein PDF mit reinem Scan | PDF-Text gegenüberstellen, Beträge vergleichen, Rechnung wechseln, Hinweis beim Scan lesen und PDF separat öffnen | Beide Datenquellen eindeutig, kein Gleichheitsurteil, keine alte Vergleichsansicht. PDF-Text ohne Layout; externe Anzeige nur nach Bestätigung. | Offen |
+| W20 | Mehrseitige Hybridrechnung, Offline-Modus, 125/150 % Anzeige | Vergleich ein-/ausblenden, Text scrollen, Druck auslösen, Original speichern und Hash vergleichen | Strukturansicht bleibt druckbar, Vergleich löst keine Netzverbindung aus, Originalbytefolge unverändert. Textgrenze wird angezeigt. | Offen |
+
+Die Textansicht führt keine PDF-Skripte oder Links aus; kein PDF-Plugin eingebettet. Für Layout, Scan oder vollständige Sichtprüfung das PDF bewusst separat öffnen. PdfPig bleibt ein Parser außerhalb des Outlook-Prozesses.

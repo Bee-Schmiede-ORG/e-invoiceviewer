@@ -12,6 +12,10 @@ using Microsoft.Web.WebView2.WinForms;
 namespace EInvoiceViewer.OutlookClassic {
     public sealed class ViewerForm : Form {
         private readonly WebView2 web = new WebView2();
+        private readonly SplitContainer comparePane=new SplitContainer {Dock=DockStyle.Fill};
+        private readonly TextBox pdfText=new TextBox {Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Both,WordWrap=true};
+        private readonly Button compare=new Button {Text="PDF-Text gegenüberstellen",AutoSize=true,Enabled=false};
+        private int comparisonGeneration;
         private readonly ComboBox invoices = new ComboBox();
         private readonly ComboBox files = new ComboBox();
         private readonly Button print = new Button { Text="Rechnung drucken", AutoSize=true, Enabled=false };
@@ -41,7 +45,7 @@ namespace EInvoiceViewer.OutlookClassic {
             FlowLayoutPanel toolbar=new FlowLayoutPanel {Dock=DockStyle.Top,AutoSize=true,Padding=new Padding(8),WrapContents=true};
             invoices.DropDownStyle=ComboBoxStyle.DropDownList; invoices.Width=360;
             files.DropDownStyle=ComboBoxStyle.DropDownList; files.Width=250;
-            toolbar.Controls.AddRange(new Control[]{invoices,print,saveOriginal,files,open,update,automatic,status});
+            toolbar.Controls.AddRange(new Control[]{invoices,print,saveOriginal,files,open,compare,update,automatic,status});
             using(var settings=Registry.CurrentUser.OpenSubKey(ProductInfo.Settings))
                 automatic.Checked=settings!=null && (int)settings.GetValue("UpdateOptIn",0)==1;
             automatic.CheckedChanged+=delegate {
@@ -55,10 +59,20 @@ namespace EInvoiceViewer.OutlookClassic {
                 UserDataFolder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"e-InvoiceViewer","Outlook","WebView2"),
                 IsInPrivateModeEnabled=true
             };
-            Controls.Add(web); Controls.Add(toolbar);
+            comparePane.Panel1.Controls.Add(pdfText);
+            comparePane.Panel1.Controls.Add(new Label {Text="PDF-Text (ohne Layout, kein automatischer Abgleich)",
+                AutoSize=false,Dock=DockStyle.Top,Height=30});
+            comparePane.Panel2.Controls.Add(web);
+            var structuredLabel=new Label {Text="Strukturierte Rechnungsdaten",Dock=DockStyle.Top,Height=30,Visible=false};
+            comparePane.Panel2.Controls.Add(structuredLabel);
+            comparePane.Panel1.VisibleChanged+=delegate {structuredLabel.Visible=!comparePane.Panel1Collapsed;};
+            comparePane.Panel1Collapsed=true;
+            Controls.Add(comparePane); Controls.Add(toolbar);
             invoices.DataSource=data;
             UpdateOriginalButton();
-            invoices.SelectedIndexChanged+=delegate { UpdateOriginalButton(); if (ready) ShowInvoice(); };
+            invoices.SelectedIndexChanged+=delegate { UpdateOriginalButton(); ResetComparison(); if (ready) ShowInvoice(); };
+            ResetComparison();
+            compare.Click+=async delegate {await CompareSelected();};
             saveOriginal.Click+=delegate { SaveSelectedOriginal(); };
             files.SelectedIndexChanged+=delegate {open.Enabled=files.SelectedItem!=null;};
             print.Click+=delegate {
@@ -179,6 +193,35 @@ namespace EInvoiceViewer.OutlookClassic {
             // Authorize exactly our current generated document, never arbitrary data URLs.
             expectedDocumentUri="data:text/html;charset=utf-8;base64,"+Convert.ToBase64String(Encoding.UTF8.GetBytes(html));
             web.CoreWebView2.Navigate(expectedDocumentUri);
+        }
+        private void ResetComparison() {
+            comparisonGeneration++;
+            comparePane.Panel1Collapsed=true;
+            pdfText.Clear();
+            compare.Enabled=(invoices.SelectedItem as Invoice)?.OriginalPdf!=null;
+            compare.Text="PDF-Text gegenüberstellen";
+        }
+        private async System.Threading.Tasks.Task CompareSelected() {
+            if(!comparePane.Panel1Collapsed) {ResetComparison();return;}
+            var invoice=invoices.SelectedItem as Invoice;
+            if(invoice==null || invoice.OriginalPdf==null) return;
+            int request=++comparisonGeneration;
+            compare.Enabled=false;
+            try {
+                string text=await System.Threading.Tasks.Task.Run(()=>HybridCompare.ReadVisibleText(invoice.OriginalPdf));
+                if(IsDisposed || request!=comparisonGeneration) return;
+                pdfText.Text=String.IsNullOrWhiteSpace(text) || !System.Text.RegularExpressions.Regex.IsMatch(text,@"Seite \d+
+?
+\s*\S")
+                    ? "Kein auslesbarer PDF-Text. Bitte Original-PDF separat visuell prüfen." : text;
+                comparePane.Panel1Collapsed=false;
+                comparePane.SplitterDistance=Math.Max(80,comparePane.Width/2);
+                compare.Text="PDF-Text ausblenden";
+            } catch(Exception error) {
+                Diagnostics.Write("PDF comparison failed",error);
+                if(!IsDisposed && request==comparisonGeneration)
+                    MessageBox.Show(this,"PDF-Text konnte nicht gelesen werden. Das Original-PDF kann separat geöffnet werden.","PDF-Vergleich");
+            } finally {if(!IsDisposed && request==comparisonGeneration) compare.Enabled=true;}
         }
         private void UpdateOriginalButton() {
             Invoice selected = invoices.SelectedItem as Invoice;
