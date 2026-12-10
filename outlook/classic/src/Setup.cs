@@ -24,7 +24,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 var panel=new FlowLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(12)};
                 panel.Controls.Add(new Label {Text="Version "+ProductInfo.Version+" („"+
                     (Environment.Is64BitProcess?"64":"32")+" Bit“ muss zu Outlook Classic passen)."+
-                    "\nOutlook vor Installation, Rückfall oder Entfernung vollständig schließen.",AutoSize=true,MaximumSize=new System.Drawing.Size(590,0)});
+                    "\n"+DetectionSummary()+"\nOutlook vor Installation, Rückfall oder Entfernung vollständig schließen.",AutoSize=true,MaximumSize=new System.Drawing.Size(590,0)});
                 AddButton(panel,"Installieren / aktualisieren",()=>Change("install"));
                 AddButton(panel,"Vorherige Version wiederherstellen",()=>Change("rollback"));
                 AddButton(panel,"Integration entfernen",()=>Change("remove"));
@@ -55,30 +55,49 @@ namespace EInvoiceViewer.OutlookClassic {
             }
         }
         internal static ushort ResolveOutlookMachine(IEnumerable<string> candidates) {
-            ushort found=0;
+            var path=ResolveOutlookPath(candidates);
+            return path==null ? (ushort)0 : ReadOutlookMachine(path);
+        }
+        internal static string ResolveOutlookPath(IEnumerable<string> candidates) {
+            string found=null;
             var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(string candidate in candidates) {
                 if(String.IsNullOrWhiteSpace(candidate)) continue;
                 string path=Environment.ExpandEnvironmentVariables(candidate.Trim().Trim('"'));
-                if(!Path.IsPathRooted(path) || !String.Equals(Path.GetFileName(path),"OUTLOOK.EXE",StringComparison.OrdinalIgnoreCase)) continue;
+                if(!Path.IsPathRooted(path) || path.StartsWith(@"\\",StringComparison.Ordinal) ||
+                   !String.Equals(Path.GetFileName(path),"OUTLOOK.EXE",StringComparison.OrdinalIgnoreCase)) continue;
                 path=Path.GetFullPath(path);
                 if(!seen.Add(path) || !File.Exists(path)) continue;
                 ushort machine=ReadOutlookMachine(path);
                 if(machine==0) throw new InvalidOperationException("Eine gefundene Outlook-Datei ist beschädigt oder kein gültiges Windows-Programm.");
                 if(machine!=0x8664 && machine!=0x14c)
                     throw new InvalidOperationException("Die gefundene Outlook-Architektur wird nicht unterstützt (nur x86 und x64).");
-                if(found!=0 && found!=machine)
-                    throw new InvalidOperationException("Mehrere Outlook-Installationen mit unterschiedlicher Bitness gefunden. Bitte die Installation zuerst klären.");
-                found=machine;
+                if(found!=null)
+                    throw new InvalidOperationException("Mehrere Classic-Outlook-Installationen gefunden. Eine eindeutige Auswahl ist nicht möglich.");
+                found=path;
             }
             return found;
+        }
+        internal sealed class DetectedOutlook {
+            internal readonly string Path;
+            internal readonly ushort Machine;
+            internal readonly string Version;
+            internal DetectedOutlook(string path) {
+                Path=path;Machine=ReadOutlookMachine(path);
+                var version=FileVersionInfo.GetVersionInfo(path);
+                Version=version.FileMajorPart>0
+                    ? version.FileMajorPart+"."+version.FileMinorPart+"."+version.FileBuildPart+"."+version.FilePrivatePart
+                    : "Build nicht ermittelbar";
+            }
+            public override string ToString() {
+                return "Outlook Classic "+Version+" ("+(Machine==0x8664?"64":"32")+" Bit)";
+            }
         }
         private static void AddUnder(List<string> paths,string folder,string relative) {
             if(!String.IsNullOrWhiteSpace(folder))
                 paths.Add(Path.Combine(Environment.ExpandEnvironmentVariables(folder.Trim().Trim('"')),relative));
         }
-        private static bool ExistingClassic(out bool? bitness) {
-            bitness=null;
+        internal static DetectedOutlook FindClassic() {
             var registered=new List<string>();
             var fallback=new List<string>();
             var views=Environment.Is64BitOperatingSystem ?
@@ -101,18 +120,22 @@ namespace EInvoiceViewer.OutlookClassic {
                     }
                 }
             }
-            ushort machine=ResolveOutlookMachine(registered);
-            if(machine==0) machine=ResolveOutlookMachine(fallback);
-            if(machine==0) return false;
-            bitness=machine==0x8664;
-            return true;
+            string candidate=ResolveOutlookPath(registered) ?? ResolveOutlookPath(fallback);
+            return candidate==null ? null : new DetectedOutlook(candidate);
+        }
+        private static string DetectionSummary() {
+            try {
+                var outlook=FindClassic();
+                return outlook==null ? "Outlook Classic wurde nicht gefunden." : "Erkannt: "+outlook+".";
+            } catch(InvalidOperationException e) {return e.Message;}
+              catch(Exception e) {Diagnostics.Write("outlook detection failed",e);return "Outlook Classic konnte nicht geprüft werden.";}
         }
         private static void CheckPrerequisites(string source) {
-            bool? bitness;
-            if(!ExistingClassic(out bitness))
-                throw new InvalidOperationException("Outlook Classic (x86 oder x64) wurde nicht gefunden.");
-            if(bitness!=Environment.Is64BitProcess)
-                throw new InvalidOperationException("Dieses Paket passt nicht zu Outlook Classic. Bitte die " + (bitness==true?"64":"32") + "-Bit-Version verwenden.");
+            var outlook=FindClassic();
+            if(outlook==null)
+                throw new InvalidOperationException("Outlook Classic (x86 oder x64) wurde nicht gefunden. Neues Outlook wird nicht unterstützt.");
+            if((outlook.Machine==0x8664)!=Environment.Is64BitProcess)
+                throw new InvalidOperationException("Dieses Paket passt nicht zu "+outlook+".");
             using(var net=Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full")) {
                 if(net==null || Convert.ToInt32(net.GetValue("Release",0))<528040)
                     throw new InvalidOperationException(".NET Framework 4.8 oder höher ist erforderlich.");

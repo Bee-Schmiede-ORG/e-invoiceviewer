@@ -142,11 +142,11 @@ namespace EInvoiceViewer.OutlookClassic {
             return result;
         }
         public static string SafeName(string name) {
-            if (String.IsNullOrWhiteSpace(name)) return "allegato";
+            if (String.IsNullOrWhiteSpace(name)) return "Anhang";
             foreach (char c in Path.GetInvalidFileNameChars()) name=name.Replace(c,'_');
             name=Regex.Replace(name,@"[\p{Cc}\p{Cf}]","_").Trim().TrimEnd('.');
             if (name.Length>160) name=name.Substring(0,160);
-            return String.IsNullOrWhiteSpace(name) ? "allegato" : name;
+            return String.IsNullOrWhiteSpace(name) ? "Anhang" : name;
         }
         private sealed class Budget { public int Parts=200; public long Decoded=64L*1024*1024; public Exception AttachmentError; }
         public static IList<Invoice> ReadEml(byte[] bytes, bool allowAny) {return ReadEml(bytes,allowAny,false);}

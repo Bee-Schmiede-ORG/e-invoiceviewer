@@ -35,9 +35,10 @@ internal static class SetupDetectionTests {
             Check(Resolve(method,x86,x86)==0x14c,"same path repeated");
             Check(Resolve(method,Path.Combine(root,"missing","OUTLOOK.EXE"))==0,"missing");
             Reject(method,x86,x64);
+            Reject(method,x86,FakeOutlook(root,"second32",0x14c));
             Reject(method,arm);
             Reject(method,damaged);
-            Console.WriteLine("7 Outlook architecture detection checks passed.");
+            Console.WriteLine("8 Outlook architecture detection checks passed.");
             return 0;
         } catch(Exception error) {Console.Error.WriteLine(error);return 1;}
         finally {if(Directory.Exists(root)) Directory.Delete(root,true);}
