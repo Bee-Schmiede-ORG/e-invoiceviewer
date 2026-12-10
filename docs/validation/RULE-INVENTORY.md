@@ -1,0 +1,79 @@
+# E-Rechnungsregeln: Inventar und Prüfnachweise (#44)
+
+Stand 10.12.2026. Nur amtliche bzw. von den Standardherausgebern veröffentlichte
+Quellen. Kein SmartTools-Material. Dieses Inventar ist keine Rechts-, Zahlungs-
+oder Echtheitsprüfung und ändert kein Regelwerk zur Laufzeit.
+
+| Regelbestand | Version | Vorkommen | verschiedene IDs | Produktstatus |
+|---|---|---:|---:|---|
+| EN 16931 UBL | im KoSIT-Bundle 1.3.16 | 979 | 979 | aktiv bei passenden lokalen KoSIT-Szenarien |
+| EN 16931 CII | im KoSIT-Bundle 1.3.16 | 806 | 806 | aktiv bei passenden lokalen KoSIT-Szenarien |
+| XRechnung UBL | 3.0.2 / Paket 2026-08-31 | 77 | 77 | zusätzlich aktiv im passenden KoSIT-Szenario |
+| XRechnung CII | 3.0.2 / Paket 2026-08-31 | 74 | 74 | zusätzlich aktiv im passenden KoSIT-Szenario |
+| EN 16931 UBL / CII | offizieller Vergleich 1.3.17 | 982 / 810 | 982 / 810 | nicht im aktuellen KoSIT-Bundle |
+| Factur-X EXTENDED | 1.09.2, veröffentlichte Basisregeln im FNFE-Archiv v1.4.0.03 | 1464 | 943 | Referenz, keine aktive Hybridvalidierung |
+| Factur-X EN16931 | 1.09.2, dieselbe offizielle FNFE-Quelle | 627 | 433 | Referenz, keine aktive Hybridvalidierung |
+| Factur-X BASIC WL | 1.09.2, dieselbe offizielle FNFE-Quelle | 337 | 278 | Referenz, keine aktive Hybridvalidierung |
+| Factur-X BASIC / MINIMUM | 1.09.2 | nicht ermittelt | nicht ermittelt | FeRD-Referenzarchiv fehlt, keine bestätigte Hybridvalidierung |
+
+Bei FeRD ist [2.6 / Factur-X 1.10](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch)
+veröffentlicht und ab 04.01.2027 gültig. Nicht mit dem am Stichtag gültigen
+[2.5.2 / 1.09.2](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch)
+oder französischen CTC-Zusatzregeln verwechseln. Die FeRD-Seite verlangt
+Name, E-Mail und ausdrückliche Zustimmung beim Download. Keine Daten übermitteln,
+keinen Zugriff vortäuschen und keine vermuteten Zahlen als offizielle Bestätigung
+ausgeben. Ein zulässig lokal bezogener ZIP kann später über den SHA-256-geprüften
+Import verwendet werden. Die [Nutzungsbedingungen](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)
+nennen Apache-2.0 für technische Schemata/Schematron, nicht für beliebige
+Spezifikationstexte.
+
+## Wiederholen und prüfen
+
+CI-Artefakt `official-validation-evidence`: `catalog.csv` (eine Zeile pro
+Vorkommen, mit Kontext und Test), `coverage.csv` (je Version und Syntax die
+Anzahl der Vorkommen und verschiedener IDs getrennt), `scenarios.csv` (passende
+Profilkennung und konfigurierte XSD-/XSL-Ressourcen) und `regressions.csv`.
+`python tools/validation/rule_inventory.py --help` beschreibt die Dateieingaben;
+`--fnfe` nutzt das öffentliche Archiv mit drei Basisprofilen, alternativ nimmt
+`--ferd` mit `--ferd-sha256` ein überprüftes lokales Archiv der Version 1.09.2.
+Versions- und Profilabdeckung sowie XSD/Schema und PDF/A sind keine austauschbaren
+Kennzahlen: gezählt werden statische Schematron-Assertions, nicht XML-Felder,
+XSD-Constraints, PDF/A-Checks oder pro Rechnung ausgeführte Validierungsregeln.
+Die Referenz 4037 ist keine Sollzahl. Gleiche IDs oder Zahlen belegen keine
+übereinstimmenden Ausdrücke oder Schweregrade.
+
+Quellen und Zuordnung der CSV-Teile:
+
+- [KoSIT-Regelpaket 2026-08-31](https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31),
+  [Lizenz des Pakets](https://github.com/itplr-kosit/validator-configuration-xrechnung/blob/v2026-08-31/LICENSE).
+  KoSIT 1.6.3 ist Apache-2.0. Die in KoSIT enthaltenen CEN-Regelartefakte
+  stammen aus dem EUPL-1.2-EN16931-Projekt, die Szenarien aus der KoSIT-Konfiguration.
+- [CEN EN 16931 1.3.17](https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/tag/validation-1.3.17),
+  [EUPL-1.2 Lizenz](https://github.com/ConnectingEurope/eInvoicing-EN16931/blob/validation-1.3.17/LICENSE).
+  Die Zeilen für 1.3.17 stammen aus den offiziellen präprozessierten
+  Schematron-Dateien und sind separate Referenzen, kein ungeprüftes Upgrade.
+- [FNFE v1.4.0.03](https://github.com/fnfempe/France_RFE/releases/tag/v1.4.0.03),
+  [Apache-2.0 Lizenz](https://github.com/fnfempe/France_RFE/blob/a63e6b538bdaff460f17c38dc1bc5455cf1ba35a/LICENSE).
+  Nur die expliziten FACTUR-X-Basis-Schematrons dieses Archivs; keine FR-CTC-
+  bzw. BR-FR-Overlays. Für alle Quellen werden Version, Pfad, Regel-ID,
+  Originalschwere (soweit vorhanden) und Kontext nicht umgedeutet.
+
+## Reale KoSIT-CLI-Regression mit synthetischen Rechnungen
+
+Originale öffentliche [KoSIT-Testfälle](https://github.com/itplr-kosit/xrechnung-testsuite)
+UBL/CII sowie einzelne Mutationen, lokal mit den in der CI gepinnten Dateien:
+
+| Fall | Offizielles KoSIT-Gesamturteil | beobachteter Befund |
+|---|---|---|
+| Gültiges UBL / CII | akzeptiert / akzeptiert | BR-DE-TMP-32 (Information) |
+| Fehlende Käuferreferenz | abgelehnt | BR-DE-15 (Fehler) |
+| Ungültige IBAN-Prüfsumme | **akzeptiert** | BR-DE-19 (**Warnung**) |
+| Falscher fälliger Betrag | abgelehnt | BR-CO-16 (Fehler) |
+| Falscher Steuerbetrag | abgelehnt | BR-CO-17 und weitere Fehler |
+| Drei Nachkommastellen beim fälligen Betrag | abgelehnt | BR-DEC-18 und weitere Fehler |
+| Ungültige Rechnungswährung | abgelehnt | BR-CL-04 und weitere Fehler |
+
+Akzeptiert heißt daher nicht „keine Warnungen“ oder „Konto verifiziert“.
+Die Prüfungen belegen diese Fälle und ihre IDs; sie beweisen keine Ausführung
+aller katalogisierten Bedingungen oder vollständige Abnahme aller Profile.
+Auch echte Windows-/Outlook-Abnahme und Hybrid-/PDF/A-Regelpfad bleiben getrennt.
