@@ -13,6 +13,10 @@ internal static class OutlookCheckStatusTests {
             Check(OutlookCheckStatus.Aggregate(new[]{OutlookCheckStatus.Technical,OutlookCheckStatus.NotChecked})==OutlookCheckStatus.Technical,"unavailable is not valid");
             Check(OutlookCheckStatus.Aggregate(new[]{OutlookCheckStatus.Invalid,OutlookCheckStatus.Technical})==OutlookCheckStatus.Invalid,"invalid reported");
             Check(OutlookCheckStatus.Aggregate(new[]{OutlookCheckStatus.Invalid,OutlookCheckStatus.Valid})==OutlookCheckStatus.Valid,"at least one valid attachment");
+            foreach(byte result in new[]{OutlookCheckStatus.Valid,OutlookCheckStatus.Invalid,OutlookCheckStatus.Technical})
+                Check(OutlookCheckStatus.MailLabel(result,2).StartsWith("Mindestens",StringComparison.Ordinal) &&
+                      !OutlookCheckStatus.MailLabel(result,1).StartsWith("Mindestens",StringComparison.Ordinal),
+                      "multiple candidates never imply every attachment was checked");
             Check(OutlookCheckStatus.Note(OutlookCheckStatus.NotChecked)==null,"no note without result");
             Check(OutlookCheckStatus.Note(OutlookCheckStatus.Valid).StartsWith(OutlookCheckStatus.Marker+"\r\n",StringComparison.Ordinal),"identifiable prefix");
             byte[] attachment=new byte[]{1,2,3}, changedSameSize=new byte[]{1,2,4};

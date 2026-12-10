@@ -301,8 +301,9 @@ namespace EInvoiceViewer.OutlookClassic {
                 if(!watching) return OutlookCheckStatus.Label(OutlookCheckStatus.NotChecked);
                 string key=MailVersion(item);
                 StatusTicket ticket;
-                return OutlookCheckStatus.Label(key!=null && knownChecks.TryGetValue(key,out ticket) ?
-                    OutlookCheckStatus.Aggregate(ticket.Results.Values) : OutlookCheckStatus.NotChecked);
+                return key!=null && knownChecks.TryGetValue(key,out ticket) ?
+                    OutlookCheckStatus.MailLabel(OutlookCheckStatus.Aggregate(ticket.Results.Values),ticket.Fingerprints.Count) :
+                    OutlookCheckStatus.Label(OutlookCheckStatus.NotChecked);
             } catch {return OutlookCheckStatus.Label(OutlookCheckStatus.NotChecked);}
             finally {Release(item);if(!retainedContext) Release(context);}
         }

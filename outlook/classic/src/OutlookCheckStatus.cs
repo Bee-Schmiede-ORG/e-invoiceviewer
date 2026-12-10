@@ -27,6 +27,16 @@ namespace EInvoiceViewer.OutlookClassic {
                 default: return "E-Rechnung: noch nicht geprüft";
             }
         }
+        internal static string MailLabel(byte status,int candidateCount) {
+            if(candidateCount>1) {
+                switch(status) {
+                    case Valid: return "Mindestens eine E-Rechnung formal gültig";
+                    case Invalid: return "Mindestens ein Rechnungsanhang ungültig";
+                    case Technical: return "Mindestens ein Rechnungsanhang technisch nicht prüfbar";
+                }
+            }
+            return Label(status);
+        }
         internal static string Note(byte status) {
             if(status!=Valid && status!=Invalid && status!=Technical) return null;
             return Marker+"\r\nAnhang: "+Label(status)+
@@ -45,11 +55,18 @@ namespace EInvoiceViewer.OutlookClassic {
             if(!token.HasValue || original==null) return;
             try {
                 using(var data=new MemoryStream(original,false))
-                using(var pipe=new NamedPipeClientStream(".",PipeName(token.Value),PipeDirection.Out)) {
+                using(var pipe=new NamedPipeClientStream(".",PipeName(token.Value),PipeDirection.InOut,PipeOptions.Asynchronous)) {
                     byte[] fingerprint=Convert.FromBase64String(Fingerprint(data));
                     pipe.Connect(200);
                     pipe.WriteByte(status);
                     pipe.Write(fingerprint,0,fingerprint.Length);
+                    // Hold our client handle open until the server has queried its PID
+                    // and accepted the bounded result. Even if Outlook exits, never
+                    // wait on this local optional UI bridge indefinitely.
+                    byte[] reply=new byte[1];
+                    var receipt=pipe.ReadAsync(reply,0,reply.Length);
+                    if(!receipt.Wait(450) || receipt.Result!=1 || reply[0]!=1)
+                        Diagnostics.Write("Outlook status acknowledgement unavailable");
                 }
             } catch(Exception error) {Diagnostics.Write("Outlook status unavailable",error);}
         }
@@ -69,7 +86,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 security.SetAccessRuleProtection(true,false);
                 security.AddAccessRule(new PipeAccessRule(identity.User,PipeAccessRights.FullControl,AccessControlType.Allow));
             }
-            pipe=new NamedPipeServerStream(OutlookCheckStatus.PipeName(Token),PipeDirection.In,1,
+            pipe=new NamedPipeServerStream(OutlookCheckStatus.PipeName(Token),PipeDirection.InOut,1,
                 PipeTransmissionMode.Byte,PipeOptions.Asynchronous,128,128,security);
             Task.Run(()=>Read(received));
         }
@@ -87,12 +104,16 @@ namespace EInvoiceViewer.OutlookClassic {
                             int count=pipe.Read(response,offset,response.Length-offset);
                             if(count==0) break;
                             offset+=count;
-                            if(offset==response.Length && response[0]>=1 && response[0]<=4)
+                            if(offset==response.Length && response[0]>=1 && response[0]<=4) {
                                 received(Convert.ToBase64String(response,1,32),response[0]);
+                                try {pipe.WriteByte(1);} catch(IOException) {}
+                            }
                         }
                     } finally {pipe.Disconnect();}
                 }
-            } catch(ObjectDisposedException) {} catch(IOException) {} catch(InvalidOperationException) {}
+            } catch(ObjectDisposedException) {}
+              catch(IOException error) {Diagnostics.Write("Outlook status pipe closed",error);}
+              catch(InvalidOperationException error) {Diagnostics.Write("Outlook status pipe unavailable",error);}
         }
         public void Dispose() {
             if(Interlocked.Exchange(ref disposed,1)==0) pipe.Dispose();
