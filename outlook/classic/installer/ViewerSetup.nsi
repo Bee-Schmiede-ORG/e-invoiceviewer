@@ -16,7 +16,7 @@ Name "BEE-SCHMIEDE E-Rechnung"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\BeeSchmiede\EInvoiceViewer\Einrichtung"
 RequestExecutionLevel user
-SetCompressor /SOLID zlib
+SetCompressor /SOLID lzma
 ShowInstDetails show
 ShowUninstDetails show
 VIProductVersion "${VERSION}.0"
@@ -51,7 +51,7 @@ Section "Outlook-Viewer (Pflicht)" SecViewer
   Pop $0
   ${If} ${Errors}
   ${OrIf} $0 != 0
-    MessageBox MB_ICONSTOP "Erforderliche Windows-Komponenten (.NET Framework 4.8 oder WebView2 Runtime) konnten nicht eingerichtet werden. Bitte Internetverbindung prüfen und Setup erneut starten." /SD IDOK
+    MessageBox MB_ICONSTOP "Erforderliche Windows-Komponenten (.NET Framework 4.8 oder WebView2 Runtime) fehlen auf diesem System. Das Offline-Setup lädt keine Systemkomponenten aus dem Internet nach." /SD IDOK
     SetErrorLevel 1
     Abort
   ${EndIf}
@@ -105,23 +105,23 @@ Section "Outlook-Viewer (Pflicht)" SecViewer
   CreateShortCut "$SMPROGRAMS\BEE-SCHMIEDE Outlook-Einrichtung.lnk" "$INSTDIR\OutlookSetup.exe" "--manage"
 SectionEnd
 
-Section "Lokale Rechnungsprüfung (Java 21, KoSIT, veraPDF, ZUGFeRD)" SecValidation
-  DetailPrint "Installiere ZUGFeRD 2.5.2 Regelpaket..."
-  SetOutPath "$LOCALAPPDATA\BeeSchmiede\EInvoiceViewer\Validation\Factur-X"
-  File "../../../tools/ZUGFeRD_2.5.2_DE.zip"
-  DetailPrint "Prüfe und lade Werkzeuge für lokale Rechnungsprüfung..."
+Section "Lokale Rechnungsprüfung (Private Java-21-JRE, KoSIT, veraPDF, ZUGFeRD)" SecValidation
+  DetailPrint "Installiere private Java-21-Laufzeit, KoSIT, veraPDF und Regelwerke (offline)..."
+  SetOutPath "$LOCALAPPDATA\BeeSchmiede\EInvoiceViewer\Validation"
+  File /r "${PAYLOAD}/Validation/*"
+  DetailPrint "Verifiziere Offline-Prüfwerkzeuge..."
   ClearErrors
   nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\EnsureDependencies.ps1" -Mode validation'
   Pop $0
   ${If} ${Errors}
   ${OrIf} $0 != 0
-    MessageBox MB_ICONEXCLAMATION "Die optionalen Prüfwerkzeuge (Java 21 / KoSIT / veraPDF) konnten nicht vollständig geladen werden. Der Rechnungsviewer funktioniert trotzdem normal." /SD IDOK
+    MessageBox MB_ICONEXCLAMATION "Die optionalen Prüfwerkzeuge (Private JRE 21 / KoSIT / veraPDF) konnten nicht vollständig verifiziert werden. Der Rechnungsviewer funktioniert trotzdem normal." /SD IDOK
   ${EndIf}
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecViewer} "Installiert das Outlook-Add-in und den E-Rechnungsviewer inklusive automatischer Prüfung/Einrichtung von .NET 4.8 und WebView2."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecValidation} "Lädt bei Bedarf Java 21, KoSIT Validator, XRechnung-Regelwerk und veraPDF für die Offline-Prüfung (Rechnung prüfen)."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecViewer} "Installiert das Outlook-Add-in und den E-Rechnungsviewer inklusive Offline-Prüfung von .NET 4.8 und WebView2."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecValidation} "Installiert die private Java-21-Laufzeit, KoSIT Validator 1.6.3, XRechnung 2026-08-31, veraPDF 1.30.4 und ZUGFeRD 2.5.2 vollständig offline."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Section "Uninstall"

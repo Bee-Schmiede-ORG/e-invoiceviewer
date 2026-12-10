@@ -47,13 +47,11 @@ namespace EInvoiceViewer.OutlookClassic {
                     return Technical("Der Bericht der Container-Vorprüfung ist unvollständig.");
                 profile=info[1];flavour=info[2];
 
-                string javaHome=Environment.GetEnvironmentVariable("JAVA_HOME");
-                if(String.IsNullOrWhiteSpace(javaHome) || !Path.IsPathRooted(javaHome))
-                    return Technical("Vertrauenswürdiges lokales Java ist nicht eingerichtet.",profile,flavour);
-                string java=Path.GetFullPath(Path.Combine(javaHome,"bin","java.exe"));
+                string java=InvoiceValidation.ResolveJavaExecutable();
+                if(java==null)
+                    return Technical("Die private Java-21-Laufzeit ist nicht eingerichtet.",profile,flavour);
+                java=Path.GetFullPath(java);
                 RequireLocal(Path.GetDirectoryName(java));
-                if(!File.Exists(java) || (File.GetAttributes(java)&FileAttributes.ReparsePoint)!=0)
-                    return Technical("Vertrauenswürdiges lokales Java ist nicht eingerichtet.",profile,flavour);
                 StageVera(InvoiceValidation.ToolDirectory,Path.Combine(work,VeraJarName));
 
                 var infoXml=new FileInfo(Path.Combine(work,XmlName));

@@ -39,11 +39,9 @@ namespace EInvoiceViewer.OutlookClassic {
         }
 
         private static CheckReport CheckXml(byte[] bytes,string expectedProfile) {
-            string javaHome=Environment.GetEnvironmentVariable("JAVA_HOME");
-            if(String.IsNullOrWhiteSpace(javaHome) || javaHome.Length<3 || javaHome[1]!=':' ||
-                (javaHome[2]!='\\' && javaHome[2]!='/'))
-                return HybridXmlResult.Technical("Ein lokales JDK mit gesetztem JAVA_HOME fehlt. Siehe Validierungsanleitung.");
-            string java=Path.Combine(javaHome,"bin","java.exe");
+            string java=InvoiceValidation.ResolveJavaExecutable();
+            if(java==null)
+                return HybridXmlResult.Technical("Die private Java-21-Laufzeit fehlt.");
             string tools=InvoiceValidation.ToolDirectory;
             string temp=Path.Combine(Path.GetTempPath(),"beeschmiede-hybrid-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temp);

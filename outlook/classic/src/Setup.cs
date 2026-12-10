@@ -191,6 +191,7 @@ namespace EInvoiceViewer.OutlookClassic {
             }
             foreach(string relative in new[]{@"shared\assets\assofattura.xsl",@"licenses\AssoInvoice-LICENSE.pdf",
                 @"licenses\assosoftware-provenance.json",@"licenses\PdfPig-Apache-2.0.txt",@"licenses\Dotnet-MIT.txt",
+                @"licenses\Temurin-NOTICE.txt",@"licenses\Temurin-GPLv2-CE.txt",@"licenses\veraPDF-MPL-2.0.txt",
                 @"validators\HybridXmlCheck.java"}) {
                 string to=Path.Combine(target,relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(to));File.Copy(Path.Combine(source,relative),to,false);
@@ -229,7 +230,7 @@ namespace EInvoiceViewer.OutlookClassic {
             foreach(var view in Views()) using(var root=RegistryKey.OpenBaseKey(RegistryHive.CurrentUser,view)) {
                 Unregister(root);
                 using(var state=root.OpenSubKey(ProductInfo.Settings+@"\Installation"+(view==RegistryView.Registry64?"64":"32"),true)) {
-                    if(state!=null) {state.DeleteValue("Current",false);state.DeleteValue("Previous",false);}
+                    if(state!=null) {state.DeleteValue("Current",false);state.DeleteValue("Previous",false);state.DeleteValue("Previous2",false);}
                 }
             }
         }
@@ -237,9 +238,11 @@ namespace EInvoiceViewer.OutlookClassic {
             if(Process.GetProcessesByName("OUTLOOK").Length>0) throw new InvalidOperationException("Bitte Outlook zuerst vollständig schließen.");
             using(var root=RegistryKey.OpenBaseKey(RegistryHive.CurrentUser,View))
             using(var state=root.CreateSubKey(ProductInfo.Settings+@"\Installation"+(Environment.Is64BitProcess?"64":"32"))) {
-                string current=Convert.ToString(state.GetValue("Current","")), previous=Convert.ToString(state.GetValue("Previous",""));
+                string current=Convert.ToString(state.GetValue("Current","")),
+                    previous=Convert.ToString(state.GetValue("Previous","")),
+                    previous2=Convert.ToString(state.GetValue("Previous2",""));
                 if(mode=="remove") {
-                    Unregister(root);state.DeleteValue("Current",false);state.DeleteValue("Previous",false);
+                    Unregister(root);state.DeleteValue("Current",false);state.DeleteValue("Previous",false);state.DeleteValue("Previous2",false);
                     MessageBox.Show("Integration entfernt. Mails, Einstellungen und Paketkopien bleiben erhalten.",ProductInfo.Title);return;
                 }
                 using(var upstream=root.OpenSubKey(OutlookKeys+"Ghedy.EInvoiceViewer.Outlook"))
@@ -254,27 +257,65 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
                 string source=AppDomain.CurrentDomain.BaseDirectory;
                 string target;
+                string nextPrev=current, nextPrev2=previous;
                 if(mode=="rollback") {
                     if(String.IsNullOrEmpty(previous)) throw new InvalidOperationException("Keine frühere Paketkopie vorhanden.");
                     target=FolderName(previous);
                     CheckPrerequisites(target);
+                    nextPrev=previous2;
+                    nextPrev2="";
                 } else {
                     if(!String.IsNullOrEmpty(current) && File.Exists(Path.Combine(FolderName(current),Dll)) &&
                         AssemblyName.GetAssemblyName(Path.Combine(current,Dll)).Version>new Version(ProductInfo.Version+".0"))
                         throw new InvalidOperationException("Eine neuere Version ist installiert. Für einen Rückfall bitte die Rückfallfunktion nutzen.");
                     CheckPrerequisites(source);
                     target=Stage(source);
+                    if(!IsWorkingPackage(previous)) { nextPrev2=previous2; }
+                    if(!IsWorkingPackage(current)) { nextPrev=previous; nextPrev2=previous2; }
                 }
-                try {Register(root,target);state.SetValue("Current",target);state.SetValue("Previous",current);}
+                try {
+                    Register(root,target);
+                    state.SetValue("Current",target);
+                    state.SetValue("Previous",nextPrev);
+                    state.SetValue("Previous2",nextPrev2);
+                }
                 catch {
                     try {
                         if(String.IsNullOrEmpty(current)) Unregister(root); else Register(root,current);
-                        state.SetValue("Current",current);state.SetValue("Previous",previous);
+                        state.SetValue("Current",current);state.SetValue("Previous",previous);state.SetValue("Previous2",previous2);
                     } catch(Exception error) {Diagnostics.Write("setup recovery failed",error);}
                     throw;
                 }
+                PruneOldVersions();
                 if(notify) MessageBox.Show("Integration eingerichtet. Jetzt Outlook Classic starten.",ProductInfo.Title);
             }
+        }
+        private static bool IsWorkingPackage(string path) {
+            if(String.IsNullOrWhiteSpace(path)) return false;
+            try {
+                string full=FolderName(path);
+                return Directory.Exists(full) && (File.GetAttributes(full)&FileAttributes.ReparsePoint)==0 &&
+                    File.Exists(Path.Combine(full,Dll)) && File.Exists(Path.Combine(full,"OutlookPreview.exe"));
+            } catch { return false; }
+        }
+        private static void PruneOldVersions() {
+            try {
+                if(!Directory.Exists(Root) || (File.GetAttributes(Root)&FileAttributes.ReparsePoint)!=0) return;
+                var keep=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach(var view in Views()) using(var root=RegistryKey.OpenBaseKey(RegistryHive.CurrentUser,view))
+                using(var state=root.OpenSubKey(ProductInfo.Settings+@"\Installation"+(view==RegistryView.Registry64?"64":"32"))) {
+                    if(state==null) continue;
+                    foreach(string name in new[]{"Current","Previous","Previous2"}) {
+                        string val=Convert.ToString(state.GetValue(name,""));
+                        if(!String.IsNullOrWhiteSpace(val)) try {keep.Add(FolderName(val));} catch {}
+                    }
+                }
+                foreach(string dir in Directory.GetDirectories(Root)) {
+                    string full=Path.GetFullPath(dir);
+                    if(keep.Contains(full) || (File.GetAttributes(full)&FileAttributes.ReparsePoint)!=0) continue;
+                    try {Directory.Delete(full,true);} catch(IOException) {} catch(UnauthorizedAccessException) {}
+                }
+            } catch(Exception error) {Diagnostics.Write("version prune failed",error);}
         }
     }
 }

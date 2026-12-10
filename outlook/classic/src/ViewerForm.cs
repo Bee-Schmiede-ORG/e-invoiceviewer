@@ -46,7 +46,6 @@ namespace EInvoiceViewer.OutlookClassic {
         private DateTime lastFetch;
         private ReleaseItem cached;
         private readonly Button update=new Button {Text="Nach Updates suchen",AutoSize=true};
-        private readonly CheckBox automatic=new CheckBox {Text="Täglich nach Updates suchen",AutoSize=true};
 
         public ViewerForm(IList<Invoice> data,string xsl) {
             stylesheet=xsl;
@@ -59,15 +58,8 @@ namespace EInvoiceViewer.OutlookClassic {
             files.DropDownStyle=ComboBoxStyle.DropDownList; files.Width=250;
             var help=new Button {Text="Hilfe",AutoSize=true};
             help.Click+=delegate {ShowHelp();};
-            toolbar.Controls.AddRange(new Control[]{previousInvoice,invoices,nextInvoice,print,saveOriginal,files,open,compare,validate,validationState,update,automatic,help,status});
-            using(var settings=Registry.CurrentUser.OpenSubKey(ProductInfo.Settings))
-                automatic.Checked=settings!=null && (int)settings.GetValue("UpdateOptIn",0)==1;
-            automatic.CheckedChanged+=delegate {
-                try {using(var key=Registry.CurrentUser.CreateSubKey(ProductInfo.Settings)) key.SetValue("UpdateOptIn",automatic.Checked?1:0);}
-                catch(Exception error) {Diagnostics.Write("update preference failed",error);}
-            };
-            update.Click+=async delegate {await CheckUpdates(true);};
-            Shown+=async delegate {if(automatic.Checked) await CheckUpdates(false);};
+            toolbar.Controls.AddRange(new Control[]{previousInvoice,invoices,nextInvoice,print,saveOriginal,files,open,compare,validate,validationState,update,help,status});
+            update.Click+=async delegate {await CheckUpdates();};
             web.Dock=DockStyle.Fill;
             web.CreationProperties=new CoreWebView2CreationProperties {
                 UserDataFolder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"e-InvoiceViewer","Outlook","WebView2"),
@@ -162,25 +154,17 @@ namespace EInvoiceViewer.OutlookClassic {
                 catch(IOException) {} catch(UnauthorizedAccessException) {}
             };
         }
-        private async System.Threading.Tasks.Task CheckUpdates(bool manual) {
+        private async System.Threading.Tasks.Task CheckUpdates() {
             if(checking) return;
             checking=true;update.Enabled=false;
             try {
-                if(!manual) {
-                    using(var key=Registry.CurrentUser.CreateSubKey(ProductInfo.Settings)) {
-                        DateTime previous;
-                        if(DateTime.TryParse(Convert.ToString(key.GetValue("UpdateLastUtc","")),null,System.Globalization.DateTimeStyles.RoundtripKind,out previous) &&
-                           previous.ToUniversalTime().AddHours(24)>DateTime.UtcNow) return;
-                        key.SetValue("UpdateLastUtc",DateTime.UtcNow.ToString("o"));
-                    }
-                }
                 if(!checkedThisSession || lastFetch.AddMinutes(5)<=DateTime.UtcNow) {
                     cached=await ReleaseUpdates.Check();
                     checkedThisSession=true;lastFetch=DateTime.UtcNow;
                 }
-                if(IsDisposed || (!manual && !automatic.Checked)) return;
+                if(IsDisposed) return;
                 if(cached==null) {
-                    if(manual) MessageBox.Show(this,"Keine neuere passende Version gefunden. Installiert: "+ProductInfo.Version,"Updates");
+                    MessageBox.Show(this,"Keine neuere passende Version gefunden. Installiert: "+ProductInfo.Version,"Updates");
                     return;
                 }
                 var choice=OfferUpdate(this,cached);
@@ -202,7 +186,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
             } catch(Exception error) {
                 Diagnostics.Write("update check failed",error);
-                if(manual && !IsDisposed) MessageBox.Show(this,"Updateprüfung oder Download nicht möglich: "+error.Message,"Updates");
+                if(!IsDisposed) MessageBox.Show(this,"Updateprüfung oder Download nicht möglich: "+error.Message,"Updates");
             } finally {checking=false;if(!IsDisposed) update.Enabled=true;}
         }
         internal static int RunStandaloneUpdateCheck() {

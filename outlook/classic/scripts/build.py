@@ -124,6 +124,9 @@ with zipfile.ZipFile(package) as archive:
             (project / "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"),
             (project / "licenses/PdfPig-Apache-2.0.txt", "licenses/PdfPig-Apache-2.0.txt"),
             (project / "licenses/Dotnet-MIT.txt", "licenses/Dotnet-MIT.txt"),
+            (project / "licenses/Temurin-NOTICE.txt", "licenses/Temurin-NOTICE.txt"),
+            (project / "licenses/Temurin-GPLv2-CE.txt", "licenses/Temurin-GPLv2-CE.txt"),
+            (project / "licenses/veraPDF-MPL-2.0.txt", "licenses/veraPDF-MPL-2.0.txt"),
             (root / "LICENSE", "LICENSE"),
             (project / "WINDOWS-DE.md", "INSTALLATION-DE.md"),
             (project / "VALIDIERUNG-DE.md", "VALIDIERUNG-DE.md"),
@@ -136,6 +139,99 @@ with zipfile.ZipFile(package) as archive:
         (folder / "WEBVIEW2-LICENSE.txt").write_bytes(license_text)
         (folder / "WEBVIEW2-ORIGIN.json").write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
     shutil.copyfile(root / "tests/fixtures/IT00000000000_TEST01.xml", output / "FATTURA-DI-PROVA.xml")
+
+def fetch_verified(url, dest, expected_sha):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.is_file() and hashlib.sha256(dest.read_bytes()).hexdigest() == expected_sha:
+        return dest
+    part = dest.with_suffix(dest.suffix + ".part")
+    with urllib.request.urlopen(url, timeout=180) as resp, part.open("wb") as out:
+        shutil.copyfileobj(resp, out)
+    actual = hashlib.sha256(part.read_bytes()).hexdigest()
+    assert actual == expected_sha, f"SHA-256 mismatch for {dest.name}: {actual} != {expected_sha}"
+    part.replace(dest)
+    return dest
+
+val_versions = json.loads((project / "validation-versions.json").read_text(encoding="utf-8-sig"))
+val_artifacts = val_versions["baseline"]["artifacts"]
+val_cache = root / ".test-artifacts" / "validation-cache"
+val_out = output / "Validation"
+if val_out.exists():
+    shutil.rmtree(val_out)
+val_out.mkdir(parents=True, exist_ok=True)
+
+jdk_info = val_artifacts["temurin_jdk21"]
+jdk_zip = fetch_verified(jdk_info["source"], val_cache / jdk_info["name"], jdk_info["sha256"])
+jdk_dir = val_cache / "jdk-21"
+if not (jdk_dir / "bin/java.exe").is_file():
+    if jdk_dir.exists():
+        shutil.rmtree(jdk_dir)
+    jdk_extract = val_cache / "jdk-extract"
+    if jdk_extract.exists():
+        shutil.rmtree(jdk_extract)
+    with zipfile.ZipFile(jdk_zip) as zf:
+        zf.extractall(jdk_extract)
+    inner = next(jdk_extract.iterdir())
+    inner.replace(jdk_dir)
+    shutil.rmtree(jdk_extract)
+
+jre_out = val_out / "jre-21"
+subprocess.run([
+    str(jdk_dir / "bin/jlink.exe"),
+    "--add-modules", "java.base,java.compiler,java.desktop,java.logging,java.management,java.xml,jdk.compiler,jdk.crypto.ec",
+    "--strip-debug", "--no-man-pages", "--no-header-files", "--compress=zip-6",
+    "--output", str(jre_out)
+], check=True)
+
+kosit_info = val_artifacts["jar"]
+kosit_jar = fetch_verified(kosit_info["source"], val_cache / kosit_info["name"], kosit_info["sha256"])
+shutil.copyfile(kosit_jar, val_out / kosit_info["name"])
+
+rules_info = val_artifacts["rules"]
+rules_zip = fetch_verified(rules_info["source"], val_cache / rules_info["name"], rules_info["sha256"])
+xr_out = val_out / "XRechnung"
+with zipfile.ZipFile(rules_zip) as zf:
+    zf.extractall(xr_out)
+
+vera_info = val_artifacts["verapdf"]
+vera_cached_jar = val_cache / vera_info["cli_jar"]
+if not (vera_cached_jar.is_file() and hashlib.sha256(vera_cached_jar.read_bytes()).hexdigest() == vera_info["cli_jar_sha256"]):
+    vera_zip = fetch_verified(vera_info["source"], val_cache / vera_info["name"], vera_info["sha256"])
+    vera_extract = val_cache / "verapdf-extract"
+    if vera_extract.exists():
+        shutil.rmtree(vera_extract)
+    with zipfile.ZipFile(vera_zip) as zf:
+        zf.extractall(vera_extract)
+    installer_jar = next(vera_extract.rglob("verapdf-izpack-installer-*.jar"))
+    vera_installed = vera_extract / "installed"
+    auto_xml = vera_extract / "auto-install.xml"
+    auto_xml.write_text(
+        '<AutomatedInstallation langpack="eng">\n'
+        '  <com.izforge.izpack.panels.htmlhello.HTMLHelloPanel id="welcome"/>\n'
+        f'  <com.izforge.izpack.panels.target.TargetPanel id="install_dir"><installpath>{vera_installed}</installpath></com.izforge.izpack.panels.target.TargetPanel>\n'
+        '  <com.izforge.izpack.panels.packs.PacksPanel id="sdk_pack_select">\n'
+        '    <pack index="0" name="veraPDF GUI" selected="false"/>\n'
+        '    <pack index="1" name="veraPDF CLI" selected="true"/>\n'
+        '    <pack index="2" name="veraPDF Documentation" selected="false"/>\n'
+        '    <pack index="3" name="veraPDF Sample Plugins" selected="false"/>\n'
+        '  </com.izforge.izpack.panels.packs.PacksPanel>\n'
+        '  <com.izforge.izpack.panels.install.InstallPanel id="install"/>\n'
+        '  <com.izforge.izpack.panels.finish.FinishPanel id="finish"/>\n'
+        '</AutomatedInstallation>\n',
+        encoding="utf-8"
+    )
+    subprocess.run([str(jdk_dir / "bin/java.exe"), "-jar", str(installer_jar), str(auto_xml)], check=True)
+    cli_jar = next(vera_extract.rglob(vera_info["cli_jar"]))
+    assert hashlib.sha256(cli_jar.read_bytes()).hexdigest() == vera_info["cli_jar_sha256"], "veraPDF CLI JAR SHA-256 mismatch"
+    shutil.copyfile(cli_jar, vera_cached_jar)
+    shutil.rmtree(vera_extract)
+shutil.copyfile(vera_cached_jar, val_out / vera_info["cli_jar"])
+
+zugferd_out = val_out / "Factur-X"
+zugferd_out.mkdir(parents=True, exist_ok=True)
+zugferd_src = root / "tools/ZUGFeRD_2.5.2_DE.zip"
+assert hashlib.sha256(zugferd_src.read_bytes()).hexdigest() == "4d35c28b486de495b9db58581b1e5b5e38eeaf83b409e813bd8fe1ace7f7d72e", "ZUGFeRD ZIP SHA-256 mismatch"
+shutil.copyfile(zugferd_src, zugferd_out / "ZUGFeRD_2.5.2_DE.zip")
 test_exe = output / "x64" / "InvoiceEngineTests.exe"
 command = [str(compiler), "/nologo", "/codepage:65001", "/utf8output", "/target:exe", "/out:" + str(test_exe),
            "/reference:System.dll", "/reference:System.Core.dll", "/reference:System.Xml.dll",
@@ -153,9 +249,13 @@ payload_names = [
     "licenses/AssoInvoice-LICENSE.pdf", "licenses/assosoftware-provenance.json",
     "THIRD_PARTY_NOTICES.md", "LICENSE", "INSTALLATION-DE.md", "VALIDIERUNG-DE.md", "VALIDIERUNG-VERSIONEN.json", "LEGGIMI.md", "PRIVACY.md",
     "validators/HybridXmlCheck.java", "WEBVIEW2-LICENSE.txt", "WEBVIEW2-ORIGIN.json", "licenses/PdfPig-Apache-2.0.txt", "licenses/Dotnet-MIT.txt",
+    "licenses/Temurin-NOTICE.txt", "licenses/Temurin-GPLv2-CE.txt", "licenses/veraPDF-MPL-2.0.txt",
 ]
 with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
     archive.write(output / "FATTURA-DI-PROVA.xml", "FATTURA-DI-PROVA.xml")
+    for item in sorted(val_out.rglob("*")):
+        if item.is_file():
+            archive.write(item, "Validation/" + item.relative_to(val_out).as_posix())
     for arch in ("x86", "x64"):
         for name in sorted(set(payload_names) | bundled):
             archive.write(output / arch / name, arch + "/" + name)

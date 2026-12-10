@@ -5,9 +5,9 @@ die Regelprüfung ausdrücklich auf Anforderung aus, in einem separaten
 Java-Prozess aus dem Viewer, nie aus Outlook. Die Originalrechnung bleibt
 unverändert. Kein Upload und kein lokaler Server.
 
-Für die Prüfung JDK/JRE 17 oder 21 aus vertrauenswürdiger Quelle installieren
-und JAVA_HOME setzen (Java muss unter bin/java.exe liegen). Unter
-%LOCALAPPDATA%\BeeSchmiede\EInvoiceViewer\Validation ablegen:
+Für die Prüfung liefert der Offline-Installer eine private Java-21-Laufzeit
+(per `jlink`, ohne Änderungen an `JAVA_HOME` oder `PATH`) sowie alle
+Prüfwerkzeuge direkt unter `%LOCALAPPDATA%\BeeSchmiede\EInvoiceViewer\Validation` mit:
 
 - [KoSIT Validator 1.6.3](https://github.com/itplr-kosit/validator/releases/tag/v1.6.3):
   validator-1.6.3-standalone.jar. Komplette
@@ -54,14 +54,13 @@ Die Windows-Jobgrenzen begrenzen Zeit, Speicher und Kindprozesse, ersetzen
 aber keine Betriebssystem-Netzsandbox. Die praktische Sicherheitsabnahme
 dieses neuen Validatorpfads auf Ziel-Windows bleibt Freigabevoraussetzung.
 
-Validatoren und Java werden nicht mitgeliefert oder automatisch installiert.
-Nur Originalpakete verwenden. Der Viewer prüft den SHA‑256-Wert des KoSIT-JARs
+Validatoren und die private Java-21-Laufzeit werden vollständig offline mitgeliefert.
+Nur geprüfte Originalpakete werden verwendet. Der Viewer prüft den SHA‑256-Wert des KoSIT-JARs
   und alle 97 Dateien der entpackten Konfiguration gegen die fest hinterlegte
   Originalfassung. Fehlende, geänderte oder zusätzliche Einträge sowie symbolische
   Links und Windows-Verzeichnisverknüpfungen werden abgelehnt. Nur die geprüften
   Bytes werden in einen lokalen Arbeitsordner kopiert und von Java verwendet;
-  es wird nichts automatisch heruntergeladen. Die lokale Java-Installation muss
-  weiterhin aus vertrauenswürdiger Quelle stammen. KoSIT ist Apache-2.0; Saxon-HE ist MPL-2.0, in KoSIT bereits integriert.
+  es wird nichts automatisch heruntergeladen. KoSIT ist Apache-2.0; Saxon-HE ist MPL-2.0, in KoSIT bereits integriert; veraPDF wird unter MPL-2.0 verwendet.
 Kein separater Saxon-/IKVM-Stack und keine proprietäre Komponente werden
 übernommen. Die Versionspins müssen bei neuen fachlichen Anforderungen und
 Sicherheitsmeldungen kontrolliert aktualisiert werden.

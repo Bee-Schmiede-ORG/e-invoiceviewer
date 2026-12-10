@@ -10,7 +10,7 @@ durchführen. Dieses Programm archiviert nicht; Originalanhänge unverändert se
 1. Windows mit **Outlook Classic** (x86 oder x64), .NET Framework 4.8 und Microsoft
    Edge WebView2 Runtime. Neues Outlook, Web und ARM64-Outlook werden nicht
    unterstützt. Es werden keine Microsoft-Komponenten ungefragt nachinstalliert.
-2. Die einzelne Datei **viewer-1.2.0-setup.exe** und die zugehörige SHA-256-Prüfsumme
+2. Die einzelne Datei **viewer-1.3.0-setup.exe** und die zugehörige SHA-256-Prüfsumme
    aus vertrauenswürdiger Quelle beziehen. Der Prüfkandidat ist unsigniert.
    Die Prüfsumme ist kein Herausgebernachweis. Windows-/Office-Schutz nicht umgehen.
 3. Outlook schließen, Setup doppelklicken und dem deutschen Assistenten folgen.
@@ -34,9 +34,8 @@ durchführen. Dieses Programm archiviert nicht; Originalanhänge unverändert se
   [Validierung](VALIDIERUNG-DE.md). Ohne lokal eingerichtete Prüfwerkzeuge bleibt
   das Ergebnis „technisch nicht prüfbar“. Die Rechnungsanzeige funktioniert weiter.
   Der Bericht zeigt die aus dem Rechnungs-XML entnommenen Basisinformationen und nur die vom Prüfwerkzeug gemeldeten Befunde. **Als PDF drucken …** verwendet ausschließlich **Microsoft Print to PDF**; Windows fragt nach dem Speicherort. Fehlt der PDF-Drucker, **Prüfbericht speichern …** für TXT nutzen. Der Viewer sendet keine Datei. Vor manueller Weitergabe den Inhalt auf vertrauliche Rechnungsdaten prüfen.
-- „Nach Updates suchen“ ruft nur öffentliche GitHub-Release-Metadaten ab.
-  Hintergrundabfrage ist standardmäßig aus. Selbst herunterladen und bewusst
-  installieren; kein automatischer Download oder Programmstart.
+- „Nach Updates suchen“ ruft nur auf ausdrückliche Benutzeraktion öffentliche GitHub-Release-Metadaten ab.
+  Es finden keine automatischen Hintergrundabfragen statt. Heruntergeladene Updates werden per SHA-256 geprüft.
 
 ## Aktualisieren, zurückfallen, entfernen
 

@@ -51,6 +51,14 @@ namespace EInvoiceViewer.OutlookClassic {
         internal const string MustangProfile="Mustangproject 2.26.0 · PDF/A-/Hybridcontainer und XML-Profil";
         private const int ReportLimit=4*1024*1024;
         internal static string ToolDirectory {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BeeSchmiede","EInvoiceViewer","Validation");}}
+        internal static string ResolveJavaExecutable() {
+            string bundled=Path.Combine(ToolDirectory,"jre-21","bin","java.exe");
+            if(File.Exists(bundled) && (File.GetAttributes(bundled)&FileAttributes.ReparsePoint)==0) return bundled;
+            string javaHome=Environment.GetEnvironmentVariable("JAVA_HOME");
+            if(String.IsNullOrWhiteSpace(javaHome) || !Path.IsPathRooted(javaHome) || javaHome.StartsWith(@"\\",StringComparison.Ordinal)) return null;
+            string fallback=Path.Combine(javaHome,"bin","java.exe");
+            return File.Exists(fallback) && (File.GetAttributes(fallback)&FileAttributes.ReparsePoint)==0 ? fallback : null;
+        }
         internal static XmlDocument ReadSafe(Stream stream) {
             var settings=new XmlReaderSettings {DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=ReportLimit};
             var doc=new XmlDocument {XmlResolver=null};
@@ -164,11 +172,9 @@ namespace EInvoiceViewer.OutlookClassic {
             if(invoice==null || invoice.SelectSingleNode("//processing-instruction('xml-stylesheet') | //@*[namespace-uri()='http://www.w3.org/2001/XMLSchema-instance' and (local-name()='schemaLocation' or local-name()='noNamespaceSchemaLocation')]")!=null)
                 return new CheckReport(CheckStatus.Technical,profile,"Das XML enthält externe Verarbeitungs- oder Schemahinweise. Diese werden nicht ausgeführt.");
             string tool=ToolDirectory;
-            string javaHome=Environment.GetEnvironmentVariable("JAVA_HOME");
-            string java=String.IsNullOrWhiteSpace(javaHome) || !Path.IsPathRooted(javaHome) || javaHome.StartsWith(@"\\",StringComparison.Ordinal)
-                ? null : Path.Combine(javaHome,"bin","java.exe");
-            if(java==null || !File.Exists(java))
-                return new CheckReport(CheckStatus.Technical,profile,"Java für die optionale lokale XRechnung-Prüfung fehlt. Siehe Installationsanleitung.");
+            string java=ResolveJavaExecutable();
+            if(java==null)
+                return new CheckReport(CheckStatus.Technical,profile,"Die private Java-21-Laufzeit für die lokale XRechnung-Prüfung fehlt.");
             string temp=Path.Combine(Path.GetTempPath(),"beeschmiede-validation-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temp);
             try {

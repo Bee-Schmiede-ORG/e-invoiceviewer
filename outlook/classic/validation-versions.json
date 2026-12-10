@@ -14,9 +14,26 @@
       "xrechnung": "3.0.2",
       "configuration": "2026-08-31",
       "embedded_cen": "1.3.16",
-      "java_minimum": 17
+      "verapdf": "1.30.4",
+      "zugferd": "2.5.2",
+      "java_runtime": "21.0.13.1+2",
+      "java_minimum": 21
     },
     "artifacts": {
+      "temurin_jdk21": {
+        "name": "OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip",
+        "sha256": "bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2",
+        "source": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip",
+        "license": "GPL-2.0-with-classpath-exception (jlink private runtime)"
+      },
+      "verapdf": {
+        "name": "verapdf-greenfield-1.30.4-installer.zip",
+        "sha256": "04415ef3f149526a3048b9889723e81320ddf013bd891bcc7f0f297f3eadcc23",
+        "cli_jar": "cli-1.30.4.jar",
+        "cli_jar_sha256": "61f833f6766ca277784fe70b2048161b2ca65ee0de2f3ba092b822ba883c63ac",
+        "source": "https://software.verapdf.org/rel/1.30/verapdf-greenfield-1.30.4-installer.zip",
+        "license": "MPL-2.0 / GPL-3.0-or-later"
+      },
       "jar": {
         "name": "validator-1.6.3-standalone.jar",
         "sha256": "799e64befca97d4080e03608c80b85dd5a5ecc5f4ae4f35d1116ec2855b9a7c9",

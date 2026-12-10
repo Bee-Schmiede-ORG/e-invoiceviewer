@@ -58,6 +58,18 @@ def main():
                          "INSTALLATION-DE.md", "VALIDIERUNG-DE.md", "VALIDIERUNG-VERSIONEN.json", "validators/HybridXmlCheck.java"):
                 if not (payload / folder / name).is_file():
                     raise ValueError(f"{folder}/{name}: fehlt")
+        if pe_machine(payload / "Validation/jre-21/bin/java.exe") != 0x8664:
+            raise ValueError("Validation/jre-21/bin/java.exe: falsche Architektur")
+        expected_validation = {
+            "Validation/validator-1.6.3-standalone.jar": "799e64befca97d4080e03608c80b85dd5a5ecc5f4ae4f35d1116ec2855b9a7c9",
+            "Validation/cli-1.30.4.jar": "61f833f6766ca277784fe70b2048161b2ca65ee0de2f3ba092b822ba883c63ac",
+            "Validation/XRechnung/scenarios.xml": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0",
+            "Validation/Factur-X/ZUGFeRD_2.5.2_DE.zip": "4d35c28b486de495b9db58581b1e5b5e38eeaf83b409e813bd8fe1ace7f7d72e",
+        }
+        for rel, digest in expected_validation.items():
+            item = payload / rel
+            if not item.is_file() or sha(item) != digest:
+                raise ValueError(f"{rel}: fehlt oder SHA-256 stimmt nicht überein")
         subprocess.run(["makensis", "-VERSION"], check=True)
         subprocess.run(["makensis", f"-DPAYLOAD={payload.as_posix()}", f"-DVERSION={version}",
                         f"-DOUTPUT={target.as_posix()}", str(HERE / "ViewerSetup.nsi")], check=True)
