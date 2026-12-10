@@ -16,6 +16,7 @@ namespace EInvoiceViewer.OutlookClassic {
         public bool SenderMatches;
         public bool ContainerSenderMatches;
         public byte[] OriginalPdf;
+        public byte[] OriginalBytes;
         public override string ToString() { return Name; }
     }
     public sealed class EmbeddedFile {
@@ -39,6 +40,7 @@ namespace EInvoiceViewer.OutlookClassic {
         public static bool IsInvoiceName(string name) {return MailPolicy.IsInvoiceName(name);}
         public static Invoice ReadInvoice(byte[] bytes, string name, bool senderMatches) {
             if (bytes.Length > MaxFile) throw new InvalidDataException("Rechnung größer als 20 MiB.");
+            byte[] originalBytes = bytes;
             byte[] originalPdf = name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? bytes : null;
             if (originalPdf != null) bytes = HybridInvoice.Extract(originalPdf);
             if (name.EndsWith(".p7m", StringComparison.OrdinalIgnoreCase)) {
@@ -69,7 +71,31 @@ namespace EInvoiceViewer.OutlookClassic {
             }
             if (originalPdf != null && !GermanInvoice.IsCii(root)) throw new InvalidDataException("Das eingebettete XML ist keine unterstützte CII-Rechnung.");
             if (GermanInvoice.IsSupported(root)) GermanInvoice.RequireStructure(root);
-            return new Invoice { Name = name, Document = doc, SenderMatches = senderMatches, OriginalPdf = originalPdf };
+            return new Invoice { Name = name, Document = doc, SenderMatches = senderMatches, OriginalPdf = originalPdf, OriginalBytes = originalBytes };
+        }
+        // Export the received bytes, not a reconstruction of the XML or PDF.
+        public static void SaveOriginal(Invoice invoice, string destination) {
+            if (invoice == null || invoice.OriginalBytes == null)
+                throw new InvalidDataException("Originaldatei nicht verfügbar.");
+            string target = Path.GetFullPath(destination);
+            string staging = Path.Combine(Path.GetDirectoryName(target),
+                ".invoice-" + Guid.NewGuid().ToString("N") + ".tmp");
+            bool created = false;
+            try {
+                using (FileStream output = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
+                    created = true;
+                    output.Write(invoice.OriginalBytes, 0, invoice.OriginalBytes.Length);
+                    output.Flush(true);
+                }
+                // File.Move without overwrite preserves an existing target, including concurrent creation.
+                File.Move(staging, target);
+                created = false;
+            } finally {
+                if (created) {
+                    try { File.Delete(staging); }
+                    catch (IOException) {} catch (UnauthorizedAccessException) {}
+                }
+            }
         }
         public static string Render(Invoice invoice, string stylesheet) {
             if (GermanInvoice.IsSupported(invoice.Document.DocumentElement)) return GermanInvoice.Render(invoice.Document.DocumentElement);
