@@ -90,6 +90,13 @@ with zipfile.ZipFile(package) as archive:
         subprocess.run([str(collection_test)], check=True, timeout=30)
         subprocess.run([str(folder / "OutlookPreview.exe"), "--startup-test"], check=True, timeout=30)
         print(arch + ": native WinForms startup passed")
+        report_test = folder / "ValidationReportDialogTests.exe"
+        subprocess.run([str(compiler), "/nologo", "/codepage:65001", "/target:exe", "/platform:" + arch,
+                        "/out:" + str(report_test), "/reference:System.Xml.dll", "/reference:System.Windows.Forms.dll",
+                        "/reference:" + str(folder / "OutlookPreview.exe"),
+                        str(project / "tests/ValidationReportDialogTests.cs")], check=True)
+        subprocess.run([str(report_test)], check=True, timeout=30)
+        report_test.unlink()
         (folder / "shared/assets").mkdir(parents=True,exist_ok=True)
         (folder / "licenses").mkdir(exist_ok=True)
         shutil.copyfile(root / "shared/assets/assofattura.xsl", folder / "shared/assets/assofattura.xsl")

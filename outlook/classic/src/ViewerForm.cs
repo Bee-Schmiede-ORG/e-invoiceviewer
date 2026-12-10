@@ -242,27 +242,11 @@ namespace EInvoiceViewer.OutlookClassic {
                 CheckReport report=await System.Threading.Tasks.Task.Run(()=>InvoiceValidation.Run(invoice.OriginalBytes,invoice.OriginalPdf!=null,invoice.Document));
                 if(IsDisposed || !ReferenceEquals(invoices.SelectedItem,invoice)) return;
                 validationState.Text="Validierung: "+report.Summary;
-                ShowReport(report);
+                ValidationReportDialog.Show(this,report,invoice);
             } catch(Exception error) {
                 Diagnostics.Write("validation request failed",error);
                 if(!IsDisposed && ReferenceEquals(invoices.SelectedItem,invoice)) validationState.Text="Validierung: technisch nicht prüfbar";
             } finally {validationRunning=false;if(!IsDisposed) validate.Enabled=true;}
-        }
-        private void ShowReport(CheckReport report) {
-            using(var dialog=new Form {Text="Lokaler Prüfbericht: "+report.Summary,Width=740,Height=510,StartPosition=FormStartPosition.CenterParent}) {
-                var text=new TextBox {Text=report.Text,ReadOnly=true,Multiline=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill};
-                var save=new Button {Text="Prüfbericht speichern",Dock=DockStyle.Bottom,Height=30};
-                save.Click+=delegate {
-                    try {
-                        using(var chooser=new SaveFileDialog {FileName="Prüfbericht.txt",Filter="Textdatei|*.txt",OverwritePrompt=false}) {
-                            if(chooser.ShowDialog(dialog)!=DialogResult.OK) return;
-                            using(var file=new StreamWriter(new FileStream(chooser.FileName,FileMode.CreateNew))) file.Write(report.Text);
-                        }
-                    } catch(Exception error) {Diagnostics.Write("validation report save failed",error);
-                        MessageBox.Show(dialog,"Prüfbericht konnte nicht gespeichert werden. Bitte einen neuen Namen und einen schreibbaren Ordner wählen.","Prüfbericht");}
-                };
-                dialog.Controls.Add(text);dialog.Controls.Add(save);dialog.ShowDialog(this);
-            }
         }
         private void ShowHelp() {
             using(var dialog=new Form {Text="Hilfe zum E-Rechnungsviewer",Width=680,Height=510,StartPosition=FormStartPosition.CenterParent}) {
