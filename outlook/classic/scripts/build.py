@@ -73,6 +73,10 @@ with zipfile.ZipFile(package) as archive:
                 shutil.copyfile(item, folder / item.name)
                 bundled.add(item.name)
         compile_file(folder / "OutlookSetup.exe", ["Setup.cs", "WindowBranding.cs", "BridgeSupport.cs", "ProductInfo.cs"], "winexe", arch, viewer=False)
+        setup_test = cache / ("SetupDetectionTests-" + arch + ".exe")
+        subprocess.run([str(compiler), "/nologo", "/codepage:65001", "/target:exe", "/platform:" + arch,
+                        "/out:" + str(setup_test), str(project / "tests/SetupDetectionTests.cs")], check=True)
+        subprocess.run([str(setup_test), str(folder / "OutlookSetup.exe")], check=True, timeout=30)
         com_test = cache / ("ComStartupTests-" + arch + ".exe")
         subprocess.run([str(compiler), "/nologo", "/target:exe", "/platform:" + arch,
                         "/out:" + str(com_test), "/reference:" + str(folder / "EInvoiceViewer.Outlook.dll"),
