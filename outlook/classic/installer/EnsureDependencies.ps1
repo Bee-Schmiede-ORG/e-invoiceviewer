@@ -72,8 +72,17 @@ function Verify-ValidationDependencies {
     if (-not (Test-Path -LiteralPath $javaExe)) {
         throw "Private Java-21-Laufzeit fehlt unter $javaExe."
     }
-    $out = & $javaExe -version 2>&1 | Out-String
-    if ($LASTEXITCODE -ne 0 -or $out -notmatch 'version\s+"21\.') {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo($javaExe, '-version')
+    $psi.RedirectStandardError = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    $stderr = $proc.StandardError.ReadToEnd()
+    $stdout = $proc.StandardOutput.ReadToEnd()
+    $proc.WaitForExit()
+    $out = "$stdout`n$stderr"
+    if ($proc.ExitCode -ne 0 -or $out -notmatch 'version\s+"21\.') {
         throw "Private Java-21-Laufzeit konnte nicht gestartet werden."
     }
     Write-Step "Private Java-21-Laufzeit (ohne JAVA_HOME/PATH) verifiziert."
