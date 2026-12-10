@@ -190,7 +190,8 @@ namespace EInvoiceViewer.OutlookClassic {
                    name=="WEBVIEW2-ORIGIN.json") File.Copy(item,Path.Combine(target,name),false);
             }
             foreach(string relative in new[]{@"shared\assets\assofattura.xsl",@"licenses\AssoInvoice-LICENSE.pdf",
-                @"licenses\assosoftware-provenance.json",@"licenses\PdfPig-Apache-2.0.txt",@"licenses\Dotnet-MIT.txt"}) {
+                @"licenses\assosoftware-provenance.json",@"licenses\PdfPig-Apache-2.0.txt",@"licenses\Dotnet-MIT.txt",
+                @"validators\HybridXmlCheck.java"}) {
                 string to=Path.Combine(target,relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(to));File.Copy(Path.Combine(source,relative),to,false);
             }
