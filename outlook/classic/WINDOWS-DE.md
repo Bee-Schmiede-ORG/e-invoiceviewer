@@ -2,44 +2,55 @@
 
 [BEE-SCHMIEDE](https://bee-schmiede.de) · Rechnungen anzeigen, prüfen und lokal verarbeiten.
 
-**Prüfkandidat, nicht freigegeben.** Vor Weitergabe die [Windows-Abnahme](../../docs/OUTLOOK-TESTCHECKLISTE.md)
-durchführen. Dieses Programm archiviert nicht; Originalanhänge unverändert separat aufbewahren.
+**Aktuelle Version: 1.4.0 (`viewer-v1.4.0`).** Dieses Programm archiviert nicht; Originalanhänge unverändert separat aufbewahren. Vor produktiver Weitergabe im eigenen Umfeld empfiehlt sich die kurze [Windows-Abnahme](../../docs/OUTLOOK-TESTCHECKLISTE.md).
 
 ## Installieren
 
 1. Windows mit **Outlook Classic** (x86 oder x64), .NET Framework 4.8 und Microsoft
-   Edge WebView2 Runtime. Neues Outlook, Web und ARM64-Outlook werden nicht
+   Edge WebView2 Runtime. Neues Outlook, Web, Mac und ARM64-Outlook werden nicht
    unterstützt. Es werden keine Microsoft-Komponenten ungefragt nachinstalliert.
-2. Die einzelne Datei **viewer-1.3.0-setup.exe** und die zugehörige SHA-256-Prüfsumme
-   aus vertrauenswürdiger Quelle beziehen. Der Prüfkandidat ist unsigniert.
-   Die Prüfsumme ist kein Herausgebernachweis. Windows-/Office-Schutz nicht umgehen.
+2. Die einzelne Offline-Installationsdatei **`viewer-1.4.0-setup.exe`** und die zugehörige
+   Prüfsumme **`viewer-1.4.0-setup.exe.sha256`** aus dem offiziellen
+   [GitHub-Release](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.4.0)
+   beziehen. Der Installer ist aktuell unsigniert; die Prüfsumme prüft die Dateiintegrität,
+   ist aber kein Herausgebernachweis. Windows-/Office-Schutz nicht umgehen.
 3. Outlook schließen, Setup doppelklicken und dem deutschen Assistenten folgen.
-   Setup erkennt Classic und wählt die passende Bitness. Keine manuelle ZIP-Entpackung,
-   kein Konto und kein Lizenzschlüssel. Alte italienische Vorschau bei Konflikt
+   Setup erkennt Outlook Classic automatisch, wählt die passende Bitness (x86/x64)
+   und richtet die gebündelten Offline-Prüfwerkzeuge samt privater Java-21-Laufzeit
+   (`jlink`, ohne Änderung an `JAVA_HOME`/`PATH`) lokal ein. Keine manuelle ZIP-Entpackung,
+   kein Konto und kein Lizenzschlüssel. Eine alte italienische Vorschau bei Konflikt
    zuerst mit deren Original-Setup entfernen.
-4. Outlook starten. In der Testmail **E-Rechnungen → Rechnung anzeigen** öffnen.
+4. Outlook starten. In einer Rechnungs-Mail **E-Rechnungen → Rechnung anzeigen**
+   oder **Rechnung prüfen** öffnen.
 
 ## Benutzen
 
-- XRechnung UBL/CII und verbreitete ZUGFeRD-/Factur-X-PDFs lokal anzeigen und drucken.
-  Bei hybriden Rechnungen „Original-PDF gegenüberstellen“ wählen. Links steht
-  das Original seitenweise als Bild (auch bei Scans ohne PDF-Text), rechts die
+- **Anzeigen & Zweifenstervergleich:** XRechnung UBL/CII und ZUGFeRD-/Factur-X-PDFs lokal anzeigen und drucken.
+  Bei hybriden Rechnungen **„Original-PDF gegenüberstellen“** wählen: Links steht
+  das Original seitenweise als lokal gerastertes Bild (auch bei Scans ohne PDF-Text), rechts die
   strukturierten Rechnungsdaten. „Zurück“ und „Weiter“ wechseln die PDF-Seite,
   „Vorherige Rechnung“ und „Nächste Rechnung“ den Rechnungsanhang.
-  Keine automatische Aussage zur Übereinstimmung. Wenn die Bildvorschau nicht
+  Keine automatische Aussage zur inhaltlichen Übereinstimmung. Wenn die Bildvorschau nicht
   möglich ist, lässt sich das Original nach Bestätigung separat öffnen.
-- „Original speichern“ speichert unveränderte Bytes der ausgewählten Rechnung.
-  Bestehende Zieldateien werden nicht überschrieben; keine Archivierung.
-- „Rechnung prüfen“ ist eine **optionale** Offline-Regelprüfung; siehe
-  [Validierung](VALIDIERUNG-DE.md). Ohne lokal eingerichtete Prüfwerkzeuge bleibt
-  das Ergebnis „technisch nicht prüfbar“. Die Rechnungsanzeige funktioniert weiter.
-  Der Bericht zeigt die aus dem Rechnungs-XML entnommenen Basisinformationen und nur die vom Prüfwerkzeug gemeldeten Befunde. **Als PDF drucken …** verwendet ausschließlich **Microsoft Print to PDF**; Windows fragt nach dem Speicherort. Fehlt der PDF-Drucker, **Prüfbericht speichern …** für TXT nutzen. Der Viewer sendet keine Datei. Vor manueller Weitergabe den Inhalt auf vertrauliche Rechnungsdaten prüfen.
-- „Nach Updates suchen“ ruft nur auf ausdrückliche Benutzeraktion öffentliche GitHub-Release-Metadaten ab.
-  Es finden keine automatischen Hintergrundabfragen statt. Heruntergeladene Updates werden per SHA-256 geprüft.
+- **Original speichern:** Speichert unveränderte Bytes der ausgewählten Rechnung.
+  Bestehende Zieldateien werden nicht still überschrieben; keine GoBD-Archivierung.
+- **Rechnung prüfen (Offline-Validierung):** Führt auf ausdrücklichen Klick die lokale
+  Regelprüfung mit KoSIT 1.6.3 (XRechnung `2026-08-31`), veraPDF 1.30.4 und allen fünf
+  offiziellen FeRD-2.5.2-Profilen aus; siehe [Validierung](VALIDIERUNG-DE.md).
+  Der Prüfbericht zeigt eine klare Prüfübersicht je Bereich (ohne falsches Grün),
+  Basisinformationen inkl. **SHA-256** der Originaldatei sowie nach Schweregrad
+  (*Alle*, *Fehler*, *Warnungen*, *Hinweise*) filterbare Detailbefunde.
+- **Prüfbericht & gemeinsamer Export:**
+  - **Als PDF speichern …** speichert den Bericht direkt als Standard-PDF (ehrlich ohne PDF/A-2b-Behauptung); zusätzlich stehen **Als PDF drucken …**, **CSV**, **TXT** und **Validator-XML speichern …** (unveränderte Rohberichte der eingesetzten Validatoren) zur Verfügung.
+  - **Rechnung & Prüfbericht speichern …** legt das bytegetreue Rechnungsoriginal und den dazugehörigen PDF-Prüfbericht gemeinsam in einem gewählten lokalen Ordner ab, ohne bestehende Dateien still zu überschreiben.
+  - Der Viewer sendet keine Datei. Vor manueller Weitergabe den Inhalt auf vertrauliche Rechnungsdaten prüfen.
+- **Nach Updates suchen:** Ruft ausschließlich auf ausdrückliche Benutzeraktion öffentliche
+  GitHub-Release-Metadaten ab. Es finden keine automatischen Hintergrundabfragen statt.
+  Heruntergeladene Updates werden lokal per SHA-256 geprüft.
 
 ## Aktualisieren, zurückfallen, entfernen
 
-- Outlook schließen, neue Setup-Datei ausführen. Die bisherige Paketkopie bleibt
+- Outlook schließen, neue Setup-Datei ausführen (oder im Reiter **E-Rechnungen** über **Nach Updates suchen** aktualisieren). Die bisherige Paketkopie bleibt
   als Rückfall erhalten; keine Änderung von Mails, Anhängen oder Einstellungen.
 - Im Startmenü **BEE-SCHMIEDE Outlook-Einrichtung** öffnen und „Vorherige Version
   wiederherstellen“ wählen. „Diagnose anzeigen“ hilft bei Startproblemen.
@@ -55,16 +66,16 @@ durchführen. Dieses Programm archiviert nicht; Originalanhänge unverändert se
 Windows baut und testet über `python outlook/classic/scripts/build.py`.
 Das versionierte ZIP ist ein Entwicklungsartefakt. Der CI-Folgejob erstellt mit
 [NSIS](https://nsis.sourceforge.io/License) (zlib-Kompression, keine Endnutzerlizenz)
-eine einzelne Setup-EXE und SHA-256. Der Installerbau benutzt vorab das geprüfte
-Windows-ZIP und verifiziert die enthaltenen PE-Architekturen. Nur CI-Artefakt, kein
-GitHub Release, kein Auto-Merge. Auslieferungsfreigabe und Herausgebersignatur
-separat entscheiden; die native CI startet Outlook Classic nicht.
+eine einzelne Offline-Setup-EXE samt gebündelter `jlink`-JRE 21, Offline-Validatoren und SHA-256.
+Der Installerbau benutzt vorab das geprüfte Windows-ZIP und verifiziert die enthaltenen
+PE-Architekturen. Releases werden ausschließlich bewusst vom Betreiber freigegeben;
+die native CI startet Outlook Classic nicht.
 
 ## Prüfstatus und Prüfvermerk in Outlook
 
 Im Hauptfenster von Outlook Classic und in geöffneten E-Mails gibt es den
 eigenen Reiter **E-Rechnungen** mit **Rechnung anzeigen**, **Rechnung prüfen**,
-Prüfstatus, Vermerk, Kurzanleitung und Versionsinfo.
+Prüfstatus, Vermerk, Nach Updates suchen, Kurzanleitung und Versionsinfo.
 „Gültig“ bedeutet ausschließlich, dass mindestens ein direkter Anhang dieses
 unveränderten Nachrichtenstands mit den eingerichteten Regeln erfolgreich
 geprüft wurde. Nur öffnen oder die Endung erkennen ist keine Validierung.
@@ -90,10 +101,9 @@ Bearbeiten der Originalmail). Der Vermerk ist kein Nachweis zur Echtheit,
 Zahlung oder rechtlichen Freigabe. Die Anzeige sitzt im Menüband, nicht im
 eingebauten Lesebereich direkt über dem Betreff.
 
-
 ## Bewusst manuelle Verarbeitung
 
-Die erste öffentliche Version verarbeitet keine Anhänge beim Maileingang,
+Die aktuelle Version verarbeitet keine Anhänge beim Maileingang,
 beim Öffnen oder beim bloßen Auswählen einer E-Mail. Die Anzeige liest den
 Anhang erst nach „Rechnung anzeigen“. Validierung läuft ausschließlich nach
 „Rechnung prüfen“. Beim Wechsel der E-Mail zeigt das Menüband nur bereits
@@ -101,4 +111,4 @@ vorhandene Ergebnisse für dieselbe Mailversion und Anlage. Keine automatische
 Änderung von E-Mails. Berichte werden lokal erstellt und nur auf ausdrückliche
 Aktion exportiert. Auch eine erfolgreiche E-Rechnungsvalidierung ersetzt
 keine Prüfung auf Schadsoftware (Virenscan). Automatische Eingangsprüfung
-ist für das erste Release ausgeschlossen (#38).
+bleibt zurückgestellt (#38).
