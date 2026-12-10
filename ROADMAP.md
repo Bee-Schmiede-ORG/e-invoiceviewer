@@ -45,6 +45,13 @@ Ein Windows-PC, Outlook Classic, ungefähr zehn Eingangsrechnungen monatlich. Zu
 
 Altbestand: vorhandene XML, Hybrid-PDF und gewöhnliche PDF-Rechnungen sowie relevante Begleitunterlagen unverändert übernehmen; Quelldateien/Mails nicht löschen. Historischen Eingang und tatsächlichen Importzeitpunkt getrennt dokumentieren, keine Rückdatierung. Abgleich gegen Buchführung und Importbericht je Jahr. Fehlende Originale/Fehler sichtbar machen.
 
+## Freigabeumfang der ersten öffentlichen Viewer-Version
+
+- **Nur manuelle Verarbeitung.** Weder Maileingang noch Öffnen oder Auswahl einer E-Mail lösen das Einlesen oder Prüfen eines Anhangs aus. **„Rechnung anzeigen“** öffnet die Ansicht; **„Rechnung prüfen“** löst die formale Prüfung nach ausdrücklichem Klick aus.
+- Das Outlook-Menüband darf das bereits ermittelte Ergebnis für dieselbe Mailversion und dieselbe Anlage anzeigen. Kein stiller Neucheck und keine automatische Änderung von E-Mails. Berichte werden lokal erstellt und nur auf Nutzeraktion exportiert.
+- **[#38](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/38) ist zurückgestellt und nicht Bestandteil der ersten öffentlichen Version.** Diese Entscheidung bleibt auch nach bestandener manueller Sicherheitsabnahme bestehen; spätere Aufnahme erfordert eine neue Freigabe. Die Schutzmaßnahmen aus [#34](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/34) und die praktische Windows-Abnahme bleiben Pflicht.
+- Prüfbericht, TXT-, PDF- und CSV-Ausgabe weisen darauf hin: Eine formale E-Rechnungsvalidierung ersetzt keine Prüfung auf Schadsoftware.
+
 ## Installation und Release-Modell
 
 - Zwei eigenständige Produkte, getrennte Produktidentitäten und Versionsstände, ein Repository. Viewer läuft ohne Archiv/DB. Archiv läuft ohne Outlook/Viewer.
