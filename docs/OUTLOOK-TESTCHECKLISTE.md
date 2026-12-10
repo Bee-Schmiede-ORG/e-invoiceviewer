@@ -19,3 +19,11 @@ Vor jedem Lauf Windows-Version, Outlook-Version/-Bitness, WebView2-Version, Pake
 | W11 | Zwei aufeinanderfolgende Pakete, altes installiert | Updatehinweis öffnen, neues Paket bewusst herunterladen, Outlook schließen, installieren und neu starten | Nur eine Fork-Registrierung; Version korrekt; Einstellungen und Mails erhalten | Offen |
 | W12 | Upgrade erfolgreich, altes geprüftes Paket vorhanden | Outlook schließen, dokumentierten Rückfall durchführen, danach deinstallieren | Vorversion funktioniert; Entfernung beseitigt Integration; keine Mail-/Anhangsänderung | Offen |
 | W13 | Isoliertes Testprofil; bereinigte Diagnose; Netzwerkbeobachtung | Inhalt mit harmlosem Markup, XML mit DTD-Deklaration ohne externe Ziele, normale Fehlermeldungen, temporäre Dateien und Updateverbindung prüfen | Kein aktiver Inhalt, DTD abgewiesen, keine Rechnungsdaten im Netz oder Log, Temp-Bereinigung; nur ausdrücklich erlaubte Release-Metadatenabfrage | Offen |
+
+## Automatisierte Nachweise vor der praktischen Abnahme
+
+- Auf Linux ausgeführt: 18/18 JavaScript-Regressionstests; XPI-Kontrollbuild und Prüfsumme. Das ist keine Outlook-Ausführung.
+- `dotnet run --project outlook/classic/tests/PortableTests.csproj`: 8 XML-, 6 PDF-, 6 Versions-/Filter- und 7 simulierte HTTP-Prüfungen. Kein Live-Update und kein Outlook.
+- Viewer-Quellen mit .NET-Framework-4.8-Referenzassemblies, geprüftem WebView2-SDK und getrennten Build-Verzeichnissen x86/x64 kreuzkompiliert; PE-Architekturen geprüft. Setup und COM-Brücke kompiliert. NuGet-Prüfung der Viewer-Pakete zeigte keine bekannten Schwachstellen in den abgefragten Quellen; dies ersetzt keine Prüfung des PDF-Parsers oder Office-Betriebs.
+- Windows-Runner: Der Workflow kann Build, native Testprozesse, Handoff und ZIP-Artefakt prüfen. Selbst ein grüner Lauf ist **kein** Starttest in echtem Outlook und ersetzt keinen der manuellen Punkte oben.
+- W07/W13: Grenze der PDF-Verarbeitung separat prüfen. Die Eingangsdatei, die Anzahl der Anhänge und das ausgelesene XML sind begrenzt; eine harte Obergrenze für jede interne Dekompression des PDF-Parsers ist nicht nachgewiesen. Die PDF-Verarbeitung läuft außerhalb Outlooks.

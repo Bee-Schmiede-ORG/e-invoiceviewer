@@ -9,7 +9,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("e-Invoice Viewer for classic Outlook")]
-[assembly: AssemblyVersion("0.1.7.0")]
+[assembly: AssemblyVersion(EInvoiceViewer.OutlookClassic.ProductInfo.Version+".0")]
 [assembly: ComVisible(false)]
 
 namespace EInvoiceViewer.OutlookClassic {
@@ -35,8 +35,8 @@ namespace EInvoiceViewer.OutlookClassic {
     public interface IRibbonExtensibility {
         [DispId(1)] [return: MarshalAs(UnmanagedType.BStr)] string GetCustomUI([MarshalAs(UnmanagedType.BStr)] string ribbonId);
     }
-    [ComVisible(true), Guid("8440B89B-1D14-4C0F-9EB8-6483F99A5932"),
-     ProgId("Ghedy.EInvoiceViewer.Outlook"), ClassInterface(ClassInterfaceType.None), ComDefaultInterface(typeof(IRibbonCallbacks))]
+    [ComVisible(true), Guid(ProductInfo.Clsid),
+     ProgId(ProductInfo.ProgId), ClassInterface(ClassInterfaceType.None), ComDefaultInterface(typeof(IRibbonCallbacks))]
     public sealed class Addin : IDTExtensibility2, IRibbonExtensibility, IRibbonCallbacks {
         private sealed class RibbonPicture : AxHost {
             private RibbonPicture() : base(Guid.Empty.ToString()) {}
@@ -45,7 +45,7 @@ namespace EInvoiceViewer.OutlookClassic {
         private object ribbonPicture;
         private object application;
         private bool busy;
-        private const string SettingsKey=@"Software\Ghedy\e-InvoiceViewer\Outlook";
+        private const string SettingsKey=ProductInfo.Settings;
         public Addin() {Diagnostics.Write("construct");}
         public void OnConnection(object app,ConnectMode mode,object addin,ref Array custom) {
             Diagnostics.Write("OnConnection enter");

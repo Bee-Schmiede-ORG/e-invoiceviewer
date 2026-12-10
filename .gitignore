@@ -15,3 +15,5 @@ dist/
 /outlook/classic/bin/
 /outlook/classic/obj/
 /outlook/classic/scripts/__pycache__/
+/outlook/classic/tests/bin/
+/outlook/classic/tests/obj/

@@ -28,7 +28,7 @@ internal static class HybridSmoke {
         try {HybridInvoice.Extract(bytes);throw new Exception("Accepted rejected PDF");}
         catch(InvalidDataException e) {if(!e.Message.Contains(term)) throw;}
     }
-    static void Main() {
+    internal static void Run() {
         string xml="<Invoice>synthetisch</Invoice>";
         foreach(string name in new[]{"factur-x.xml","zugferd-invoice.xml"})
             if(Encoding.ASCII.GetString(HybridInvoice.Extract(Pdf(new[]{name},xml)))!=xml) throw new Exception("Changed attachment");

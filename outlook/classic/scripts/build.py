@@ -3,9 +3,11 @@ import hashlib
 import io
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
+import struct
 import urllib.request
 import zipfile
 
@@ -25,7 +27,8 @@ assert compiler.exists(), ".NET Framework compiler not available"
 provenance = json.loads((root / "licenses/assosoftware-provenance.json").read_text(encoding="utf-8-sig"))
 assert hashlib.sha256((root / provenance["file"]).read_bytes()).hexdigest() == provenance["sha256"], "AssoSoftware XSL was modified"
 assert hashlib.sha256((root / provenance["license_file"]).read_bytes()).hexdigest() == provenance["license_sha256"], "AssoSoftware license was modified"
-output = root / "dist" / "outlook-classic-0.1.7"
+version = re.search(r'Version="([0-9]+\.[0-9]+\.[0-9]+)"', (project / "src/ProductInfo.cs").read_text(encoding="utf-8")).group(1)
+output = root / "dist" / ("viewer-" + version)
 sdk = cache / "sdk"
 sdk.mkdir(exist_ok=True)
 with zipfile.ZipFile(package) as archive:
@@ -37,7 +40,7 @@ with zipfile.ZipFile(package) as archive:
             str(sdk / "Microsoft.Web.WebView2.Core.dll"),
             str(sdk / "Microsoft.Web.WebView2.WinForms.dll")]
     def compile_file(destination, sources, target, platform, viewer=True):
-        command = [str(compiler), "/nologo", "/utf8output", "/optimize+", "/target:" + target,
+        command = [str(compiler), "/nologo", "/codepage:65001", "/utf8output", "/optimize+", "/target:" + target,
                    "/platform:" + platform, "/out:" + str(destination)]
         command += ["/reference:" + ref for ref in (refs if viewer else refs[:-2])]
         if "Addin.cs" in sources:
@@ -48,7 +51,7 @@ with zipfile.ZipFile(package) as archive:
         command += [str(project / "src" / source) for source in sources]
         subprocess.run(command, check=True)
     viewer_project = project / "Viewer.csproj"
-    subprocess.run(["dotnet", "restore", str(viewer_project), "--locked-mode"], check=True)
+    subprocess.run(["dotnet", "restore", str(viewer_project), "--locked-mode", "-p:RuntimeIdentifier="], check=True)
     bundled = set()
     for arch in ("x86", "x64"):
         folder = output / arch
@@ -56,15 +59,20 @@ with zipfile.ZipFile(package) as archive:
         for name in ("Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll"):
             shutil.copyfile(sdk / name, folder / name)
         (folder / "WebView2Loader.dll").write_bytes(archive.read("runtimes/win-" + arch + "/native/WebView2Loader.dll"))
-        compile_file(folder / "EInvoiceViewer.Outlook.dll", ["Addin.cs", "BridgeSupport.cs"], "library", "anycpu", viewer=False)
+        compile_file(folder / "EInvoiceViewer.Outlook.dll", ["Addin.cs", "BridgeSupport.cs", "ProductInfo.cs"], "library", "anycpu", viewer=False)
         viewer_output = cache / ("viewer-" + arch)
-        subprocess.run(["dotnet", "build", str(viewer_project), "--no-restore", "-c", "Release", "-o", str(viewer_output),
-                        "-p:WebViewSdk=" + str(sdk), "-p:PlatformTarget=" + arch], check=True)
+        subprocess.run(["dotnet", "build", str(viewer_project), "--no-restore", "-p:RuntimeIdentifier=", "-c", "Release", "-o", str(viewer_output),
+                        "-p:WebViewSdk=" + str(sdk), "-p:PlatformTarget=" + arch, "-p:Version=" + version,
+                        "-p:IntermediateOutputPath=" + str(cache / ("viewer-obj-" + arch)) + "/"], check=True)
+        with (viewer_output / "OutlookPreview.exe").open("rb") as binary:
+            binary.seek(0x3c)
+            binary.seek(struct.unpack("<I", binary.read(4))[0] + 4)
+            assert struct.unpack("<H", binary.read(2))[0] == (0x8664 if arch == "x64" else 0x14c), "Viewer PE architecture mismatch"
         for item in viewer_output.iterdir():
             if item.suffix.lower() == ".dll" or item.name in ("OutlookPreview.exe", "OutlookPreview.exe.config"):
                 shutil.copyfile(item, folder / item.name)
                 bundled.add(item.name)
-        compile_file(folder / "OutlookSetup.exe", ["Setup.cs", "WindowBranding.cs", "BridgeSupport.cs"], "winexe", arch, viewer=False)
+        compile_file(folder / "OutlookSetup.exe", ["Setup.cs", "WindowBranding.cs", "BridgeSupport.cs", "ProductInfo.cs"], "winexe", arch, viewer=False)
         com_test = cache / ("ComStartupTests-" + arch + ".exe")
         subprocess.run([str(compiler), "/nologo", "/target:exe", "/platform:" + arch,
                         "/out:" + str(com_test), "/reference:" + str(folder / "EInvoiceViewer.Outlook.dll"),
@@ -88,6 +96,7 @@ with zipfile.ZipFile(package) as archive:
             (project / "licenses/PdfPig-Apache-2.0.txt", "licenses/PdfPig-Apache-2.0.txt"),
             (project / "licenses/Dotnet-MIT.txt", "licenses/Dotnet-MIT.txt"),
             (root / "LICENSE", "LICENSE"),
+            (project / "WINDOWS-DE.md", "INSTALLATION-DE.md"),
             (project / "README.md", "LEGGIMI.md"),
             (project / "PRIVACY.md", "PRIVACY.md"),
         ):
@@ -96,21 +105,21 @@ with zipfile.ZipFile(package) as archive:
         (folder / "WEBVIEW2-ORIGIN.json").write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
     shutil.copyfile(root / "tests/fixtures/IT00000000000_TEST01.xml", output / "FATTURA-DI-PROVA.xml")
 test_exe = output / "x64" / "InvoiceEngineTests.exe"
-command = [str(compiler), "/nologo", "/utf8output", "/target:exe", "/out:" + str(test_exe),
+command = [str(compiler), "/nologo", "/codepage:65001", "/utf8output", "/target:exe", "/out:" + str(test_exe),
            "/reference:System.dll", "/reference:System.Core.dll", "/reference:System.Xml.dll",
            "/reference:System.Security.dll", "/reference:System.Web.Extensions.dll", "/reference:" + str(output / "x64" / "OutlookPreview.exe"),
            str(project / "tests/InvoiceEngineTests.cs")]
 subprocess.run(command, check=True)
 subprocess.run([str(test_exe), str(root)], check=True, timeout=30)
 test_exe.unlink()
-archive_path = root / "dist/outlook-classic-0.1.7-prototype.zip"
+archive_path = root / "dist" / ("viewer-" + version + "-windows.zip")
 # Include only the files produced for this prototype, never arbitrary folder contents.
 payload_names = [
     "EInvoiceViewer.Outlook.dll", "OutlookPreview.exe", "OutlookSetup.exe",
     "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll",
     "WebView2Loader.dll", "shared/assets/assofattura.xsl",
     "licenses/AssoInvoice-LICENSE.pdf", "licenses/assosoftware-provenance.json",
-    "THIRD_PARTY_NOTICES.md", "LICENSE", "LEGGIMI.md", "PRIVACY.md",
+    "THIRD_PARTY_NOTICES.md", "LICENSE", "INSTALLATION-DE.md", "LEGGIMI.md", "PRIVACY.md",
     "WEBVIEW2-LICENSE.txt", "WEBVIEW2-ORIGIN.json", "licenses/PdfPig-Apache-2.0.txt", "licenses/Dotnet-MIT.txt",
 ]
 with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:

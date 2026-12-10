@@ -1,0 +1,38 @@
+name: Outlook Viewer Windows build
+on:
+  pull_request:
+    paths:
+      - 'outlook/classic/**'
+      - '.github/workflows/outlook-viewer.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  outlook-package:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet run --project outlook/classic/tests/PortableTests.csproj
+      - run: python outlook/classic/scripts/build.py
+      - run: python outlook/classic/scripts/test_handoff.py
+      - name: WebView2 smoke, separate from Outlook
+        run: |
+          python outlook/classic/scripts/test_preview.py x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python outlook/classic/scripts/test_preview.py x86
+        continue-on-error: true
+      - name: Upload package for review only
+        uses: actions/upload-artifact@v4
+        with:
+          name: outlook-viewer-windows
+          path: |
+            dist/viewer-*-windows.zip
+            dist/viewer-*-windows.zip.sha256
+          if-no-files-found: error

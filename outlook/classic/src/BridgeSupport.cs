@@ -29,7 +29,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 string path=LogPath;
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 if(File.Exists(path) && new FileInfo(path).Length>262144) File.WriteAllText(path,"");
-                string line=DateTime.UtcNow.ToString("o")+" 0.1.7 "+Process.GetCurrentProcess().Id+" "+stage;
+                string line=DateTime.UtcNow.ToString("o")+" "+ProductInfo.Version+" "+Process.GetCurrentProcess().Id+" "+stage;
                 if(error!=null) line+=" "+error.GetType().Name+" 0x"+error.HResult.ToString("X8");
                 File.AppendAllText(path,line+Environment.NewLine,Encoding.UTF8);
             } catch { /* Diagnostics must never interrupt Outlook. */ }
@@ -49,7 +49,7 @@ namespace EInvoiceViewer.OutlookClassic {
         public InvoiceJob() {ProtocolVersion=1; Attachments=new List<InvoiceJobAttachment>();}
     }
     public static class JobProtocol {
-        public static string Root {get {return Path.GetFullPath(Path.Combine(Path.GetTempPath(),"e-invoiceviewer-outlook"));}}
+        public static string Root {get {return Path.GetFullPath(Path.Combine(Path.GetTempPath(),"beeschmiede-einvoice-outlook"));}}
         public static string CreateFolder() {
             string path=Path.Combine(Root,Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(path);return path;

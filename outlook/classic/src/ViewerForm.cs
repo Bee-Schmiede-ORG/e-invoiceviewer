@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Text;
+using Microsoft.Win32;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -23,16 +24,31 @@ namespace EInvoiceViewer.OutlookClassic {
         private string invoiceStatus;
         private bool validInvoice;
         private bool ready;
+        private bool checking;
+        private bool checkedThisSession;
+        private DateTime lastFetch;
+        private ReleaseItem cached;
+        private readonly Button update=new Button {Text="Nach Updates suchen",AutoSize=true};
+        private readonly CheckBox automatic=new CheckBox {Text="Täglich nach Updates suchen",AutoSize=true};
+
         public ViewerForm(IList<Invoice> data,string xsl) {
             stylesheet=xsl;
-            Text="E-Rechnungsviewer für Outlook";
+            Text=ProductInfo.Title+" "+ProductInfo.Version;
             WindowBranding.Apply(this);
             Width=1060; Height=850;
             Font=new Font("Segoe UI",9);
             FlowLayoutPanel toolbar=new FlowLayoutPanel {Dock=DockStyle.Top,AutoSize=true,Padding=new Padding(8),WrapContents=true};
             invoices.DropDownStyle=ComboBoxStyle.DropDownList; invoices.Width=360;
             files.DropDownStyle=ComboBoxStyle.DropDownList; files.Width=250;
-            toolbar.Controls.AddRange(new Control[]{invoices,print,files,open,status});
+            toolbar.Controls.AddRange(new Control[]{invoices,print,files,open,update,automatic,status});
+            using(var settings=Registry.CurrentUser.OpenSubKey(ProductInfo.Settings))
+                automatic.Checked=settings!=null && (int)settings.GetValue("UpdateOptIn",0)==1;
+            automatic.CheckedChanged+=delegate {
+                try {using(var key=Registry.CurrentUser.CreateSubKey(ProductInfo.Settings)) key.SetValue("UpdateOptIn",automatic.Checked?1:0);}
+                catch(Exception error) {Diagnostics.Write("update preference failed",error);}
+            };
+            update.Click+=async delegate {await CheckUpdates(true);};
+            Shown+=async delegate {if(automatic.Checked) await CheckUpdates(false);};
             web.Dock=DockStyle.Fill;
             web.CreationProperties=new CoreWebView2CreationProperties {
                 UserDataFolder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"e-InvoiceViewer","Outlook","WebView2"),
@@ -83,6 +99,54 @@ namespace EInvoiceViewer.OutlookClassic {
                 try { if(Directory.Exists(session)) {foreach(string file in Directory.GetFiles(session)) File.Delete(file); Directory.Delete(session);} }
                 catch(IOException) {} catch(UnauthorizedAccessException) {}
             };
+        }
+        private async System.Threading.Tasks.Task CheckUpdates(bool manual) {
+            if(checking) return;
+            checking=true;update.Enabled=false;
+            try {
+                if(!manual) {
+                    using(var key=Registry.CurrentUser.CreateSubKey(ProductInfo.Settings)) {
+                        DateTime previous;
+                        if(DateTime.TryParse(Convert.ToString(key.GetValue("UpdateLastUtc","")),null,System.Globalization.DateTimeStyles.RoundtripKind,out previous) &&
+                           previous.ToUniversalTime().AddHours(24)>DateTime.UtcNow) return;
+                        key.SetValue("UpdateLastUtc",DateTime.UtcNow.ToString("o"));
+                    }
+                }
+                if(!checkedThisSession || lastFetch.AddMinutes(5)<=DateTime.UtcNow) {
+                    cached=await ReleaseUpdates.Check();
+                    checkedThisSession=true;lastFetch=DateTime.UtcNow;
+                }
+                if(IsDisposed || (!manual && !automatic.Checked)) return;
+                if(cached==null) {
+                    if(manual) MessageBox.Show(this,"Keine neuere passende Version gefunden. Installiert: "+ProductInfo.Version,"Updates");
+                    return;
+                }
+                if(OfferUpdate(cached)) Process.Start(new ProcessStartInfo(cached.Url){UseShellExecute=true});
+            } catch(Exception error) {
+                Diagnostics.Write("update check failed",error);
+                if(manual && !IsDisposed) MessageBox.Show(this,"Updateprüfung nicht möglich. Die Rechnungsansicht bleibt verfügbar.","Updates");
+            } finally {checking=false;if(!IsDisposed) update.Enabled=true;}
+        }
+        private bool OfferUpdate(ReleaseItem release) {
+            using(var dialog=new Form {Text="Update verfügbar", Width=565, Height=295, StartPosition=FormStartPosition.CenterParent,
+                FormBorderStyle=FormBorderStyle.FixedDialog, MinimizeBox=false, MaximizeBox=false}) {
+                var layout=new TableLayoutPanel {Dock=DockStyle.Fill, Padding=new Padding(12), ColumnCount=1, RowCount=3};
+                layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+                layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                layout.Controls.Add(new Label {AutoSize=true,Text="Installiert: "+ProductInfo.Version+"  ·  Verfügbar: "+release.Version},0,0);
+                layout.Controls.Add(new TextBox {Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,
+                    Text=ReleaseUpdates.PlainNotes(release.Notes)},0,1);
+                var buttons=new FlowLayoutPanel {AutoSize=true,Dock=DockStyle.Fill};
+                var openPage=new Button {Text="Update herunterladen",AutoSize=true,DialogResult=DialogResult.OK};
+                var later=new Button {Text="Später",AutoSize=true,DialogResult=DialogResult.Cancel};
+                buttons.Controls.Add(openPage);buttons.Controls.Add(later);
+                layout.Controls.Add(buttons,0,2);
+                dialog.CancelButton=later;
+                dialog.Controls.Add(layout);
+                dialog.Shown+=delegate {later.Select();};
+                return dialog.ShowDialog(this)==DialogResult.OK;
+            }
         }
         private void ShowInvoice() {
             validInvoice=false;
