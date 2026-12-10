@@ -8,6 +8,7 @@ namespace EInvoiceViewer.OutlookClassic {
         [STAThread] private static int Main(string[] args) {
             int workerStatus;
             if(BoundedPdfWorker.TryRun(args,out workerStatus)) return workerStatus;
+            if(HybridContainer.TryRun(args,out workerStatus)) return workerStatus;
             if(args.Length==3 && args[0]=="--render-pdf") {
                 try {PdfRaster.Render(args[1],args[2]);return 0;}
                 catch(Exception error) {Diagnostics.Write("PDF raster worker failed",error);return 1;}
