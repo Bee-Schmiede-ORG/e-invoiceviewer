@@ -1,0 +1,59 @@
+name: Scoped WebView2 release network evidence
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/webview2-release-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  record:
+    if: github.event.pull_request.head.ref == 'audit/webview2-1.2.0-network' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: outlook-viewer-windows
+          path: candidate
+          github-token: ${{ github.token }}
+          run-id: 48568658035
+      - name: Verify native package and run A/B synthetic preview
+        shell: pwsh
+        run: |
+          $p = 'candidate/viewer-1.2.0-windows.zip'
+          $expected = ((Get-Content -LiteralPath "$p.sha256" -Raw).Trim() -split '\s+')[0]
+          $actual = (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash
+          if ($expected -notmatch '^[0-9a-f]{64}$' -or $actual -ne $expected) { throw 'Zip hash mismatch' }
+          Write-Host "Candidate native zip SHA-256: $actual"
+          Expand-Archive -LiteralPath $p -DestinationPath 'dist/viewer-1.2.0'
+          & auditpol.exe /set '/subcategory:{0CCE9226-69AE-11D9-BED3-505054503030}' /success:enable
+          $wfp = $LASTEXITCODE -eq 0
+          foreach ($case in @('empty', 'synthetic', 'synthetic-repeat')) {
+            $start = Get-Date
+            try {
+              python outlook/classic/scripts/audit_webview2_network.py $case
+              if ($LASTEXITCODE -ne 0) { throw "Incomplete WebView2 capture: $case" }
+            } finally {
+              if ($wfp) {
+                try {
+                  $events = @(Get-WinEvent -FilterHashtable @{LogName='Security'; Id=5156; StartTime=$start} -ErrorAction Stop)
+                  foreach ($event in $events) {
+                    $f = @{}
+                    foreach ($d in ([xml]$event.ToXml()).Event.EventData.Data) { $f[$d.Name] = $d.'#text' }
+                    $app = ($f.Application -split '\\')[-1]
+                    if ($app -notin @('msedgewebview2.exe','PreviewRenderTests.exe','OutlookPreview.exe','WerFault.exe')) { continue }
+                    if ($f.Direction -ne '%%14593') { continue }
+                    $ip = $f.DestAddress
+                    if ($ip -in @('127.0.0.1','::1','0.0.0.0','::') -or $ip -like '127.*') { continue }
+                    Write-Host "WFP case=$case process=$app proto=$($f.Protocol) target=${ip}:$($f.DestPort)"
+                  }
+                } catch {
+                  Write-Host "WFP query unavailable or has no events; do not infer zero egress: $($_.FullyQualifiedErrorId)"
+                }
+              } else { Write-Host 'WFP auditing unavailable; NetLog only.' }
+            }
+          }
