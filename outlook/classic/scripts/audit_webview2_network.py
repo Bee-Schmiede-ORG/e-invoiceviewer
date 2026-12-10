@@ -18,7 +18,7 @@ if case not in {"empty", "synthetic", "synthetic-repeat"}:
 marker = "BEESCAN_SYNTHETIC_9F440CE27D"
 work = root / ".test-artifacts"
 work.mkdir(exist_ok=True)
-log = work / (case + "-netlog.json")
+log = Path(os.environ["RUNNER_TEMP"]) / (case + "-webview2-netlog.json")
 profile = work / (case + "-isolated-profile")
 harness = root / "outlook/classic/tests/PreviewRenderTests.cs"
 fixture = root / "tests/fixtures/IT00000000000_TEST01.xml"
@@ -41,10 +41,18 @@ source = source.replace("Console.WriteLine(metrics);",
 if case != "empty":
     source = source.replace("textLength: document.body.innerText.length", "marker: document.body.innerText.indexOf('" + marker + "') >= 0")
     source = source.replace('&& metrics.Contains("\\"encoding', '&& metrics.Contains("\\"marker\\":true") && metrics.Contains("\\"encoding')
+if any(c.isspace() for c in str(log)):
+    raise RuntimeError("Unexpected whitespace in diagnostic log path")
+source = source.replace("observed.CoreWebView2InitializationCompleted+=",
+    'observed.CreationProperties.AdditionalBrowserArguments="--log-net-log=' +
+    str(log).replace(chr(92), "/") + ' --net-log-capture-mode=Everything";\n            ' +
+    'observed.CoreWebView2InitializationCompleted+=')
+source = source.replace("if(e.IsSuccess) {",
+    'if(e.IsSuccess) { Console.WriteLine("WebView2 runtime: " + observed.CoreWebView2.Environment.BrowserVersionString);')
 harness.write_text(source, encoding="utf-8")
 try:
     env = dict(os.environ, WEBVIEW2_USER_DATA_FOLDER=str(profile),
-               WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--log-net-log="' + str(log) + '" --net-log-capture-mode=Everything')
+               WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--log-net-log=' + str(log).replace(chr(92), "/") + ' --net-log-capture-mode=Everything')
     binary = root / "dist/viewer-1.2.0/x64/OutlookPreview.exe"
     print("case", case, "exact payload SHA-256", hashlib.sha256(binary.read_bytes()).hexdigest(), flush=True)
     subprocess.run([sys.executable, str(root / "outlook/classic/scripts/test_preview.py"), "x64"],
@@ -53,13 +61,15 @@ finally:
     harness.write_bytes(original)
     fixture.write_bytes(original_fixture)
 
-for i in range(30):
+for i in range(12):
     try:
         log_data = json.loads(log.read_bytes())
         break
     except (OSError, ValueError):
         time.sleep(1)
 else:
+    print("NetLog path exists:", log.exists(), "bytes:", log.stat().st_size if log.exists() else 0)
+    print("Related diagnostic paths:", [(x.name, x.is_dir()) for x in log.parent.glob(log.name + "*")])
     raise RuntimeError("NetLog was not finalized")
 log.unlink()
 names = {v: k for k, v in log_data["constants"]["logEventTypes"].items()}
