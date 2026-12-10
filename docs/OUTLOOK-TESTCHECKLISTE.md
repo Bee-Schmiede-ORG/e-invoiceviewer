@@ -36,3 +36,13 @@ Vor jedem Lauf Windows-Version, Outlook-Version/-Bitness, WebView2-Version, Pake
 | W15 | Schreibbarer und nicht schreibbarer Zielordner, vorhandene Zieldatei | Dialog abbrechen; danach speichern, denselben Namen erneut auswählen und Schreibfehler simulieren | Abbruch ohne Datei, Erfolgsmeldung nur nach Abschluss, bestehende Datei bleibt unverändert, verständliche Fehler, kein sichtbarer Teilbeleg | Offen |
 
 #22 ergänzt native Regressionstests für XML/CMS-Originale, Kollisionsschutz und Schreibfehler. Testausführung für diesen Branch noch offen; bestehende CI-Ergebnisse des Vorgänger-PR gelten nicht als Nachweis für #22.
+
+## Ergänzung #26 – Outlook-Kompatibilität und Sprache
+
+| ID | Voraussetzungen | Durchführung | Erwartetes Ergebnis | Status |
+|---|---|---|---|---|
+| W16 | Windows 11, Microsoft 365 Classic / Outlook 2024, jeweils x86/x64 soweit verfügbar | Echte EXE/Office-Version und Bitness notieren; Standardinstallation, Click-to-Run, fehlender App-Paths-Eintrag, falsche Bitness, nur neues Outlook und unklare Installationen prüfen | Richtige Architektur; eindeutiger deutscher Abbruch bei nicht unterstützter/mehrdeutiger Installation; keine falsche COM-Registrierung | Offen |
+| W17 | Ziel-Outlook mit Testprofil und üblichen weiteren Add-ins | Wiederholter Kaltstart/Shutdown, mehrere Explorer/Inspector-Fenster, Offline-/Exchange-Anhänge, Fehler im Viewer, Office-Update; Startzeit mit/ohne Add-in protokollieren | Keine Abstürze, unerwarteten Hänger oder erzwungene Reaktivierung; Viewerfehler beeinträchtigt Mailbetrieb nicht; sichere Entfernung/Rückfall möglich | Offen |
+| W18 | Deutsche XML-/PDF-/EML- und Fehler-Fixtures, installierter Viewer | Menüs, Setup, Speichern, Fehler, Diagnosedialog, Update, Hilfe und ausgelieferte Nutzerdateien prüfen | Deutscher Standardpfad; keine italienischen Bedienmeldungen; Legacy-FatturaPA-Darstellung und Originalinhalte ausdrücklich getrennt | Offen |
+
+Weitere ältere Outlook-Versionen nur als Best-effort mit tatsächlichem Nachweis aufführen. Synthetische PE-Tests ersetzen weder Registry-Integration auf realen Installationen noch echte Outlook-Starts. #26-Tests für diese Änderungen noch nicht ausgeführt.
