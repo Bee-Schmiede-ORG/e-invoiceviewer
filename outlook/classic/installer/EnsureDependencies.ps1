@@ -188,6 +188,33 @@ function Ensure-ValidationDependencies {
         try {
             Invoke-DownloadFile 'https://software.verapdf.org/rel/1.30/verapdf-greenfield-1.30.4-installer.zip' $veraZip $veraZipHash
             Expand-Archive -LiteralPath $veraZip -DestinationPath $veraExtract -Force
+            $installerJar = Get-ChildItem -LiteralPath $veraExtract -Recurse -Filter 'verapdf-izpack-installer-1.30.4.jar' -File | Select-Object -First 1
+            if ($installerJar) {
+                $veraInstalled = Join-Path $veraExtract 'installed'
+                $javaForVera = if (Test-Path -LiteralPath $localJavaExe) { $localJavaExe } elseif ($javaExe -and (Test-Path -LiteralPath $javaExe)) { $javaExe } else { 'java.exe' }
+                $autoXml = Join-Path $veraExtract 'auto-install.xml'
+                $xmlBody = @"
+<AutomatedInstallation langpack="eng">
+  <com.izforge.izpack.panels.htmlhello.HTMLHelloPanel id="welcome"/>
+  <com.izforge.izpack.panels.target.TargetPanel id="install_dir">
+    <installpath>$veraInstalled</installpath>
+  </com.izforge.izpack.panels.target.TargetPanel>
+  <com.izforge.izpack.panels.packs.PacksPanel id="sdk_pack_select">
+    <pack index="0" name="veraPDF GUI" selected="false"/>
+    <pack index="1" name="veraPDF CLI" selected="true"/>
+    <pack index="2" name="veraPDF Documentation" selected="false"/>
+    <pack index="3" name="veraPDF Sample Plugins" selected="false"/>
+  </com.izforge.izpack.panels.packs.PacksPanel>
+  <com.izforge.izpack.panels.install.InstallPanel id="install"/>
+  <com.izforge.izpack.panels.finish.FinishPanel id="finish"/>
+</AutomatedInstallation>
+"@
+                Set-Content -LiteralPath $autoXml -Value $xmlBody -Encoding UTF8
+                $proc = Start-Process -FilePath $javaForVera -ArgumentList @('-jar', "`"$($installerJar.FullName)`"", "`"$autoXml`"") -PassThru -Wait -WindowStyle Hidden
+                if ($proc.ExitCode -ne 0) {
+                    throw "veraPDF-Installer meldete Exitcode $($proc.ExitCode)."
+                }
+            }
             $cli = Get-ChildItem -LiteralPath $veraExtract -Recurse -Filter 'cli-1.30.4.jar' -File | Select-Object -First 1
             if (-not $cli) { throw 'cli-1.30.4.jar wurde im veraPDF-Paket nicht gefunden.' }
             $actualJarHash = (Get-FileHash -LiteralPath $cli.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
