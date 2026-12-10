@@ -1,0 +1,6 @@
+profile,version,syntax,schematron_assertions,distinct_rule_ids,unnamed_schematron_reports,all_static_entries,member,sha256,viewer_status
+MINIMUM,1.09.2,CII,55,55,11,66,Schema/0_Factur-X_1.09.2_MINIMUM/FACTUR-X_MINIMUM.sch,c570a628498e0b633a3dd66dd745653a8a2bc66fc6ee346b1971b9dc2d5f6778,reference-not-active
+BASIC WL,1.09.2,CII,278,278,59,337,Schema/1_Factur-X_1.09.2_BASICWL/FACTUR-X_BASIC-WL.sch,c32dd6eb4ef9c3e88772726ff86aca796476b719152edd6d95aa96ddb17a63f0,reference-not-active
+BASIC,1.09.2,CII,385,385,87,472,Schema/2_Factur-X_1.09.2_BASIC/FACTUR-X_BASIC.sch,b2a84cee0e497733bf595c435db18ba720a9f2e16f6741a972667a2f277f6bed,reference-not-active
+EN16931,1.09.2,CII,433,433,194,627,Schema/3_Factur-X_1.09.2_EN16931/FACTUR-X_EN16931.sch,ef8c8380b499d1267b2dcf1fa709b45631a77d6d5f220c6cc2ade2fdade59473,reference-not-active
+EXTENDED,1.09.2,CII,943,943,521,1464,Schema/4_Factur-X_1.09.2_EXTENDED/FACTUR-X_EXTENDED.sch,5b9039e31f86e90f1a34925e84d3fad206efa3ca5639bb98a0cefd3661d3e36a,reference-not-active
