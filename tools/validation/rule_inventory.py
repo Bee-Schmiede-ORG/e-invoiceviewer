@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate a factual local inventory from verified official validation archives."""
 import argparse
+from collections import Counter
 import csv
 import hashlib
 from pathlib import Path
@@ -133,7 +134,24 @@ def main():
                 if len(matches) != 1:
                     raise ValueError("Missing or repeated FNFE base-profile source: "+path)
                 add(pkg,matches[0],"Factur-X "+profile,"CII","1.09.2","fnfe-base-rules-reference-not-active")
+    # Comparison is index-only: compiled XSL and source SCH can express the
+    # same condition differently. Especially for recurring IDs, the catalog
+    # rows retain context and operators for independent review.
+    gaps=[]
+    for syntax in ("UBL","CII"):
+        counts = {
+            version:Counter(row[6] for row in rows
+                            if row[:3]==("EN16931",syntax,version) and row[6])
+            for version in ("1.3.16","1.3.17")
+        }
+        active, reference = counts["1.3.16"], counts["1.3.17"]
+        for rule_id in sorted(active.keys() | reference.keys()):
+            left, right=active[rule_id],reference[rule_id]
+            status=("in-both-context-equivalence-not-verified" if left and right else
+                    "older-koSIT-only" if left else "newer-reference-only")
+            gaps.append((syntax,rule_id,left,right,status))
     columns = [
+        ("cen-version-gap.csv",("syntax","rule_id","kosit_1_3_16_occurrences","reference_1_3_17_occurrences","status"),gaps),
         ("catalog.csv",("standard","syntax","version","member","position","kind","rule_id","severity_raw","context","test"),rows),
         ("coverage.csv",("standard","syntax","version","status","conditions","distinct_rule_ids","member"),matrix),
     ]
