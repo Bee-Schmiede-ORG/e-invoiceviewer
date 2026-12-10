@@ -1,4 +1,6 @@
-# E-Rechnungsviewer für Outlook Classic unter Windows
+# BEE-SCHMIEDE E-Rechnung für Outlook Classic unter Windows
+
+[BEE-SCHMIEDE](https://bee-schmiede.de) · Rechnungen anzeigen, prüfen und lokal verarbeiten.
 
 **Prüfkandidat, nicht freigegeben.** Vor Weitergabe die [Windows-Abnahme](../../docs/OUTLOOK-TESTCHECKLISTE.md)
 durchführen. Dieses Programm archiviert nicht; Originalanhänge unverändert separat aufbewahren.
@@ -8,7 +10,7 @@ durchführen. Dieses Programm archiviert nicht; Originalanhänge unverändert se
 1. Windows mit **Outlook Classic** (x86 oder x64), .NET Framework 4.8 und Microsoft
    Edge WebView2 Runtime. Neues Outlook, Web und ARM64-Outlook werden nicht
    unterstützt. Es werden keine Microsoft-Komponenten ungefragt nachinstalliert.
-2. Die einzelne Datei **viewer-1.1.3-setup.exe** und die zugehörige SHA-256-Prüfsumme
+2. Die einzelne Datei **viewer-1.1.4-setup.exe** und die zugehörige SHA-256-Prüfsumme
    aus vertrauenswürdiger Quelle beziehen. Der Prüfkandidat ist unsigniert.
    Die Prüfsumme ist kein Herausgebernachweis. Windows-/Office-Schutz nicht umgehen.
 3. Outlook schließen, Setup doppelklicken und dem deutschen Assistenten folgen.

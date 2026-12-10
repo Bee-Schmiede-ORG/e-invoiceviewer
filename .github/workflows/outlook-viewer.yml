@@ -23,6 +23,18 @@ jobs:
           dotnet-version: '8.0.x'
       - run: dotnet run --project outlook/classic/tests/PortableTests.csproj
       - run: python outlook/classic/scripts/build.py
+      - name: Verify the native product and publisher metadata
+        shell: pwsh
+        run: |
+          $parts = @(Get-ChildItem -LiteralPath 'dist' -Recurse -File | Where-Object Name -in @('OutlookPreview.exe','OutlookSetup.exe','EInvoiceViewer.Outlook.dll'))
+          if ($parts.Count -ne 6) { throw "Expected six native x86/x64 payload components." }
+          foreach ($part in $parts) {
+            $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($part.FullName)
+            if ($info.ProductName -ne 'BEE-SCHMIEDE E-Rechnung' -or $info.CompanyName -ne 'BEE-SCHMIEDE') {
+              throw "Product metadata mismatch: $($part.FullName)"
+            }
+            Write-Host "Verified product metadata: $($part.FullName)"
+          }
       - run: python outlook/classic/scripts/test_handoff.py
       - name: WebView2 smoke, separate from Outlook
         run: |

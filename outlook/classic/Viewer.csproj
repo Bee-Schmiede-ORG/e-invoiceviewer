@@ -3,6 +3,10 @@
     <TargetFramework>net48</TargetFramework>
     <OutputType>WinExe</OutputType>
     <AssemblyName>OutlookPreview</AssemblyName>
+    <Product>BEE-SCHMIEDE E-Rechnung</Product>
+    <AssemblyTitle>BEE-SCHMIEDE E-Rechnung</AssemblyTitle>
+    <Company>BEE-SCHMIEDE</Company>
+    <Description>Kostenloser E-Rechnungsviewer für Microsoft Outlook</Description>
     <ApplicationIcon>artwork/invoice.ico</ApplicationIcon>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>

@@ -1,3 +1,16 @@
+# Datenschutz: BEE-SCHMIEDE E-Rechnung
+
+**Deutscher Outlook-Classic-Viewer, Teststand.** Der Ziel-Windows-Netzwerknachweis ist offen.
+
+- Beim Empfang, Öffnen und bloßen Auswählen einer E-Mail liest das Add-in keine Anhangdateien ein. Bereits ermittelte Ergebnisse zeigt es anhand der Nachrichtenkennung und ihrer Revision.
+- Nach ausdrücklichem Klick auf „Rechnung anzeigen“ bzw. „Rechnung prüfen“ übergibt das Add-in die gewählten Anhänge lokal an den Viewer. Zur Zuordnung dient eine SHA-256-Prüfsumme. Prüfstatus bleiben vorübergehend im Speicher der laufenden Outlook-Sitzung.
+- Der Viewer hat keine Upload-Funktion für Belege. Die lokale Prüfung nutzt optionale geprüfte Regeldateien und einen separaten Java-Prozess. Temporäre Kopien werden normalerweise aufgeräumt. Bei Abbruch oder Dateisperre können Kopien zurückbleiben. Formale Prüfung ist kein Virenscan.
+- Berichte werden nur auf Nutzeraktion erstellt und exportiert. Drucker, Ordner und externe PDF-Programme gehören zur Systemumgebung; Ziele im Netz oder in einer Sync-Cloud können durch das Betriebssystem Daten übertragen. Es werden keine Berichte automatisch gesendet.
+- „Vermerk in E-Mail schreiben“ ändert nur nach ausdrücklicher Bestätigung eine bearbeitbare, ungeschützte Nur-Text-Mail. Outlook kann diese Änderung mit dem Mailanbieter synchronisieren. Bei anderen Formaten kann der Nutzer den Vermerk bewusst in die Zwischenablage kopieren.
+- Die freiwillige Updatesuche fragt Metadaten beim öffentlichen GitHub-Repo ohne Belegdaten ab. WebView2 und Outlook können eigene Verbindungen herstellen. Der CI-Test hat nicht nachgewiesen, was eine beobachtete WebView2-Verbindung übertragen hat. Für den Prüfkandidaten keine vertraulichen Belege oder produktiven Mailprofile verwenden.
+
+## Unveränderte Upstream-Dokumentation (Italienisch)
+
 # Dati trattati dal prototipo Outlook classico
 
 Il prototipo legge solo il messaggio selezionato, il mittente dichiarato e gli allegati necessari a trovare le fatture. Non carica fatture su server, non usa Graph e non richiede credenziali della casella.

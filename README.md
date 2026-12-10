@@ -1,4 +1,19 @@
-# e-Invoice Viewer per Thunderbird, Outlook classico e Android
+# BEE-SCHMIEDE E-Rechnung
+
+**Kostenloser E-Rechnungsviewer für Microsoft Outlook Classic unter Windows.**
+Rechnungen anzeigen, prüfen und lokal verarbeiten. Outlook-Reiter: **E-Rechnungen**.
+
+[BEE-SCHMIEDE](https://bee-schmiede.de) · [Deutsche Anleitung](outlook/classic/WINDOWS-DE.md) · [Sicherheitsstatus](SECURITY-REVIEW.md)
+
+**Viewer im Testbetrieb.** Für diesen deutschen Fork ist noch kein öffentlich
+freigegebener Installer veröffentlicht. Die unten aufgeführten Downloads
+gehören zum ursprünglichen Upstream-Projekt und ersetzen keinen deutschen
+Testkandidaten. Die formale Prüfung erfolgt nur auf ausdrückliche Nutzeraktion
+und ersetzt keinen Virenscan.
+
+---
+
+## Progetto originale: e-Invoice Viewer per Thunderbird, Outlook classico e Android
 
 ![Icona](icons/invoice-64.png)
 

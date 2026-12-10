@@ -11,7 +11,7 @@ namespace EInvoiceViewer.OutlookClassic {
         internal static void SavePdf(Form owner,string body) {
             try {
                 using(var document=new PrintDocument {
-                    DocumentName="E-Rechnungsviewer – Validierungsbericht",PrintController=new StandardPrintController()
+                    DocumentName=ProductInfo.Title+" · Validierungsbericht",PrintController=new StandardPrintController()
                 })
                 using(var font=new Font(SystemFonts.MessageBoxFont.FontFamily,10))
                 using(var title=new Font(SystemFonts.MessageBoxFont.FontFamily,15,FontStyle.Bold)) {

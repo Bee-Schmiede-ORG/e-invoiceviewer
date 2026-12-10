@@ -11,6 +11,10 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle(EInvoiceViewer.OutlookClassic.ProductInfo.Title)]
 [assembly: AssemblyVersion(EInvoiceViewer.OutlookClassic.ProductInfo.Version+".0")]
+[assembly: AssemblyProduct(EInvoiceViewer.OutlookClassic.ProductInfo.Title)]
+[assembly: AssemblyCompany(EInvoiceViewer.OutlookClassic.ProductInfo.Publisher)]
+[assembly: AssemblyDescription(EInvoiceViewer.OutlookClassic.ProductInfo.Description)]
+[assembly: AssemblyFileVersion(EInvoiceViewer.OutlookClassic.ProductInfo.Version+".0")]
 [assembly: ComVisible(false)]
 
 namespace EInvoiceViewer.OutlookClassic {
@@ -114,7 +118,8 @@ namespace EInvoiceViewer.OutlookClassic {
                 "Kurzanleitung · "+ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Information);
         }
         public void ShowInvoiceInfo(object control) {
-            MessageBox.Show(ProductInfo.Title+" "+ProductInfo.Version+"\r\n"+
+            MessageBox.Show(ProductInfo.Title+" "+ProductInfo.Version+"\r\n"+ProductInfo.Description+"\r\n"+
+                ProductInfo.Subtitle+"\r\n"+ProductInfo.Website+"\r\n\r\n"+
                 "Für Outlook Classic unter Windows. Die Darstellung und Regelprüfung erfolgen lokal.\r\n"+
                 "Der Viewer ist kein Rechnungsarchiv. Originalanhänge separat aufbewahren.",
                 "Info · E-Rechnungen",MessageBoxButtons.OK,MessageBoxIcon.Information);

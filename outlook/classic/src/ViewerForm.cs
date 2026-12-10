@@ -328,7 +328,7 @@ namespace EInvoiceViewer.OutlookClassic {
             } finally {validationRunning=false;if(!IsDisposed) validate.Enabled=true;}
         }
         private void ShowHelp() {
-            using(var dialog=new Form {Text="Hilfe zum E-Rechnungsviewer",Width=680,Height=510,StartPosition=FormStartPosition.CenterParent}) {
+            using(var dialog=new Form {Text="Hilfe · "+ProductInfo.Title,Width=680,Height=510,StartPosition=FormStartPosition.CenterParent}) {
                 var instructions=new StringBuilder("Rechnung anzeigen, drucken oder unverändert speichern. Keine Archivierung.\r\n\r\n");
                 foreach(string file in new[]{"INSTALLATION-DE.md","VALIDIERUNG-DE.md"}) {
                     try {

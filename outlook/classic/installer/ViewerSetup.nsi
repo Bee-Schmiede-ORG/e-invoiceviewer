@@ -12,7 +12,7 @@ Unicode true
   !error "OUTPUT is required"
 !endif
 
-Name "BEE-SCHMIEDE E-Rechnungsviewer"
+Name "BEE-SCHMIEDE E-Rechnung"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\BeeSchmiede\EInvoiceViewer\Einrichtung"
 RequestExecutionLevel user
@@ -20,9 +20,9 @@ SetCompressor /SOLID zlib
 ShowInstDetails show
 ShowUninstDetails show
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey /LANG=1031 "ProductName" "BEE-SCHMIEDE E-Rechnungsviewer"
+VIAddVersionKey /LANG=1031 "ProductName" "BEE-SCHMIEDE E-Rechnung"
 VIAddVersionKey /LANG=1031 "CompanyName" "BEE-SCHMIEDE"
-VIAddVersionKey /LANG=1031 "FileDescription" "Einrichtung für Outlook Classic"
+VIAddVersionKey /LANG=1031 "FileDescription" "Kostenloser E-Rechnungsviewer für Microsoft Outlook"
 VIAddVersionKey /LANG=1031 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=1031 "LegalCopyright" "Offene Software; Lizenzen im installierten Paket"
 
@@ -89,9 +89,10 @@ Section "Outlook-Viewer"
   SetOutPath "$INSTDIR"
   CopyFiles /SILENT "$NativeSetup" "$INSTDIR\OutlookSetup.exe"
   WriteUninstaller "$INSTDIR\Deinstallieren.exe"
-  WriteRegStr HKCU "${UNKEY}" "DisplayName" "BEE-SCHMIEDE E-Rechnungsviewer"
+  WriteRegStr HKCU "${UNKEY}" "DisplayName" "BEE-SCHMIEDE E-Rechnung"
   WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNKEY}" "Publisher" "BEE-SCHMIEDE"
+  WriteRegStr HKCU "${UNKEY}" "URLInfoAbout" "https://bee-schmiede.de"
   WriteRegStr HKCU "${UNKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Deinstallieren.exe"'
   WriteRegDWORD HKCU "${UNKEY}" "NoModify" 1

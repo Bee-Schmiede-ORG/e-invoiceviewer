@@ -22,8 +22,9 @@ namespace EInvoiceViewer.OutlookClassic {
             AddField(metadata,"Rechnungsnummer",identity[1]);
             AddField(metadata,"Rechnungsdatum",identity[2]);
             AddField(metadata,"Prüfwerkzeug / Profil",report.Profile);
+            AddField(metadata,"Anwendung",ProductInfo.Title+" "+ProductInfo.Version);
 
-            var basis=new StringBuilder("Basisinformationen\r\n");
+            var basis=new StringBuilder(ProductInfo.Title+" · "+ProductInfo.Version+"\r\n\r\nBasisinformationen\r\n");
             foreach(var field in metadata) basis.Append(field.Key).Append(": ").AppendLine(field.Value);
             var groups=ValidationGroup.Create(report.Findings);
             var outcome=new StringBuilder("Ergebnis\r\n");

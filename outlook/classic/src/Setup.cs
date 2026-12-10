@@ -8,6 +8,10 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle(EInvoiceViewer.OutlookClassic.ProductInfo.Title+" Setup")]
 [assembly: AssemblyVersion(EInvoiceViewer.OutlookClassic.ProductInfo.Version+".0")]
+[assembly: AssemblyProduct(EInvoiceViewer.OutlookClassic.ProductInfo.Title)]
+[assembly: AssemblyCompany(EInvoiceViewer.OutlookClassic.ProductInfo.Publisher)]
+[assembly: AssemblyDescription(EInvoiceViewer.OutlookClassic.ProductInfo.Description)]
+[assembly: AssemblyFileVersion(EInvoiceViewer.OutlookClassic.ProductInfo.Version+".0")]
 [assembly: AssemblyFileVersion(EInvoiceViewer.OutlookClassic.ProductInfo.Version+".0")]
 
 namespace EInvoiceViewer.OutlookClassic {
