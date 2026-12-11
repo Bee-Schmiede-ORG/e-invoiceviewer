@@ -1,11 +1,13 @@
-# Roadmap – BEE-SCHMIEDE E-Rechnung (Windows-Viewer und Archiv)
+# Roadmap – BEE-SCHMIEDE E-Rechnung (Outlook-Classic-Viewer)
 
-**Stand:** 10.12.2026  
+**Stand:** 11.12.2026  
 **Aktuelles Release:** **[BEE-SCHMIEDE E-Rechnung 1.4.0 (`viewer-v1.4.0`)](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.4.0)** auf `main` gemergt und veröffentlicht (CI grün; **praktische Ziel-PC-Abnahme in echtem Outlook Classic noch offen**).
 
 ## Ziel und Grenzen
 
-Ein Windows-PC, Microsoft Outlook Classic, ungefähr zehn Eingangsrechnungen monatlich. Zuerst ein deutscher Offline-Viewer (**Phase A – funktional umgesetzt & eingefroren, praktische Ziel-PC-Abnahme von v1.4.0 ausstehend**), anschließend ein unabhängiges lokales GoBD-Archiv (**Phase B – offen**). Keine eigene Buchhaltung, kein DATEV, kein Docker, kein Webdashboard, kein externer Server, kein Abo oder Lizenzserver, keine Telemetrie. Optionaler Internetzugriff ausschließlich für die manuelle Updateprüfung und den bewusst gewählten Download; Rechnungsanzeige, Validierung und Archivbetrieb funktionieren vollständig offline. Keine echten Rechnungen, personenbezogenen Daten oder Geheimnisse in GitHub.
+Ein Windows-PC, Microsoft Outlook Classic, ungefähr zehn Eingangsrechnungen monatlich. Dieses Repository umfasst ausschließlich den deutschen Offline-Viewer (**Phase A – funktional umgesetzt & eingefroren, praktische Ziel-PC-Abnahme von v1.4.0 ausstehend**). Das eigenständige lokale GoBD-Archiv (**Belegschmiede**) wurde gemäß [#69](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/69) in ein eigenes Repository ausgelagert: **[Bee-Schmiede-ORG/belegschmiede](https://github.com/Bee-Schmiede-ORG/belegschmiede)**.
+
+Keine eigene Buchhaltung, kein DATEV, kein Docker, kein Webdashboard, kein externer Server, kein Abo oder Lizenzserver, keine Telemetrie. Optionaler Internetzugriff ausschließlich für die manuelle Updateprüfung und den bewusst gewählten Download; Rechnungsanzeige und Validierung funktionieren vollständig offline. Keine echten Rechnungen, personenbezogenen Daten oder Geheimnisse in GitHub.
 
 ---
 
@@ -33,11 +35,16 @@ Alle Kern- und Komfortfunktionen der ersten Produktphase wurden umgesetzt, in `m
 **Dokumentierte Nachweise & Abnahmeunterlagen:**  
 [Windows-Anleitung](outlook/classic/WINDOWS-DE.md) · [Validierung](outlook/classic/VALIDIERUNG-DE.md) · [Outlook-Testcheckliste](docs/OUTLOOK-TESTCHECKLISTE.md) · [Release-Abnahme](docs/VIEWER-RELEASE-ABNAHME.md) · [Sicherheitsreview](SECURITY-REVIEW.md)
 
-### Offene Folgeideen für den Viewer (optional, nach Bedarf)
+### Offene Folgeideen & Prüfaufgaben für den Viewer
 
 | Issue | Priorität | Inhalt |
 |---|---|---|
+| [#64](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/64) | Feature | Viewer: Standard-Ablageordner, intelligente Dateinamen und Outlook-Lesebereich |
+| [#65](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/65) | Feature / PoC | Offizielle KoSIT-XRechnung-Visualisierung integrieren und ZUGFeRD-Abdeckung prüfen |
+| [#66](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/66) | UI/UX | Gesamtes Viewer-Fenster und Outlook-Menüband modernisieren |
+| [#67](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/67) | Feature / QA | Mehrere Rechnungen und gemischte Anhänge pro E-Mail sicher darstellen und prüfen |
 | [#43](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/43) | P2 | Outlook Classic: Prüfstatus am Lesebereich und sichere Vermerke für HTML-/RTF-Mails |
+| [#9](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/9) | P2 | Unabhängiges Sicherheitsreview der Outlook-Viewer-Komponenten *(Archiv-Anteil ausgelagert nach `Bee-Schmiede-ORG/belegschmiede#5`)* |
 | [#38](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/38) | Zurückgestellt | Freiwillige lokale automatische Eingangsprüfung (weiterhin bewusst ausgeschlossen; erfordert separate Freigabe) |
 | *(optional später)* | – | Echte veraPDF-geprüfte **PDF/A-2b**-Ausgabe für den PDF-Prüfbericht (aktuell ehrlicher Standard-PDF-Export) |
 
@@ -48,42 +55,24 @@ Alle Kern- und Komfortfunktionen der ersten Produktphase wurden umgesetzt, in `m
 
 ---
 
-## Phase B – Eigenständiges lokales GoBD-Archiv (offen)
+## Ausgelagertes GoBD-Archiv – Belegschmiede
 
-Der Viewer bleibt vollständig unabhängig vom Archiv. Phase B startet erst nach bewusster Entscheidung des Betreibers.
+Die gesamte Archivplanung (ehemals Phase B: `#5`–`#8`, `#10`–`#13`, `#15` sowie der Archiv-Anteil von `#9`) wurde gemäß [#69](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/69) in das eigenständige Repository **[Bee-Schmiede-ORG/belegschmiede](https://github.com/Bee-Schmiede-ORG/belegschmiede)** übertragen.
 
-| Reihenfolge | Issue | Ergebnis |
-|---|---|---|
-| B1 | [#5](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/5), [#11](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/11) | GoBD-Abnahmematrix und Speicherstadt-Bausteine/Lizenzentscheidung; parallel möglich, Ergebnisse abgleichen |
-| B2 | [#6](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/6) | Nativer PostgreSQL-Dienst auf Windows; automatischer Ordnerimport, `bytea`, Original/Index/Journal atomar |
-| B3 | [#7](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/7) | DB-Rollen, Aufbewahrungssperren, Integritätskontrollen, Journal |
-| B4 | [#8](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/8) | Versionierte Sicherung, USB-Schutzkopie und getesteter Restore |
-| B5 | [#12](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/12) | Betriebsprüfung: Z1/Z2-Lesezugriff und softwareunabhängiger Z3-Prüfungsexport |
-| B6 | [#13](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/13) | PC-Wechsel, vollständiges Restore-Paket und offener Gesamtexport, Software-Ausstieg |
-| B7 | [#15](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/15) | Altbestandsimport 2025/2026 und weitere Jahre (technisch nach #6/#7 möglich) |
-| B8 | [#9](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/9) | Unabhängige Gesamtsicherheitsprüfung der Outlook- und Archivkomponenten |
-| B9 | [#10](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/10) | Separater Archiv-Installer, sichere Updates und End-to-End-Abnahme |
-
-**Meilenstein B:** Nachgewiesene Erfüllung der einschlägigen Anforderungen im vorgesehenen dokumentierten Betrieb anhand [#5](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/5); keine gesetzlich nicht erforderliche Zertifizierung verlangen. Keine Freigabe mit offenen Pflichtanforderungen, ungetestetem Restore oder kritischen/hohen Sicherheitsbefunden. Keine vollständige Portierung von fremdem Code ohne vorherige AGPL-/ISC-Lizenzentscheidung.
-
-**Altbestand:** Vorhandene XML-, Hybrid-PDF- und gewöhnliche PDF-Rechnungen sowie relevante Begleitunterlagen unverändert übernehmen; Quelldateien/Mails nicht löschen. Historischen Eingang und tatsächlichen Importzeitpunkt getrennt dokumentieren, keine Rückdatierung. Abgleich gegen Buchführung und Importbericht je Jahr; fehlende Originale/Fehler sichtbar machen.
+- **Minimaler lokaler Übergabevertrag:** Der Viewer speichert unveränderte Originaldateien in einen konfigurierbaren lokalen Eingangsordner; Belegschmiede importiert eigenständig. Keine direkte Outlook-Kopplung, keine gemeinsamen Datenbankzugriffe.
+- **Unabhängige Produkte:** Getrennte Installer, Produktidentitäten, Versionen (`viewer-v*` hier, `archiv-v*` in Belegschmiede) und Releases.
 
 ---
 
 ## Installation, Update- und Release-Modell
 
-- **Zwei eigenständige Produkte, ein Repository:** Getrennte Produktidentitäten und Versionsreihen – Viewer (`viewer-vX.Y.Z`) läuft ohne Archiv/DB, Archiv (`archiv-vX.Y.Z`) läuft später ohne Outlook/Viewer.
+- **Eigenständiger Viewer:** Der Viewer (`viewer-vX.Y.Z`) läuft vollständig ohne Archiv oder PostgreSQL.
 - **Viewer-Installer:** Einziger deutscher Offline-Installer (`viewer-X.Y.Z-setup.exe` + `.sha256`) mit gebündelter privater `jlink`-JRE 21 und Offline-Validatoren; ZIP nur für Entwicklung/Notfälle.
 - **Freigabeprinzip:** PR/CI baut und testet, veröffentlicht aber niemals automatisch. Der Betreiber gibt jedes Release explizit frei. Fehlende Authenticode-Signatur wird offen ausgewiesen; der SHA-256-Hash dient der Integritätsprüfung, ersetzt aber keinen unabhängigen Herausgebernachweis.
-- **Updatepfad (umgesetzt im Viewer, später für #10 wiederverwenden):**
+- **Updatepfad (umgesetzt im Viewer):**
   - Ausschließlich manuelle Abfrage über **„Nach Updates suchen“** im Outlook-Menüband – **keine automatischen HTTP-Hintergrundabfragen** beim Start.
   - Abruf öffentlicher GitHub-Release-Metadaten ohne Anmeldung/Token und ohne Belegdaten; strikte Filterung auf den eigenen Produktpräfix (`viewer-v*`), keine Drafts/Prereleases, keine Fremd-URLs.
   - Bewusster 1-Klick-Updatepfad mit lokaler SHA-256-Verifikation des geladenen Installers; die bisherige Version bleibt lokal als Rückfall erhalten.
-- **Archiv-Upgrade (Phase B):** Natives PostgreSQL nur lokal mit getrennten Rollen, kein ungefragtes Verändern fremder Instanzen. Vor Schemaänderungen Import pausieren, verifiziertes Backup erstellen, versionsgeführt migrieren; keine Löschung des Archivs bei Deinstallation.
-
-## Sicherung, Prüfung, Ausstieg (Phase B)
-
-Monatliche verschlüsselte USB-Kopie (rotierende getrennte Medien empfohlen), unabhängig vom alten Rechner wiederherstellbar, plus zeitnahe versionierte Sicherung gemäß [#5](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/5)/[#8](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/8). Technisches Restore-Paket und offener Gesamtexport desselben Archivstands, Schlüssel getrennt aufbewahren. Originale, Journal, Index, Konfiguration, Versions-/Installationsinformationen und Integritätsnachweis enthalten. Das Finanzamt erhält einen separaten zweckgebundenen Prüfexport, keine privaten Backups. Z1/Z2/Z3, Systemwechsel, Fristen und Fortbestand der Auswertbarkeit nach [#5](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/5)/[#12](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/12)/[#13](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/13) sicherstellen. Keine automatische Löschung.
 
 ## Arbeitsregeln
 
