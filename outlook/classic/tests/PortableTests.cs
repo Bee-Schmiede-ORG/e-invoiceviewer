@@ -83,5 +83,6 @@ internal static class PortableTests {
         Assert(!ReleaseUpdates.PlainNotes("\u202E"+new string('x',1000)).Contains("\u202E"),"plain bounded notes");
         Console.WriteLine("6 release selection checks passed (no network)");
         Requests().GetAwaiter().GetResult();
+        UpdateTempTests.Run();
     }
 }

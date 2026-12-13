@@ -102,9 +102,43 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
                 return exePath;
             } catch {
-                try { File.Delete(exePath); Directory.Delete(folder); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+                CleanupDownload(exePath);
                 throw;
             }
+        }
+        private static string OwnedUpdateFolder(string setupPath) {
+            if(String.IsNullOrEmpty(setupPath)) return null;
+            string folder=Path.GetDirectoryName(setupPath);
+            if(String.IsNullOrEmpty(folder) ||
+               !Regex.IsMatch(Path.GetFileName(folder),@"\ABeeSchmiedeUpdate-[0-9a-f]{32}\z") ||
+               !Regex.IsMatch(Path.GetFileName(setupPath),@"\Aviewer-[0-9]+\.[0-9]+\.[0-9]+-setup\.exe\z") ||
+               !String.Equals(folder,Path.GetFullPath(Path.Combine(Path.GetTempPath(),Path.GetFileName(folder))),
+                   StringComparison.OrdinalIgnoreCase)) return null;
+            return folder;
+        }
+        internal static void CleanupDownload(string setupPath) {
+            string folder=OwnedUpdateFolder(setupPath);
+            if(folder==null) return;
+            try {
+                if((File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0) return;
+                if(File.Exists(setupPath) && (File.GetAttributes(setupPath)&FileAttributes.ReparsePoint)!=0) return;
+                File.Delete(setupPath);
+                Directory.Delete(folder,false);
+            } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        }
+        internal static string SetupHandoffScript(string setupPath) {
+            string folder=OwnedUpdateFolder(setupPath);
+            if(folder==null) throw new ArgumentException("Ungültiger lokaler Updatepfad.");
+            // The child owns the just-downloaded installer once launched. Wait until it is no longer
+            // in use, and never recurse or follow a reparse point.
+            return "$ErrorActionPreference='Stop'; $p='"+setupPath.Replace("'","''")+"'; $folder='"+folder.Replace("'","''")+"'; "+
+                "try { $end=(Get-Date).AddMinutes(10); "+
+                "while((Get-Process -Name OUTLOOK -ErrorAction SilentlyContinue) -and (Get-Date) -lt $end){ Start-Sleep -Seconds 1 }; "+
+                "if(Get-Process -Name OUTLOOK -ErrorAction SilentlyContinue){ exit 2 }; Start-Process -FilePath $p -Wait } "+
+                "finally { try { "+
+                "if (([IO.File]::GetAttributes($folder) -band [IO.FileAttributes]::ReparsePoint) -eq 0 -and "+
+                "(![IO.File]::Exists($p) -or ([IO.File]::GetAttributes($p) -band [IO.FileAttributes]::ReparsePoint) -eq 0)) { "+
+                "[IO.File]::Delete($p); [IO.Directory]::Delete($folder,$false) } } catch {} }";
         }
         internal static Uri AssetUri(ReleaseItem release,bool checksum) {
             if(release==null || release.Version==null || release.Tag==null || !TagPattern.IsMatch(release.Tag) ||

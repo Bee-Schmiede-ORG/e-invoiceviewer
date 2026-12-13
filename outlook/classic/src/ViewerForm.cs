@@ -183,14 +183,17 @@ namespace EInvoiceViewer.OutlookClassic {
                 } else if(choice==DialogResult.Yes) {
                     string prevStatus=status.Text;
                     status.Text="Lade Update "+cached.Version+" herunter und prüfe SHA-256...";
+                    string setupPath=null;
                     try {
-                        string setupPath=await ReleaseUpdates.DownloadVerifiedSetupAsync(cached);
+                        setupPath=await ReleaseUpdates.DownloadVerifiedSetupAsync(cached);
                         if(IsDisposed) return;
                         LaunchUpdateAfterOutlookExit(setupPath);
+                        setupPath=null;
                         MessageBox.Show(this,
                             "Das Update auf Version "+cached.Version+" wurde heruntergeladen und per SHA-256 geprüft.\r\n\r\nBitte schließen Sie jetzt Outlook – die Installation startet danach automatisch.",
                             "Update bereit",MessageBoxButtons.OK,MessageBoxIcon.Information);
                     } finally {
+                        ReleaseUpdates.CleanupDownload(setupPath);
                         if(!IsDisposed) status.Text=prevStatus;
                     }
                 }
@@ -211,7 +214,8 @@ namespace EInvoiceViewer.OutlookClassic {
                     Process.Start(new ProcessStartInfo(release.Url){UseShellExecute=true});
                 } else if(choice==DialogResult.Yes) {
                     string setupPath=ReleaseUpdates.DownloadVerifiedSetupAsync(release).GetAwaiter().GetResult();
-                    LaunchUpdateAfterOutlookExit(setupPath);
+                    try { LaunchUpdateAfterOutlookExit(setupPath); }
+                    catch { ReleaseUpdates.CleanupDownload(setupPath); throw; }
                     MessageBox.Show("Das Update auf Version "+release.Version+" wurde heruntergeladen und per SHA-256 geprüft.\r\n\r\nBitte schließen Sie jetzt Outlook – die Installation startet danach automatisch.",
                         "Update bereit",MessageBoxButtons.OK,MessageBoxIcon.Information);
                 }
@@ -223,15 +227,16 @@ namespace EInvoiceViewer.OutlookClassic {
             }
         }
         private static void LaunchUpdateAfterOutlookExit(string setupPath) {
-            string escaped=setupPath.Replace("'","''");
-            string script="$end=(Get-Date).AddMinutes(10); while((Get-Process -Name OUTLOOK -ErrorAction SilentlyContinue) -and (Get-Date) -lt $end){ Start-Sleep -Seconds 1 }; if(Get-Process -Name OUTLOOK -ErrorAction SilentlyContinue){ exit 2 }; Start-Process -FilePath '"+escaped+"'";
+            string script=ReleaseUpdates.SetupHandoffScript(setupPath);
             string encoded=Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
-            Process.Start(new ProcessStartInfo {
+            using(var worker=Process.Start(new ProcessStartInfo {
                 FileName=Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe"),
                 Arguments="-NoProfile -WindowStyle Hidden -EncodedCommand "+encoded,
                 CreateNoWindow=true,
                 UseShellExecute=false
-            });
+            })) {
+                if(worker==null) throw new IOException("Die Update-Übergabe konnte nicht gestartet werden.");
+            }
         }
         private static DialogResult OfferUpdate(IWin32Window owner,ReleaseItem release) {
             using(var dialog=new Form {Text="Update verfügbar", Width=565, Height=295,
