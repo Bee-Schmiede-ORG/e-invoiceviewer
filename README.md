@@ -56,9 +56,9 @@ Das Outlook-Menüband bleibt der unterstützte Weg zum Prüfstatus. Eine Erweite
 - *Nicht unterstützt:* Neues Outlook für Windows, Outlook im Web, Outlook für Mac und ARM64-Outlook.
 
 ### Installation
-1. Lade aus dem **[Release v1.5.0](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.0)** den Offline-Einzelinstaller **`viewer-1.5.0-setup.exe`** (und die Prüfsumme **`viewer-1.5.0-setup.exe.sha256`**) herunter.
+1. Lade aus dem **[Release v1.5.1](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.1)** den Offline-Einzelinstaller **`viewer-1.5.1-setup.exe`** (und die Prüfsumme **`viewer-1.5.1-setup.exe.sha256`**) herunter.
 2. Schließe **Outlook Classic**.
-3. Starte **`viewer-1.5.0-setup.exe`** und folge dem deutschen Installationsassistenten.
+3. Starte **`viewer-1.5.1-setup.exe`** und folge dem deutschen Installationsassistenten.
    - Der Installer erkennt automatisch die installierte Outlook-Architektur (x86/x64) und richtet alle Offline-Prüfkomponenten lokal ein – ohne manuelles Entpacken, ohne Konto und ohne Lizenzschlüssel.
    - *Hinweis:* Der Installer ist aktuell nicht code-signiert; prüfe die SHA-256-Prüfsumme und umgehe keine Windows- oder Office-Sicherheitsrichtlinien.
 4. Starte Outlook Classic neu und öffne bei einer Rechnungs-Mail im Reiter **Belegvisier** (1.5.0: **E-Rechnungen**) die Aktion **Rechnung anzeigen** oder **Rechnung prüfen**.

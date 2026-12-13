@@ -2,16 +2,16 @@
 
 [BEE-SCHMIEDE](https://bee-schmiede.de) · E-Rechnungen im Blick.
 
-**Öffentlich verfügbar: E-Rechnungsviewer 1.5.0. Belegvisier 1.5.1 ist noch nicht veröffentlicht.** Dieses Programm archiviert nicht; Originalanhänge unverändert separat aufbewahren. Vor produktiver Weitergabe im eigenen Umfeld empfiehlt sich die kurze [Windows-Abnahme](../../docs/VIEWER-150-ABNAHME.md).
+**Öffentlich verfügbar: Belegvisier 1.5.1.** E-Rechnungsviewer 1.5.0 bleibt der historische Rückfallstand. Dieses Programm archiviert nicht; Originalanhänge unverändert separat aufbewahren. Vor produktiver Weitergabe im eigenen Umfeld empfiehlt sich die kurze [Windows-Abnahme](../../docs/VIEWER-150-ABNAHME.md).
 
 ## Installieren
 
 1. Windows mit **Outlook Classic** (x86 oder x64), .NET Framework 4.8 und Microsoft
    Edge WebView2 Runtime. Neues Outlook, Web, Mac und ARM64-Outlook werden nicht
    unterstützt. Es werden keine Microsoft-Komponenten ungefragt nachinstalliert.
-2. Die einzelne Offline-Installationsdatei **`viewer-1.5.0-setup.exe`** und die zugehörige
-   Prüfsumme **`viewer-1.5.0-setup.exe.sha256`** aus dem offiziellen
-   [GitHub-Release](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.0)
+2. Die einzelne Offline-Installationsdatei **`viewer-1.5.1-setup.exe`** und die zugehörige
+   Prüfsumme **`viewer-1.5.1-setup.exe.sha256`** aus dem offiziellen
+   [GitHub-Release](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.1)
    beziehen. Der Installer ist aktuell unsigniert; die Prüfsumme prüft die Dateiintegrität,
    ist aber kein Herausgebernachweis. Windows-/Office-Schutz nicht umgehen.
 3. Outlook schließen, Setup doppelklicken und dem deutschen Assistenten folgen.
