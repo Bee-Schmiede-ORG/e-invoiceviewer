@@ -1,0 +1,29 @@
+# ZUGFeRD 2.5.2: Laufzeitpaket und Weitergabe (#71)
+
+## Technischer Umfang
+
+Pro Profil liest der Java-Worker vier XSDs, ein kompiliertes Schematron-XSLT und dessen XML-CodeDB. Das Schema löst nur seine drei zugehörigen Importe auf, das XSLT nur die CodeDB desselben Profils. Das neue ZIP enthält 30 bytegleiche Laufzeitdateien plus Apache-2.0-Lizenztext und Herkunftshinweis. Spezifikationen, Muster, Logos, Excel-Dateien, unkompilierte Schematrons und doppelte CodeDBs bleiben draußen. Keine Umstellung auf 2.6. SHA-256 des Auszugs: `6c5497c93c4f5f9c137644ca132544b849a1aff3fe23020408ef7365c88cfb46`.
+
+Das vollständige Infopaket ist auch aus dem aktuellen Git-Baum entfernt, damit GitHubs automatisch erzeugte Quellarchive ab 1.5.1 es nicht erneut enthalten. Für lokale Builds von der [offiziellen FeRD-Produktseite](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch) beziehen, die dortigen Bedingungen beachten und als `tools/ZUGFeRD_2.5.2_DE.zip` lokal ablegen. Der Build akzeptiert nur den geprüften SHA-256 `4d35c28b486de495b9db58581b1e5b5e38eeaf83b409e813bd8fe1ace7f7d72e`.
+
+## Begründete Lizenzauslegung
+
+- Die [offiziellen FeRD-Nutzungsbedingungen](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte) gestatten Entwicklung, Verbindung mit Produkten und Verkauf von Software auf Grundlage des Standards. Für technische Schema-/Schematron-Artefakte nennen sie ausdrücklich [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). Das Originalpaket enthält keine separate, abweichende Lizenzdatei für die zwei XML-CodeDBs; sein Hauptdokument (Factur-X 1.09.2 DE, S. 13) verweist bei Beachtung der Rechte an den zugrunde liegenden Normen ebenfalls auf Apache 2.0. Der Installer gibt das Dokument nicht weiter.
+- Die CodeDBs sind keine separat mitgelieferten Excel-Codekataloge: Jede ist eine direkte, zwingende Laufzeitressource des jeweiligen Schematron-XSLT (`document()`), liegt im veröffentlichten `_XSLT_*`-Ordner und wird ausschließlich zusammen mit diesem konkreten Stylesheet genutzt. Der [Mitherausgeber FNFE](https://fnfe-mpe.org/factur-x/) beschreibt die Schematrons einschließlich ihrer Codelisten. Darauf gestützt werden die fünf unveränderten XML-CodeDBs im **gebündelten technischen Schematron-Paket** als von dessen Apache-2.0-Freigabe erfasste Bestandteile behandelt. Diese Auslegung macht keine eigenständige Lizenzbehauptung für die Codelisten außerhalb dieser Nutzung oder für das vollständige Infopaket.
+- Die zuvor separat offenen Dateien sind `Schema/0_Factur-X_1.09.2_MINIMUM/_XSLT_MINIMUM/FACTUR-X_MINIMUM_codedb.xml` (`5c575cf37533a12a758f08b6b9691841c1691f2af214f21e040a07ec892e1f20`) und `Schema/2_Factur-X_1.09.2_BASIC/_XSLT_BASIC/FACTUR-X_BASIC_codedb.xml` (`a150b48359a72e1c1629edddb147d5133aabd03adb6ce8b3d287d0c2a6936d21`). Beide sind bytegleich im [Apache-2.0-Mustangprojekt](https://github.com/ZUGFeRD/mustangproject/tree/e8110f4/validator/src/main/resources/xslt/ZF_250); für die drei anderen Profile gilt das im [Apache-2.0-FNFE-Verzeichnis](https://github.com/fnfempe/France_RFE/tree/97ba0f3d4ef2abed5780e9490d5c3a2be832ab1d/FNFE_RFE_INVOICE/Factur-X). Diese Vergleiche stützen die Herkunft; sie ersetzen nicht die Bedingungen des Herausgebers.
+- Lizenztext, unveränderte Originalvermerke, FeRD-/FNFE-Herkunft sowie der Hinweis auf CEN und DIN als Rechteinhaber der Norm sind enthalten; der CEN-/DIN-Hinweis ist auch im Viewer-Hilfetext sichtbar. Keine Produktbilligung und keine Benutzung der FeRD-/FNFE-Logos. Restrisiko: Die Online-Lizenz zählt die CodeDB-Dateinamen nicht einzeln auf. Es gibt keinen gefundenen separaten Ausschluss, aber auch keine individuelle Zusicherung. Die Auslegung ist auf diese unveränderten, gepinnten Laufzeitdateien beschränkt.
+
+## Bereits veröffentlichtes Paket 1.5.0
+
+Aus dem veröffentlichten 1.5.0-Setup (SHA-256 `a36a3be27ea7561f28bd4af17f21ea5cbd64c3dcd416d6c2dbeb29cf6bc7fa41`) extrahiert: das vollständige FeRD-Infopaket mit dem oben genannten Quell-Hash. Es enthält zusätzlich Spezifikationen, Muster und Logos, für deren gemeinsame Weitergabe hier kein ausreichender Nachweis vorliegt. 1.5.1 bereinigt Installer und Quellarchiv. Historischer Commit/Installer 1.5.0 bleibt unverändert als Rückfall erhalten; nicht neu verteilen. Über Einschränkung oder Rücknahme der Altverfügbarkeit entscheidet der Betreiber separat. Keine rückwirkende Feststellung einer Rechtsverletzung.
+
+## Abnahme
+
+Alle fünf Herausgeberprofile mit den extrahierten Laufzeitdateien sowie sieben Negativ-/Technikfälle: Änderung der Summe (BR-CO-16), Pflichtfeld, ungültiges bzw. unbekanntes XML-Profil, unerlaubter Schema-Hinweis, fehlendes und falsches Paket. Die Testbeispiele sind ausschließlich separate lokale Eingaben, keine Bestandteile des Installers. Kein konkreter Namenskonflikt bekannt; amtlicher Registerabgleich nicht vollständig. Markenrestrisiko und noch nicht praktisch abgenommene Outlook-Classic-Installation, Rückfall und Deinstallation sind vom Betreiber akzeptiert; die Praxis-Issues bleiben offen.
+
+
+### Paketnachweis
+
+Installer: [Belegvisier 1.5.1](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.1).
+SHA-256: `9c58c7094b913a02cb70ac9550af23865616c2b2abe9fdad68124dbd924eb2b3`.
+Native Build-Quellen: `13f6d261e5a501307d75d8329d8c31ae9e5c885d`; die Veröffentlichung zeigt auf den anschließenden sauberen Quellbaum ohne FeRD-Vollpaket. Zwei x86/x64-Viewer und Setup-Helfer neu gebaut; bereits geprüfte unveränderte Binärdateien wiederverwendet. Alle zwölf XML-Fälle mit aus dem tatsächlichen NSIS-Installer extrahierten Regeln und Worker bestanden; exakter Installer mit Defender 1.465.69.0 ohne Befund. Kompatibilität zum veröffentlichten 1.5.0-Updater einschließlich SHA-256 im synthetischen Feed bestätigt.

@@ -37,7 +37,9 @@ Das [offizielle BEE-SCHMIEDE-Original](https://bee-schmiede.de/android-chrome-51
 
 Prüfbericht und Viewer nutzen Segoe UI bzw. Windows-Standards, Papierteint, Tintenfarbe und Messingakzente. Kontrastmodus bleibt nativ; Status ist durch Text unterscheidbar. Die blaue Lupe für „Rechnung anzeigen“ und Statushaken sind eigenständige, bewusst erhaltene Aktionssymbole. Keine Neugestaltung oder erfundene Sekundäricons; echte Menüband-/Setup-/Vergleichsansicht und Skalierung bleiben W4/W6.
 
-## Belegvisier 1.5.1 (unveröffentlicht)
+## Belegvisier 1.5.1 (früherer Entwurf)
+
+Für das veröffentlichte Paket gilt ausschließlich der [neue Paket- und Lizenznachweis](FERD-71-PAKETLIZENZ.md). Hash und Release-Entscheidung des früheren Entwurfs sind unten nur historisch dokumentiert.
 
 **E-Rechnungen im Blick.** Belegvisier ist der neue Name des Outlook-Add-ins von BEE-SCHMIEDE, neben Belegschmiede und Schlüsselwerk. Produktname, Menüband, Fenster, Prüfberichte, Einrichtung, Update-Dialoge und Windows-Programmeintrag sind auf den neuen Stand gebracht. Neues Icon: Blatt und Fadenkreuz in Messing/Papier auf dunklem Grund, analog zur Produktfamilie. Original-Logo im README und in der Viewer-Hilfe; Status- und Aktionsglyphen bleiben erkennbar. Keine Änderung an Originaldateien, neutralen HTML-Exporten oder Rechnungsausdruck durch die Umbenennung. Der alte Vermerkmarker bleibt für die Wiedererkennung bereits gespeicherter Vermerke erhalten.
 
@@ -64,6 +66,8 @@ Prüfbericht und Viewer nutzen Segoe UI bzw. Windows-Standards, Papierteint, Tin
 - Microsoft Defender (1.465.69.0, Echtzeitschutz aktiv): exakter Installer, entpackter Installer und natives Paket vollständig und ohne Fund im Scanzeitraum geprüft. Die sechs nativen Windows-Komponenten im Installer entsprechen dem ZIP-Payload bytegenau.
 
 ## Freigabeprüfung vom 13.12.2026
+
+Historische Prüfung des ursprünglichen Entwurfs mit vollständigem ZIP. Maßgeblich für den bereinigten Stand ist der [Lizenz- und Freigabenachtrag #71](FERD-71-PAKETLIZENZ.md).
 
 **Entscheidung: 1.5.1 bleibt unveröffentlicht.** Die ausstehende Praxisabnahme in Outlook Classic ist vom Betreiber als Restrisiko für eine spätere Veröffentlichung akzeptiert, bleibt aber sachlich offen (W1–W7). Der konkrete Blocker für diesen Installer ist [#71: FeRD-Weitergabe](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/71).
 

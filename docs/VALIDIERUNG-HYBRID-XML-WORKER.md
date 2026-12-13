@@ -65,5 +65,5 @@ und [#34](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/34).
 ```sh
 python3 outlook/classic/scripts/test_hybrid_xml_sidecar.py \
   --java /usr/bin/java --kosit-jar ./validator-1.6.3-standalone.jar \
-  --ferd-zip ./ZUGFeRD-2.5.2-DE.zip
+  --ferd-source ./ZUGFeRD-2.5.2-DE.zip --ferd-zip ./ZUGFeRD-2.5.2-rules.zip
 ```

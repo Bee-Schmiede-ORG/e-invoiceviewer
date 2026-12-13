@@ -1,17 +1,17 @@
 # Roadmap – Belegvisier für Outlook Classic
 
 **Stand:** 13.12.2026
-**Aktuelles Release:** [BEE-SCHMIEDE E-Rechnung 1.5.0](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.0), seit 13.12.2026 veröffentlicht. Die praktische Outlook-Abnahme bleibt offen.
+**Aktuelles Release:** [Belegvisier 1.5.1](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.1). Die praktische Outlook-Abnahme bleibt offen.
 
 ## Abschlussstand und Wartung
 
-Belegvisier 1.5.1 ist der unveröffentlichte Nachfolger des E-Rechnungsviewers. Keine parallele Produktlinie; Repository, Updatekanal und Installationsidentität bleiben bestehen. Im Wartungsmodus: nur bestätigte Fehler, Sicherheitsprobleme, notwendige Aktualisierungen oder beauftragte Erweiterungen. Der aktuelle Installer bleibt wegen #71 unveröffentlicht. Der Registerabgleich steht noch aus. Die offene Outlook-Praxis ist vom Betreiber als Restrisiko akzeptiert, aber nicht abgenommen.
+Belegvisier 1.5.1 ersetzt den E-Rechnungsviewer als aktuelle Version. Repository, Updatekanal und Installationsidentität bleiben bestehen. Im Wartungsmodus: nur bestätigte Fehler, Sicherheitsprobleme, notwendige Aktualisierungen oder beauftragte Erweiterungen. Die noch offene Outlook-Praxis und der nicht vollständige Registerabgleich sind vom Betreiber als Restrisiken akzeptiert.
 
 Der unveränderte veröffentlichte Offline-Installer hat lokale Nachweise. [W1–W7](docs/VIEWER-150-ABNAHME.md) bleiben praktische Pflichtprüfungen. Signatur und Outlook-Netzwerkspur sind nicht ersetzt.
 
 Gemeinsamer Stand für [#64](../../issues/64), [#66](../../issues/66), [#67](../../issues/67) und [#9](../../issues/9). [#65](../../issues/65) ist als Entscheidung abgeschlossen: KoSIT-PoC ausgewertet, kein Rendererwechsel. [#43](../../issues/43) behält den Menüband-Weg; keine Lesebereich-Erweiterung geplant. [#38](../../issues/38) bleibt zurückgestellt. Stand und Prüfschritte: [Abnahme 1.5.0](docs/VIEWER-150-ABNAHME.md).
 
-Offener Wartungsblocker: [#71 FeRD-Weitergabe](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/71). ZUGFeRD 2.6 ist erst nach Nachweis des technischen Paketumfangs und der Profilregressionen ein Upgrade-Kandidat.
+FeRD [#71](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/71) ist für den [bereinigten 1.5.1-Paketumfang](docs/FERD-71-PAKETLIZENZ.md) erledigt. ZUGFeRD 2.6 bleibt eine getrennte Wartungsentscheidung, keine Migration in 1.5.1.
 
 ## Ziel und Grenzen
 
@@ -21,7 +21,7 @@ Keine eigene Buchhaltung, kein DATEV, kein Docker, kein Webdashboard, kein exter
 
 ---
 
-## Phase A – Outlook-Classic-Viewer (Basis bis 1.4.0, aktuelles Release 1.5.0)
+## Phase A – Outlook-Classic-Viewer (Basis bis 1.4.0, historischer Rückfallstand 1.5.0)
 
 Alle Kern- und Komfortfunktionen der ersten Produktphase wurden umgesetzt, in `main` zusammengeführt ([PR #63](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/63) + Nachweis-Doku) und als **`viewer-v1.2.0`**, **`viewer-v1.3.0`** und **`viewer-v1.4.0`** veröffentlicht. Die [1.4.0-Nachweise](docs/VIEWER-RELEASE-ABNAHME.md) bleiben historisch; die praktische Ziel-PC-Abnahme gilt jetzt dem [Stand 1.5.0](docs/VIEWER-150-ABNAHME.md).
 

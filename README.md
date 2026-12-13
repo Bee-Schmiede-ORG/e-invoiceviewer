@@ -6,17 +6,17 @@
 
 E-Rechnungen direkt in Outlook anzeigen, verstehen und validieren. Belegvisier ist das Outlook-Classic-Add-in von BEE-SCHMIEDE und ergänzt Belegschmiede (Archiv) und Schlüsselwerk.
 
-[Website (BEE-SCHMIEDE)](https://bee-schmiede.de) · [Aktuelles Release (v1.5.0)](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.0) · [Windows-Anleitung](outlook/classic/WINDOWS-DE.md) · [Validierung](outlook/classic/VALIDIERUNG-DE.md) · [Datenschutz](outlook/classic/PRIVACY.md) · [Sicherheitsstatus](SECURITY-REVIEW.md) · [Roadmap](ROADMAP.md)
+[Website (BEE-SCHMIEDE)](https://bee-schmiede.de) · [Aktuelles Release (v1.5.1)](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.1) · [Windows-Anleitung](outlook/classic/WINDOWS-DE.md) · [Validierung](outlook/classic/VALIDIERUNG-DE.md) · [Datenschutz](outlook/classic/PRIVACY.md) · [Sicherheitsstatus](SECURITY-REVIEW.md) · [Roadmap](ROADMAP.md)
 
 ---
 
-## Belegvisier 1.5.1 (unveröffentlicht)
+## Belegvisier 1.5.1
 
 Neuer Name und neues Produkticon. Installation, Einstellungen, Outlook-IDs und Updatekanal bleiben dieselben. Die [Abnahme und Upgrade-Checkliste](docs/VIEWER-150-ABNAHME.md#belegvisier-151-unveröffentlicht) trennt lokale Tests von noch offenen Outlook- und Freigabeprüfungen.
 
-**Freigabe ausgesetzt:** Die [Freigabeprüfung](docs/VIEWER-150-ABNAHME.md#freigabeprüfung-vom-13122026) dokumentiert die offene FeRD-Weitergabe und den unvollständigen Registerabgleich. 1.5.0 bleibt das öffentliche Release. Belegvisier ist im Wartungsmodus.
+Der [bereinigte Installer](docs/FERD-71-PAKETLIZENZ.md) erhält alle fünf ZUGFeRD-2.5.2-Profile und enthält nur die benötigten Regeldateien mit Lizenzhinweisen. Belegvisier ist im Wartungsmodus. Die Outlook-Praxisabnahme steht aus.
 
-## Veröffentlicht: E-Rechnungsviewer 1.5.0
+## Rückfallstand: E-Rechnungsviewer 1.5.0
 
 **Veröffentlicht mit Betreiberfreigabe.** Die technische Windows-Abnahme des Pakets aus `30f105f` ersetzt keine praktische Outlook-Classic-Abnahme. Installation, Upgrade, Rückfall, Deinstallation, Menüband, native Skalierung und Netzwerkspuren bleiben am Ziel-PC offen.
 
@@ -24,7 +24,7 @@ In 1.5.0 sind Bedienung, Dateinamen und Anhangsauswahl überarbeitet; Rechnungen
 
 Das Outlook-Menüband bleibt der unterstützte Weg zum Prüfstatus. Eine Erweiterung für den Lesebereich gehört nicht zum Produktumfang. Details und noch ausstehende native Abnahmen: [Abnahme 1.5.0](docs/VIEWER-150-ABNAHME.md).
 
-## Überblick & Funktionen (1.5.0)
+## Überblick & Funktionen
 
 - **Unterstützte Formate:**
   - **XRechnung** (UBL und CII)
@@ -127,7 +127,7 @@ npm run build
 - **Drittanbieter-Komponenten & Lizenzen:**
   - **KoSIT Validator 1.6.3** (Apache-2.0, enthält Saxon-HE unter MPL-2.0) & **XRechnung-Regelwerk 2026-08-31**
   - **veraPDF 1.30.4** (MPL-2.0 / GPL-3.0-or-later)
-  - **FeRD ZUGFeRD 2.5.2 / Factur-X 1.09.2** (offizielles unverändertes FeRD-Paket)
+  - **FeRD ZUGFeRD 2.5.2 / Factur-X 1.09.2** (30 unveränderte technische Laufzeitdateien; kein FeRD-Infopaket)
   - **Eclipse Temurin Java 21 (`jlink`)** (GPLv2 mit Classpath Exception)
   - **PdfPig** (Apache-2.0), **Microsoft Edge WebView2 SDK** sowie **AssoSoftware-Stylesheet** (eigene Nutzungsbedingungen)
   - Vollständige Nachweise und Lizenztexte: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) und [outlook/classic/THIRD_PARTY_NOTICES.md](outlook/classic/THIRD_PARTY_NOTICES.md).
