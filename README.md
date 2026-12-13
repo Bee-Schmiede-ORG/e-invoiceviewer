@@ -2,7 +2,8 @@
 
 <img src="docs/branding/bee-schmiede.png" width="72" alt="BEE-SCHMIEDE Original-Logo">
 
-**E-Rechnungen im Blick.**  
+**E-Rechnungen im Blick.**
+
 E-Rechnungen direkt in Outlook anzeigen, verstehen und validieren. Belegvisier ist das Outlook-Classic-Add-in von BEE-SCHMIEDE und ergänzt Belegschmiede (Archiv) und Schlüsselwerk.
 
 [Website (BEE-SCHMIEDE)](https://bee-schmiede.de) · [Aktuelles Release (v1.5.0)](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.0) · [Windows-Anleitung](outlook/classic/WINDOWS-DE.md) · [Validierung](outlook/classic/VALIDIERUNG-DE.md) · [Datenschutz](outlook/classic/PRIVACY.md) · [Sicherheitsstatus](SECURITY-REVIEW.md) · [Roadmap](ROADMAP.md)
