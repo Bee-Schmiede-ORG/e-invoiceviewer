@@ -1,5 +1,7 @@
 # Freigabe- und Abnahmestatus: BEE-SCHMIEDE E-Rechnung 1.4.0
 
+> Historischer Nachweis für 1.4.0. Der veröffentlichte aktuelle Stand ist 1.5.0; maßgeblich sind [W1–W7](VIEWER-150-ABNAHME.md).
+
 **Stand:** 10.12.2026 · **Veröffentlichtes Release:** [`viewer-v1.4.0`](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.4.0) (Commit `c69213c8a473cc1df04aa12565116bc2ce27b201`)
 
 Dieses Dokument trennt transparent zwischen **automatisiert in CI geprüften Nachweisen**, **historischen 1.2.0-Auditbelegen** und der **noch ausstehenden praktischen Endabnahme von Version 1.4.0 auf einem echten Windows-Zielrechner mit Outlook Classic**.

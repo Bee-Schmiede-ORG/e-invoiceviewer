@@ -1,25 +1,25 @@
 # Roadmap – BEE-SCHMIEDE E-Rechnung (Outlook-Classic-Viewer)
 
-**Stand:** 11.12.2026  
-**Aktuelles Release:** **[BEE-SCHMIEDE E-Rechnung 1.4.0 (`viewer-v1.4.0`)](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.4.0)** auf `main` gemergt und veröffentlicht (CI grün; **praktische Ziel-PC-Abnahme in echtem Outlook Classic noch offen**).
+**Stand:** 13.12.2026
+**Aktuelles Release:** [BEE-SCHMIEDE E-Rechnung 1.5.0](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.0), seit 13.12.2026 veröffentlicht. Die praktische Outlook-Abnahme bleibt offen.
 
-## Abnahmekandidat 1.5.0
+## Abschlussstand 1.5.0 und Wartung
 
-**BLOCKED (13.12.2026):** Lokale Nachweise für den bestehenden Installer liegen vor. Die [ausstehenden Outlook-Prüfungen W1–W7](docs/VIEWER-150-ABNAHME.md) und die Entscheidung je Issue sind dokumentiert; 1.4.0 bleibt das veröffentlichte Release.
+Der unveränderte veröffentlichte Offline-Installer hat lokale Nachweise. [W1–W7](docs/VIEWER-150-ABNAHME.md) bleiben praktische Pflichtprüfungen. Signatur und Outlook-Netzwerkspur sind nicht ersetzt.
 
-Gemeinsamer Kandidat für [#64](../../issues/64), [#66](../../issues/66), [#67](../../issues/67) und [#9](../../issues/9). [#65](../../issues/65) wurde mit offiziellen synthetischen Beispielen untersucht; der sichere eigene Renderer bleibt aktiv. [#43](../../issues/43) behält den Menüband-Weg bis zu einer separat abgenommenen nativen Lesebereich-Integration. [#38](../../issues/38) bleibt zurückgestellt. Stand und Prüfschritte: [Abnahme 1.5.0](docs/VIEWER-150-ABNAHME.md).
+Gemeinsamer Stand für [#64](../../issues/64), [#66](../../issues/66), [#67](../../issues/67) und [#9](../../issues/9). [#65](../../issues/65) ist als Entscheidung abgeschlossen: KoSIT-PoC ausgewertet, kein Rendererwechsel. [#43](../../issues/43) behält den Menüband-Weg; keine Lesebereich-Erweiterung geplant. [#38](../../issues/38) bleibt zurückgestellt. Stand und Prüfschritte: [Abnahme 1.5.0](docs/VIEWER-150-ABNAHME.md).
 
 ## Ziel und Grenzen
 
-Ein Windows-PC, Microsoft Outlook Classic, ungefähr zehn Eingangsrechnungen monatlich. Dieses Repository umfasst ausschließlich den deutschen Offline-Viewer (**Phase A – funktional umgesetzt & eingefroren, praktische Ziel-PC-Abnahme von v1.4.0 ausstehend**). Das eigenständige lokale GoBD-Archiv (**Belegschmiede**) wurde gemäß [#69](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/69) in ein eigenes Repository ausgelagert: **[Bee-Schmiede-ORG/belegschmiede](https://github.com/Bee-Schmiede-ORG/belegschmiede)**.
+Ein Windows-PC, Microsoft Outlook Classic, ungefähr zehn Eingangsrechnungen monatlich. Dieses Repository umfasst ausschließlich den deutschen Offline-Viewer (**Phase A – funktional umgesetzt & eingefroren, praktische Ziel-PC-Abnahme von v1.5.0 ausstehend**). Das eigenständige lokale GoBD-Archiv (**Belegschmiede**) wurde gemäß [#69](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/69) in ein eigenes Repository ausgelagert: **[Bee-Schmiede-ORG/belegschmiede](https://github.com/Bee-Schmiede-ORG/belegschmiede)**.
 
 Keine eigene Buchhaltung, kein DATEV, kein Docker, kein Webdashboard, kein externer Server, kein Abo oder Lizenzserver, keine Telemetrie. Optionaler Internetzugriff ausschließlich für die manuelle Updateprüfung und den bewusst gewählten Download; Rechnungsanzeige und Validierung funktionieren vollständig offline. Keine echten Rechnungen, personenbezogenen Daten oder Geheimnisse in GitHub.
 
 ---
 
-## Phase A – Outlook-Classic-Viewer (technisch umgesetzt mit v1.4.0, Ziel-PC-Abnahme offen)
+## Phase A – Outlook-Classic-Viewer (Basis bis 1.4.0, aktuelles Release 1.5.0)
 
-Alle Kern- und Komfortfunktionen der ersten Produktphase wurden umgesetzt, in `main` zusammengeführt ([PR #63](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/63) + Nachweis-Doku) und als **`viewer-v1.2.0`**, **`viewer-v1.3.0`** und **`viewer-v1.4.0`** veröffentlicht. Für den veröffentlichten Stand steht die protokollierte praktische Abnahme von `v1.4.0` auf einem echten Windows-PC mit Outlook Classic an (siehe [VIEWER-RELEASE-ABNAHME.md](docs/VIEWER-RELEASE-ABNAHME.md)).
+Alle Kern- und Komfortfunktionen der ersten Produktphase wurden umgesetzt, in `main` zusammengeführt ([PR #63](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/63) + Nachweis-Doku) und als **`viewer-v1.2.0`**, **`viewer-v1.3.0`** und **`viewer-v1.4.0`** veröffentlicht. Die [1.4.0-Nachweise](docs/VIEWER-RELEASE-ABNAHME.md) bleiben historisch; die praktische Ziel-PC-Abnahme gilt jetzt dem [Stand 1.5.0](docs/VIEWER-150-ABNAHME.md).
 
 | Issue | Status | Umgesetzter Stand in `main` (`v1.4.0`) |
 |---|---|---|
@@ -46,7 +46,6 @@ Alle Kern- und Komfortfunktionen der ersten Produktphase wurden umgesetzt, in `m
 | Issue | Priorität | Inhalt |
 |---|---|---|
 | [#64](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/64) | Feature | Viewer: Standard-Ablageordner, intelligente Dateinamen und Outlook-Lesebereich |
-| [#65](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/65) | Feature / PoC | Offizielle KoSIT-XRechnung-Visualisierung integrieren und ZUGFeRD-Abdeckung prüfen |
 | [#66](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/66) | UI/UX | Gesamtes Viewer-Fenster und Outlook-Menüband modernisieren |
 | [#67](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/67) | Feature / QA | Mehrere Rechnungen und gemischte Anhänge pro E-Mail sicher darstellen und prüfen |
 | [#43](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/43) | P2 | Outlook Classic: Prüfstatus am Lesebereich und sichere Vermerke für HTML-/RTF-Mails |

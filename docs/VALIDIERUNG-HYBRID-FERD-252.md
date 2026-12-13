@@ -1,5 +1,7 @@
 # FeRD 2.5.2: Fünf offizielle PDF/XML-Paare lokal geprüft
 
+> Historischer Forschungsstand. Der veröffentlichte Installer 1.5.0 enthält tatsächlich das vollständige 2.5.2-ZIP. Die Übernahme technischer Regeln und die Weitergabe des kompletten Infopakets sind getrennt zu beurteilen; siehe [Abhängigkeiten](VIEWER-150-DEPENDENCIES.md).
+
 Stand 10.12.2026. **Entwicklungsnachweis, keine Freigabe und kein Verarbeitungspfad
 für eingehende PDFs.** Der Viewer meldet weiter „Nicht geprüft“, wo keine
 freigegebene formale Hybridprüfung ausgeführt wird.

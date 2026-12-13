@@ -2,13 +2,13 @@
 
 ## Einstieg für jeden Agenten
 1. Lies vor jeder neuen Aufgabe `ROADMAP.md`, das zugewiesene GitHub-Issue, dessen Abhängigkeiten und relevante Freigabe-/Sicherheitsdokumentation. Prüfe aktuellen Branch, offene PRs und tatsächlichen Implementierungsstand. Issue-Nummern sind keine Bearbeitungsreihenfolge.
-2. Arbeite pro Abschnitt an einem abgegrenzten Issue. Zusammengehörige Kandidatenänderungen auf einem gemeinsamen Arbeitsbranch ab `main` konsolidieren; keine PRs oder Worktrees ohne Prüfnutzen. Keine automatische Integration, Veröffentlichung oder Bereitstellung. Vor einer genehmigten Integration gelten die Nachweise unter „Lokale Entwicklung und Abnahme“.
+2. Arbeite pro Abschnitt an einem abgegrenzten Issue. Zusammengehörige Kandidatenänderungen auf einem gemeinsamen Arbeitsbranch ab `main` konsolidieren; keine PRs oder Worktrees ohne Prüfnutzen. Keine automatische Integration, Veröffentlichung oder Bereitstellung. `#65`: PoC abgeschlossen; bestehender sichere Renderer bleibt. Vor einer genehmigten Integration gelten die Nachweise unter „Lokale Entwicklung und Abnahme“.
 3. Bei Konflikten zwischen Roadmap, Issues und aktuellem Stand: transparent dokumentieren, keine Freigabe oder Architekturänderung erfinden. Bestehenden Code und getestete Open-Source-Komponenten bevorzugen. Keine unnötigen Frameworks, Dienste oder Features.
 
 ## Produktgrenzen & Abgrenzung zu Belegschmiede
 - **Dieses Repository (`Bee-Schmiede-ORG/e-invoiceviewer`):** enthält ausschließlich den **BEE-SCHMIEDE E-Rechnung Viewer** für Outlook Classic (inkl. Upstream-Basis Thunderbird/Android).
   - Eigenständiges Add-in mit lokaler Anzeige, manueller Validierung und Export. Kein PostgreSQL- oder Archivzwang; keine Verarbeitung bei bloßem Maileingang/Öffnen/Auswählen.
-  - Offene Viewer-Aufgaben (`#64`–`#67`, `#43`, `#9` Viewer-Anteil) werden hier geführt; `#38` bleibt zurückgestellt. Fehler, Sicherheit, Stabilität und praktische Ziel-PC-Abnahme (`v1.4.0`) priorisieren.
+  - Offene Viewer-Aufgaben (`#64`, `#66`, `#67`, `#43`, `#9` Viewer-Anteil) werden hier geführt; `#38` bleibt zurückgestellt. Fehler, Sicherheit, Stabilität und praktische Ziel-PC-Abnahme ([`v1.5.0`](docs/VIEWER-150-ABNAHME.md)) priorisieren.
 - **GoBD-Archiv (`Belegschmiede`):** wird als eigenständiges Produkt in einem eigenen Repository geführt (`Bee-Schmiede-ORG/belegschmiede`, ausgegliedert gemäß `#69`).
   - Archiv-Issues, Archiv-Roadmap und Archiv-Implementierung finden ausschließlich dort statt – **keine** Archiv-Implementierung in diesem Repository.
 - **Minimaler lokaler Übergabevertrag:** Der Viewer speichert unveränderte Originaldateien in einen konfigurierbaren lokalen Eingangsordner; Belegschmiede importiert eigenständig. Keine direkte Outlook-Kopplung, keine gemeinsamen Datenbankzugriffe, getrennte Installer, Versionen (`viewer-v*` vs. `archiv-v*`) und Releases.

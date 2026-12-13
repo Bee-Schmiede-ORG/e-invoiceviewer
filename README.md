@@ -5,19 +5,19 @@
 **Kostenloser, lokal arbeitender E-Rechnungsviewer und Offline-Validator für Microsoft Outlook Classic unter Windows.**  
 Rechnungen direkt aus Outlook anzeigen, vergleichen, formal prüfen und unverändert lokal ablegen – über den eigenen Outlook-Reiter **E-Rechnungen**.
 
-[Website (BEE-SCHMIEDE)](https://bee-schmiede.de) · [Aktuelles Release (v1.4.0)](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.4.0) · [Windows-Anleitung](outlook/classic/WINDOWS-DE.md) · [Validierung](outlook/classic/VALIDIERUNG-DE.md) · [Datenschutz](outlook/classic/PRIVACY.md) · [Sicherheitsstatus](SECURITY-REVIEW.md) · [Roadmap](ROADMAP.md)
+[Website (BEE-SCHMIEDE)](https://bee-schmiede.de) · [Aktuelles Release (v1.5.0)](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.0) · [Windows-Anleitung](outlook/classic/WINDOWS-DE.md) · [Validierung](outlook/classic/VALIDIERUNG-DE.md) · [Datenschutz](outlook/classic/PRIVACY.md) · [Sicherheitsstatus](SECURITY-REVIEW.md) · [Roadmap](ROADMAP.md)
 
 ---
 
-## Abnahmekandidat 1.5.0
+## Veröffentlicht: 1.5.0
 
-**Freigabe: BLOCKED.** Für Installer aus `30f105f` fehlen die echten Outlook-Classic-Nachweise zu Installation, Upgrade, Rückfall, Deinstallation, Menüband, nativer Skalierung und Netzwerkverhalten.
+**Veröffentlicht mit Betreiberfreigabe.** Die technische Windows-Abnahme des Pakets aus `30f105f` ersetzt keine praktische Outlook-Classic-Abnahme. Installation, Upgrade, Rückfall, Deinstallation, Menüband, native Skalierung und Netzwerkspuren bleiben am Ziel-PC offen.
 
-1.4.0 bleibt das veröffentlichte Release. Für 1.5.0 sind Bedienung, Dateinamen und Anhangsauswahl überarbeitet; Rechnungen werden weiterhin ausschließlich nach ausdrücklicher Nutzeraktion verarbeitet. Originale können einzeln bytegleich an einen ausdrücklich gewählten lokalen Ordner übergeben werden. Belegschmiede bleibt eigenständig.
+In 1.5.0 sind Bedienung, Dateinamen und Anhangsauswahl überarbeitet; Rechnungen werden weiterhin ausschließlich nach ausdrücklicher Nutzeraktion verarbeitet. Originale können einzeln bytegleich an einen ausdrücklich gewählten lokalen Ordner übergeben werden. Belegschmiede bleibt eigenständig.
 
-Das Outlook-Menüband bleibt der unterstützte Weg zum Prüfstatus. Eine Erweiterung für den Lesebereich gehört nicht zum Kandidaten. Details und noch ausstehende native Abnahmen: [Abnahme 1.5.0](docs/VIEWER-150-ABNAHME.md).
+Das Outlook-Menüband bleibt der unterstützte Weg zum Prüfstatus. Eine Erweiterung für den Lesebereich gehört nicht zum Produktumfang. Details und noch ausstehende native Abnahmen: [Abnahme 1.5.0](docs/VIEWER-150-ABNAHME.md).
 
-## Überblick & Funktionen (veröffentlicht: 1.4.0)
+## Überblick & Funktionen (1.5.0)
 
 - **Unterstützte Formate:**
   - **XRechnung** (UBL und CII)
@@ -49,17 +49,17 @@ Das Outlook-Menüband bleibt der unterstützte Weg zum Prüfstatus. Eine Erweite
 - *Nicht unterstützt:* Neues Outlook für Windows, Outlook im Web, Outlook für Mac und ARM64-Outlook.
 
 ### Installation
-1. Lade aus dem **[Release v1.4.0](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.4.0)** den Offline-Einzelinstaller **`viewer-1.4.0-setup.exe`** (und optional die Prüfsumme **`viewer-1.4.0-setup.exe.sha256`**) herunter.
+1. Lade aus dem **[Release v1.5.0](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.0)** den Offline-Einzelinstaller **`viewer-1.5.0-setup.exe`** (und die Prüfsumme **`viewer-1.5.0-setup.exe.sha256`**) herunter.
 2. Schließe **Outlook Classic**.
-3. Starte **`viewer-1.4.0-setup.exe`** und folge dem deutschen Installationsassistenten.
+3. Starte **`viewer-1.5.0-setup.exe`** und folge dem deutschen Installationsassistenten.
    - Der Installer erkennt automatisch die installierte Outlook-Architektur (x86/x64) und richtet alle Offline-Prüfkomponenten lokal ein – ohne manuelles Entpacken, ohne Konto und ohne Lizenzschlüssel.
-   - *Hinweis:* Der Installer ist aktuell nicht code-signiert; prüfe bei Bedarf die SHA-256-Prüfsumme und umgehe keine Windows- oder Office-Sicherheitsrichtlinien.
+   - *Hinweis:* Der Installer ist aktuell nicht code-signiert; prüfe die SHA-256-Prüfsumme und umgehe keine Windows- oder Office-Sicherheitsrichtlinien.
 4. Starte Outlook Classic neu und öffne bei einer Rechnungs-Mail im Reiter **E-Rechnungen** die Aktion **Rechnung anzeigen** oder **Rechnung prüfen**.
 
 ### Aktualisieren, Rückfall & Deinstallation
 - **Update:** Im Reiter **E-Rechnungen** auf **Nach Updates suchen** klicken oder den neuen Installer bei geschlossenem Outlook ausführen. Die vorherige Paketversion bleibt als Rückfall erhalten.
 - **Rückfall / Diagnose:** Im Startmenü **BEE-SCHMIEDE Outlook-Einrichtung** öffnen (*Vorherige Version wiederherstellen* oder *Diagnose anzeigen*).
-- **Deinstallation:** Outlook schließen und über **Windows → Installierte Apps** entfernen. E-Mails und Anhänge bleiben vollständig unberührt.
+- **Deinstallation:** Outlook schließen und über **Windows → Installierte Apps** entfernen. E-Mails und Anhänge bleiben vollständig unberührt. Lokale Einstellungen sowie Versions- und Validatorpakete werden nicht automatisch gelöscht.
 
 Weitere Details stehen in der ausführlichen [Windows-Anleitung](outlook/classic/WINDOWS-DE.md) und der [Validierungs-Dokumentation](outlook/classic/VALIDIERUNG-DE.md).
 
@@ -72,7 +72,7 @@ Weitere Details stehen in der ausführlichen [Windows-Anleitung](outlook/classic
 - **Abgesicherte Ausführung:** Die PDF-Extraktion und die Java-Validatoren laufen in getrennten, begrenzten Hilfsprozessen mit Zeit-, Speicher- und Ausgabelimits. Die Vorschau nutzt WebView2 im InPrivate-Modus ohne Skripte und ohne externe Ressourcen.
 - **Wichtige rechtliche & fachliche Grenzen:**
   - Eine formale E-Rechnungsvalidierung ersetzt **keinen Virenscan**, **keine Prüfung auf Echtheit/Signaturen** und **keine fachliche oder steuerliche Rechnungsprüfung**.
-  - Dieser Viewer ist **kein GoBD-Archivsystem**. Originalrechnungen müssen weiterhin ordnungsgemäß und unverändert aufbewahrt werden. Eine eigenständige GoBD-/PostgreSQL-Archivkomponente ist als separate Projektphase geplant (siehe [ROADMAP.md](ROADMAP.md)).
+  - Dieser Viewer ist **kein GoBD-Archivsystem**. Originalrechnungen müssen weiterhin ordnungsgemäß und unverändert aufbewahrt werden. Das eigenständige Archiv [Belegschmiede](https://github.com/Bee-Schmiede-ORG/belegschmiede) ist ein separates Produkt.
 
 Weitere Nachweise und Hinweise: [Datenschutz (Outlook)](outlook/classic/PRIVACY.md) · [Sicherheitsbewertung](SECURITY-REVIEW.md) · [Sicherheitsmeldungen](SECURITY.md)
 

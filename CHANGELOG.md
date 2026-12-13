@@ -1,3 +1,10 @@
+# Änderungen am BEE-SCHMIEDE Outlook-Viewer
+
+## 1.5.0 · 13.12.2026 (veröffentlicht)
+
+Modernisierte Vorschau, Anhangsliste mit Einzelstatus und lokale, bytegleiche Originalablage. Lokale Prüfnachweise vorhanden; die [echte Outlook-Abnahme](docs/VIEWER-150-ABNAHME.md) steht aus. Der [veröffentlichte Installer](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.0) bleibt unverändert.
+
+---
 # Novità
 
 ## 1.2.2 — 11 novembre 2026
@@ -25,4 +32,3 @@
 La firma digitale e la certificazione PEC non vengono verificate; l’estensione non è un antivirus.
 
 L’identificatore interno resta quello delle versioni di prova, per mantenere la continuità delle installazioni.
-
