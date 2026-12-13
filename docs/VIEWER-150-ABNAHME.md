@@ -30,3 +30,21 @@ Pro Prüfschritt: Version, Windows-/Outlook-Build und Bitness, verwendete synthe
 | [#67](../../issues/67) | Einzelfallbindung, gemischte Übergaben, fehlender Anhang, Dubletten und konservative Zuordnung lokal geprüft. | W3/W4/W5: vollständige Outlook-Matrix und richtige Ergebnis-/Exportbindung im echten Profil offen. |
 
 #65 ist als PoC-Entscheidung abgeschlossen. #9, #43, #64, #66 und #67 bleiben zur praktischen Abnahme offen; #38 bleibt zurückgestellt.
+
+## Corporate-Design-Abgleich
+
+Das [offizielle BEE-SCHMIEDE-Original](https://bee-schmiede.de/android-chrome-512x512.png) und die Datei in Belegschmiede stimmen bytegleich überein (SHA-256 `955bb49ac1453ab9e451dfd8ebc3c7fed2539f7cb15fe0f938e90b5b1a84955e`). Dieses Original ersetzt im README das bislang als Markenlogo gezeigte Aktionsicon. Viewer und Belegschmiede verwenden bytegleich dieselbe Windows-ICO-Datei (SHA-256 `39119fc904367417ca04d0889fc632eb48654b27c6b616f06303fb3b1e7c008d`) für Programm und Setup.
+
+Prüfbericht und Viewer nutzen Segoe UI bzw. Windows-Standards, Papierteint, Tintenfarbe und Messingakzente. Kontrastmodus bleibt nativ; Status ist durch Text unterscheidbar. Die blaue Lupe für „Rechnung anzeigen“ und Statushaken sind eigenständige, bewusst erhaltene Aktionssymbole. Keine Neugestaltung oder erfundene Sekundäricons; echte Menüband-/Setup-/Vergleichsansicht und Skalierung bleiben W4/W6.
+
+## Lokaler Wartungskandidat 1.5.1 (unveröffentlicht)
+
+Paketquellstand `deda25c6a9f875ca29bed461678f1dd1ebf25efc` · lokaler Installer SHA-256 `ad9d56fdf793e85adb2d6507a4d3eb9bd93c10c66467f9fbda706b4dd982bbc5`. Der veröffentlichte 1.5.0-Installer und seine Assets bleiben unverändert.
+
+- **Korrigiert:** Eigene Update-Downloads werden nach Setup-Ende, Timeout oder fehlgeschlagener Übergabe gezielt entfernt; kein rekursiver Löschlauf, fremde Dateien bleiben erhalten. SHA-256-Prüfung und ausschließlich manueller Start bleiben.
+- **Korrigiert:** Alte Versions-/JDK-Ordner werden nicht mehr pauschal gelöscht. Registrierung und Rückfall bleiben getrennt. „Installierte Apps“ entfernt die Outlook-Integration; nicht eindeutig zuordenbare lokale Paketkopien, Einstellungen und Rechnungsdaten bleiben erhalten. Ohne verlässliche Dateieigentumsbelege keine automatische Altlastenbereinigung.
+- **Korrigiert:** Der nichtinteraktive Setup-Helfer meldet Fehler per Exitcode statt blockierendem Fenster; NSIS meldet fehlgeschlagene Wartungsregistrierung statt Erfolg. Deutsche Setup-Texte werden explizit als UTF-8 eingebunden.
+- **Lokale Tests PASS:** Windows x86/x64, jeweils COM-/Ribbon-Testdoubles, Anhangsauswahl, Prüfstatus, Worker, WinForms-Prüfbericht und WebView2 mit synthetischen Rechnungen; 19 native Engine- und 14 Prozessübergabetests. Gezielte Tests für stillen Fehlerpfad und Update-Aufräumen. Exaktes NSIS-Setup ohne Outlook mit Exit 2 abgewiesen, beobachtete Registrierung unverändert. Kein Outlook installiert oder simuliert.
+- **Paketnachweis:** SHA-256 und Defender ohne Befund für exaktes Setup, entpackte Setup-Dateien und nativen x86/x64-Paketinhalt. Windows-Programm-/Herstellermetadaten für die sechs Kernkomponenten geprüft. Die Neuverpackung für UTF-8 änderte nur die Setup-Hülle; der native ZIP-Payload blieb derselbe.
+
+**BLOCKED extern:** Outlook Classic fehlt im Teststand. W1–W7 bleiben offen, auch für den Wartungskandidaten. [#71](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/71) blockiert die erneute Weitergabe des EXE-Pakets; ein Release-Entwurf enthält nur Hinweise bis zur Rechteklärung. Ein fehlender Lizenznachweis ist kein automatisches Urteil über das schon veröffentlichte Paket. Weder Veröffentlichung noch Signaturfreigabe.

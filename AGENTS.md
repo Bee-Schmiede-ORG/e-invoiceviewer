@@ -2,7 +2,7 @@
 
 ## Einstieg für jeden Agenten
 1. Lies vor jeder neuen Aufgabe `ROADMAP.md`, das zugewiesene GitHub-Issue, dessen Abhängigkeiten und relevante Freigabe-/Sicherheitsdokumentation. Prüfe aktuellen Branch, offene PRs und tatsächlichen Implementierungsstand. Issue-Nummern sind keine Bearbeitungsreihenfolge.
-2. Arbeite pro Abschnitt an einem abgegrenzten Issue. Zusammengehörige Kandidatenänderungen auf einem gemeinsamen Arbeitsbranch ab `main` konsolidieren; keine PRs oder Worktrees ohne Prüfnutzen. Keine automatische Integration, Veröffentlichung oder Bereitstellung. `#65`: PoC abgeschlossen; bestehender sichere Renderer bleibt. Vor einer genehmigten Integration gelten die Nachweise unter „Lokale Entwicklung und Abnahme“.
+2. Arbeite pro Abschnitt an einem abgegrenzten Issue. Zusammengehörige Kandidatenänderungen auf einem gemeinsamen Arbeitsbranch ab `main` konsolidieren; keine PRs oder Worktrees ohne Prüfnutzen. Keine automatische Integration, Veröffentlichung oder Bereitstellung. `#65`: PoC abgeschlossen; bestehender sicherer Renderer bleibt. Vor einer genehmigten Integration gelten die Nachweise unter „Lokale Entwicklung und Abnahme“.
 3. Bei Konflikten zwischen Roadmap, Issues und aktuellem Stand: transparent dokumentieren, keine Freigabe oder Architekturänderung erfinden. Bestehenden Code und getestete Open-Source-Komponenten bevorzugen. Keine unnötigen Frameworks, Dienste oder Features.
 
 ## Produktgrenzen & Abgrenzung zu Belegschmiede

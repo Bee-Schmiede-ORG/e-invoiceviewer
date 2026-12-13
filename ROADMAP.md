@@ -9,6 +9,8 @@ Der unveränderte veröffentlichte Offline-Installer hat lokale Nachweise. [W1�
 
 Gemeinsamer Stand für [#64](../../issues/64), [#66](../../issues/66), [#67](../../issues/67) und [#9](../../issues/9). [#65](../../issues/65) ist als Entscheidung abgeschlossen: KoSIT-PoC ausgewertet, kein Rendererwechsel. [#43](../../issues/43) behält den Menüband-Weg; keine Lesebereich-Erweiterung geplant. [#38](../../issues/38) bleibt zurückgestellt. Stand und Prüfschritte: [Abnahme 1.5.0](docs/VIEWER-150-ABNAHME.md).
 
+Offener Wartungsblocker: [#71 FeRD-Weitergabe](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/71). ZUGFeRD 2.6 ist erst nach Nachweis des technischen Paketumfangs und der Profilregressionen ein Upgrade-Kandidat.
+
 ## Ziel und Grenzen
 
 Ein Windows-PC, Microsoft Outlook Classic, ungefähr zehn Eingangsrechnungen monatlich. Dieses Repository umfasst ausschließlich den deutschen Offline-Viewer (**Phase A – funktional umgesetzt & eingefroren, praktische Ziel-PC-Abnahme von v1.5.0 ausstehend**). Das eigenständige lokale GoBD-Archiv (**Belegschmiede**) wurde gemäß [#69](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/69) in ein eigenes Repository ausgelagert: **[Bee-Schmiede-ORG/belegschmiede](https://github.com/Bee-Schmiede-ORG/belegschmiede)**.

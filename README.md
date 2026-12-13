@@ -1,6 +1,6 @@
 # BEE-SCHMIEDE E-Rechnung
 
-![BEE-SCHMIEDE E-Rechnung Icon](icons/invoice-64.png)
+<img src="docs/branding/bee-schmiede.png" width="72" alt="BEE-SCHMIEDE Original-Logo">
 
 **Kostenloser, lokal arbeitender E-Rechnungsviewer und Offline-Validator für Microsoft Outlook Classic unter Windows.**  
 Rechnungen direkt aus Outlook anzeigen, vergleichen, formal prüfen und unverändert lokal ablegen – über den eigenen Outlook-Reiter **E-Rechnungen**.

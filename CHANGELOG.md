@@ -1,5 +1,9 @@
 # Änderungen am BEE-SCHMIEDE Outlook-Viewer
 
+## 1.5.1 · Lokaler Wartungskandidat, unveröffentlicht
+
+Sicheres Aufräumen eigener Update-Dateien, verlässliche Fehleranzeige bei Setup und Schutz fremder Verzeichnisse. Keine neuen Funktionen. [Nachweise und Blocker](docs/VIEWER-150-ABNAHME.md#lokaler-wartungskandidat-151-unveröffentlicht).
+
 ## 1.5.0 · 13.12.2026 (veröffentlicht)
 
 Modernisierte Vorschau, Anhangsliste mit Einzelstatus und lokale, bytegleiche Originalablage. Lokale Prüfnachweise vorhanden; die [echte Outlook-Abnahme](docs/VIEWER-150-ABNAHME.md) steht aus. Der [veröffentlichte Installer](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.0) bleibt unverändert.
