@@ -3,7 +3,9 @@
 **Stand:** 11.12.2026  
 **Aktuelles Release:** **[BEE-SCHMIEDE E-Rechnung 1.4.0 (`viewer-v1.4.0`)](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.4.0)** auf `main` gemergt und veröffentlicht (CI grün; **praktische Ziel-PC-Abnahme in echtem Outlook Classic noch offen**).
 
-## Nächster Abnahmekandidat: 1.5.0
+## Abnahmekandidat 1.5.0
+
+**BLOCKED (13.12.2026):** Lokale Nachweise für den bestehenden Installer liegen vor. Die [ausstehenden Outlook-Prüfungen W1–W7](docs/VIEWER-150-ABNAHME.md) und die Entscheidung je Issue sind dokumentiert; 1.4.0 bleibt das veröffentlichte Release.
 
 Gemeinsamer Kandidat für [#64](../../issues/64), [#66](../../issues/66), [#67](../../issues/67) und [#9](../../issues/9). [#65](../../issues/65) wurde mit offiziellen synthetischen Beispielen untersucht; der sichere eigene Renderer bleibt aktiv. [#43](../../issues/43) behält den Menüband-Weg bis zu einer separat abgenommenen nativen Lesebereich-Integration. [#38](../../issues/38) bleibt zurückgestellt. Stand und Prüfschritte: [Abnahme 1.5.0](docs/VIEWER-150-ABNAHME.md).
 
