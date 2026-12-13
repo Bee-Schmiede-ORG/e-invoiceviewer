@@ -1,8 +1,11 @@
-# Änderungen am BEE-SCHMIEDE Outlook-Viewer
+# Änderungen an Belegvisier
 
-## 1.5.1 · Lokaler Wartungskandidat, unveröffentlicht
+## Belegvisier 1.5.1 (unveröffentlicht)
 
-Sicheres Aufräumen eigener Update-Dateien, verlässliche Fehleranzeige bei Setup und Schutz fremder Verzeichnisse. Keine neuen Funktionen. [Nachweise und Blocker](docs/VIEWER-150-ABNAHME.md#lokaler-wartungskandidat-151-unveröffentlicht).
+- Neuer Produktname in Outlook, Viewer, Einrichtung und Prüfberichten. Eigenes Icon im BEE-SCHMIEDE-Stil.
+- Unveränderte Installationsidentität, Speicherpfade, Einstellungen und Update-Vertrag. Originalrechnungen und neutrale Exporte unverändert.
+
+Sicheres Aufräumen eigener Update-Dateien, verlässliche Fehleranzeige bei Setup und Schutz fremder Verzeichnisse. Keine neuen Funktionen. [Nachweise und Blocker](docs/VIEWER-150-ABNAHME.md#belegvisier-151-unveröffentlicht).
 
 ## 1.5.0 · 13.12.2026 (veröffentlicht)
 

@@ -244,7 +244,7 @@ internal static class InvoiceEngineTests {
                     const string ui="http://schemas.microsoft.com/office/2009/07/customui";
                     var tabs=ribbon.GetElementsByTagName("tab",ui);
                     Check(tabs.Count==1 && ((XmlElement)tabs[0]).GetAttribute("id")=="beeInvoiceTab" &&
-                          ((XmlElement)tabs[0]).GetAttribute("label")=="E-Rechnungen" &&
+                          ((XmlElement)tabs[0]).GetAttribute("label")=="Belegvisier" &&
                           !((XmlElement)tabs[0]).HasAttribute("idMso"),"own invoice tab, not a group in the standard tab");
                     var groups=ribbon.GetElementsByTagName("group",ui);
                     Check(groups.Count==3,"commands, status, help");

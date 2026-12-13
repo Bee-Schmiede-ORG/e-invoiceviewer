@@ -1,4 +1,4 @@
-# BEE-SCHMIEDE E-Rechnung für Outlook Classic
+# Belegvisier für Outlook Classic
 
 Der veröffentlichte [Offline-Installer 1.5.0](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.0) unterstützt Outlook Classic x86/x64 unter Windows, nicht das neue Outlook. [Installation, Bedienung und Rückfall](WINDOWS-DE.md) · [Validierung](VALIDIERUNG-DE.md) · [Datenschutz](PRIVACY.md).
 

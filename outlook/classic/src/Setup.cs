@@ -227,7 +227,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 key.SetValue("CodeBase",new Uri(dll).AbsoluteUri);
             }
             using(var key=root.CreateSubKey(OutlookKeys+ProductInfo.ProgId)) {
-                key.SetValue("FriendlyName",ProductInfo.Title);key.SetValue("Description","E-Rechnungen lokal anzeigen und drucken");
+                key.SetValue("FriendlyName",ProductInfo.Title);key.SetValue("Description",ProductInfo.Description);
                 key.SetValue("LoadBehavior",3,RegistryValueKind.DWord);
             }
         }

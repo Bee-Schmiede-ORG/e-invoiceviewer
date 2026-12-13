@@ -98,7 +98,7 @@ namespace EInvoiceViewer.OutlookClassic {
             string country=Value(root,n,p+(c ? "/ram:CountryID" : "/cac:Country/cbc:IdentificationCode"));
             return (street+" "+zip+" "+city+" "+country).Trim();
         }
-        internal static string Render(XmlElement root) {
+        internal static string Render(XmlElement root,bool screenBrand=false) {
             RequireStructure(root);
             var n=Names(root);
             bool c=IsCii(root);
@@ -122,13 +122,17 @@ namespace EInvoiceViewer.OutlookClassic {
                 "@media(max-width:650px){main{padding:10px}.quick{grid-template-columns:42% 1fr}dl{grid-template-columns:42% 1fr}dt,dd,th,td{padding:6px}table{min-width:460px}}"+
                 "@media(forced-colors:active){header{border-top-color:CanvasText}.panel,dt,dd,th,td{border-color:CanvasText}}"+
                 "@media print{body{background:#fff} main{padding:0} h2{break-after:avoid}.table-wrap{overflow:visible}.panel{border-color:#a6a6a6}table{min-width:0}}"+
+                (screenBrand ? ".screen-brand{display:none}@media screen{.screen-brand{display:block}.previous-brand{display:none}}" : "")+
                 "</style></head><body><main>");
             string currency=Value(root,n,c ? s+"ram:InvoiceCurrencyCode" : "cbc:DocumentCurrencyCode");
             string due=DateLabel(root,n,c ? s+"ram:SpecifiedTradePaymentTerms/ram:DueDateDateTime/udt:DateTimeString" :
                 "cbc:DueDate | cac:PaymentMeans/cbc:PaymentDueDate",c);
             string payment=Value(root,n,c ? sum+"ram:DuePayableAmount" : "cac:LegalMonetaryTotal/cbc:PayableAmount");
             string[] identity=ReadReportMetadata(root);
-            h.Append("<header><p class=\"brand\">BEE-SCHMIEDE E-RECHNUNG</p><h1>").Append(title)
+            h.Append("<header>");
+            if(screenBrand) h.Append("<p class=\"brand screen-brand\">").Append(ProductInfo.Title).Append("</p>");
+            h.Append(screenBrand ? "<p class=\"brand previous-brand\">" : "<p class=\"brand\">")
+                .Append("BEE-SCHMIEDE E-RECHNUNG</p><h1>").Append(title)
                 .Append("</h1><p>Strukturierte Rechnungsdaten – keine formale Validierung</p><dl class=\"quick\">");
             SummaryField(h,"Rechnungsnummer",identity[1]);
             SummaryField(h,"Rechnungsdatum",identity[2]);

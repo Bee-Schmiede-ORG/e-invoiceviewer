@@ -47,7 +47,7 @@ with zipfile.ZipFile(package) as archive:
         if "Addin.cs" in sources:
             command.append("/resource:" + str(root / "icons/invoice-64.png") + ",EInvoiceViewer.InvoiceSearch.png")
         if "Preview.cs" in sources or "Setup.cs" in sources:
-            icon = str(project / "artwork/invoice.ico")
+            icon = str(project / "artwork/belegvisier.ico")
             command += ["/win32icon:" + icon, "/resource:" + icon + ",EInvoiceViewer.Invoice.ico"]
         command += [str(project / "src" / source) for source in sources]
         subprocess.run(command, check=True)

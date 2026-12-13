@@ -178,7 +178,10 @@ namespace EInvoiceViewer.OutlookClassic {
             }
         }
         public static string Render(Invoice invoice, string stylesheet) {
-            if (GermanInvoice.IsSupported(invoice.Document.DocumentElement)) return GermanInvoice.Render(invoice.Document.DocumentElement);
+            return Render(invoice,stylesheet,false);
+        }
+        internal static string Render(Invoice invoice, string stylesheet, bool screenBrand) {
+            if (GermanInvoice.IsSupported(invoice.Document.DocumentElement)) return GermanInvoice.Render(invoice.Document.DocumentElement,screenBrand);
             XslCompiledTransform transform = new XslCompiledTransform();
             using (XmlReader reader = XmlReader.Create(stylesheet, new XmlReaderSettings {
                 DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }))

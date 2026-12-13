@@ -14,6 +14,7 @@ namespace EInvoiceViewer.OutlookClassic {
     // address, filename or report details leave the viewer through this channel.
     internal static class OutlookCheckStatus {
         internal const byte Valid=1, Invalid=2, Technical=3, NotChecked=4, Restricted=5;
+        // Installed older versions also use this exact duplicate guard for historical notes.
         internal const string Marker="[BEE-SCHMIEDE E-Rechnungsprüfvermerk]";
         internal static string PipeName(Guid id) {return "BeeSchmiede.Outlook.Check."+id.ToString("N");}
         internal static string Fingerprint(Stream input) {
@@ -41,7 +42,7 @@ namespace EInvoiceViewer.OutlookClassic {
         }
         internal static string Note(byte status) {
             if(status!=Valid && status!=Invalid && status!=Technical && status!=Restricted) return null;
-            return Marker+"\r\nAnhang: "+Label(status)+
+            return Marker+"\r\n"+ProductInfo.Title+" · Anhang: "+Label(status)+
                 ". Formale Prüfung; keine Aussage zu Echtheit, Zahlung oder rechtlicher Freigabe.\r\n\r\n";
         }
         internal static byte Aggregate(IEnumerable<byte> results) {

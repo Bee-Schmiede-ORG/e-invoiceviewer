@@ -17,7 +17,7 @@
   !error "OUTPUT is required"
 !endif
 
-Name "BEE-SCHMIEDE E-Rechnung"
+Name "Belegvisier"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\BeeSchmiede\EInvoiceViewer\Einrichtung"
 RequestExecutionLevel user
@@ -25,18 +25,18 @@ SetCompressor /SOLID lzma
 ShowInstDetails show
 ShowUninstDetails show
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey /LANG=1031 "ProductName" "BEE-SCHMIEDE E-Rechnung"
+VIAddVersionKey /LANG=1031 "ProductName" "Belegvisier"
 VIAddVersionKey /LANG=1031 "CompanyName" "BEE-SCHMIEDE"
-VIAddVersionKey /LANG=1031 "FileDescription" "Kostenloser E-Rechnungsviewer für Microsoft Outlook"
+VIAddVersionKey /LANG=1031 "FileDescription" "E-Rechnungen direkt in Outlook anzeigen, verstehen und validieren."
 VIAddVersionKey /LANG=1031 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=1031 "LegalCopyright" "Offene Software; Lizenzen im installierten Paket"
 
-!define MUI_ICON "${__FILEDIR__}${SEP}..${SEP}artwork${SEP}invoice.ico"
-!define MUI_UNICON "${__FILEDIR__}${SEP}..${SEP}artwork${SEP}invoice.ico"
-!define MUI_WELCOMEPAGE_TITLE "BEE-SCHMIEDE E-Rechnung"
-!define MUI_WELCOMEPAGE_TEXT "Rechnungen lokal anzeigen und manuell prüfen.$\r$\n$\r$\nDieses Offline-Setup richtet den Viewer für Outlook Classic ein. Bitte schließen Sie Outlook vor der Installation."
+!define MUI_ICON "${__FILEDIR__}${SEP}..${SEP}artwork${SEP}belegvisier.ico"
+!define MUI_UNICON "${__FILEDIR__}${SEP}..${SEP}artwork${SEP}belegvisier.ico"
+!define MUI_WELCOMEPAGE_TITLE "Belegvisier"
+!define MUI_WELCOMEPAGE_TEXT "E-Rechnungen im Blick.$\r$\nE-Rechnungen direkt in Outlook anzeigen, verstehen und validieren.$\r$\n$\r$\nDieses Offline-Setup richtet den Viewer für Outlook Classic ein. Bitte schließen Sie Outlook vor der Installation."
 !define MUI_FINISHPAGE_TITLE "Einrichtung abgeschlossen"
-!define MUI_FINISHPAGE_TEXT "Öffnen Sie Outlook Classic und wählen Sie in einer E-Mail den Reiter E-Rechnungen. Im Startmenü finden Sie die BEE-SCHMIEDE Outlook-Einrichtung."
+!define MUI_FINISHPAGE_TEXT "Öffnen Sie Outlook Classic und wählen Sie in einer E-Mail den Reiter Belegvisier. Im Startmenü finden Sie die BEE-SCHMIEDE Outlook-Einrichtung."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
@@ -106,7 +106,9 @@ Section "Outlook-Viewer (Pflicht)" SecViewer
   IfErrors maintenance_failed
   WriteUninstaller "$INSTDIR\Deinstallieren.exe"
   IfErrors maintenance_failed
-  WriteRegStr HKCU "${UNKEY}" "DisplayName" "BEE-SCHMIEDE E-Rechnung"
+  WriteRegStr HKCU "${UNKEY}" "DisplayName" "Belegvisier"
+  IfErrors maintenance_failed
+  WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\OutlookSetup.exe,0"
   IfErrors maintenance_failed
   WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "${VERSION}"
   IfErrors maintenance_failed
@@ -140,12 +142,12 @@ Section "Lokale Rechnungsprüfung (Private Java-21-JRE, KoSIT, veraPDF, ZUGFeRD)
   ExecWait '"$NativeSetup" --verify-validation' $0
   ${If} ${Errors}
   ${OrIf} $0 != 0
-    MessageBox MB_ICONEXCLAMATION "Die optionalen Prüfwerkzeuge (Private JRE 21 / KoSIT / veraPDF) konnten nicht vollständig verifiziert werden. Der Rechnungsviewer funktioniert trotzdem normal." /SD IDOK
+    MessageBox MB_ICONEXCLAMATION "Die optionalen Prüfwerkzeuge (Private JRE 21 / KoSIT / veraPDF) konnten nicht vollständig verifiziert werden. Belegvisier kann Rechnungen weiterhin anzeigen." /SD IDOK
   ${EndIf}
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecViewer} "Installiert das Outlook-Add-in und den E-Rechnungsviewer inklusive Offline-Prüfung von .NET 4.8 und WebView2."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecViewer} "Installiert Belegvisier inklusive Offline-Prüfung von .NET 4.8 und WebView2."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecValidation} "Installiert die private Java-21-Laufzeit, KoSIT Validator 1.6.3, XRechnung 2026-08-31, veraPDF 1.30.4 und ZUGFeRD 2.5.2 vollständig offline."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 

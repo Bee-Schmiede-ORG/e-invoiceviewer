@@ -174,7 +174,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
                 if(IsDisposed) return;
                 if(cached==null) {
-                    MessageBox.Show(this,"Keine neuere passende Version gefunden. Installiert: "+ProductInfo.Version,"Updates");
+                    MessageBox.Show(this,"Keine neuere passende Version gefunden. Installiert: "+ProductInfo.Version,"Updates · "+ProductInfo.Title);
                     return;
                 }
                 var choice=OfferUpdate(this,cached);
@@ -191,7 +191,7 @@ namespace EInvoiceViewer.OutlookClassic {
                         setupPath=null;
                         MessageBox.Show(this,
                             "Das Update auf Version "+cached.Version+" wurde heruntergeladen und per SHA-256 geprüft.\r\n\r\nBitte schließen Sie jetzt Outlook – die Installation startet danach automatisch.",
-                            "Update bereit",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                            "Update bereit · "+ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Information);
                     } finally {
                         ReleaseUpdates.CleanupDownload(setupPath);
                         if(!IsDisposed) status.Text=prevStatus;
@@ -199,14 +199,14 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
             } catch(Exception error) {
                 Diagnostics.Write("update check failed",error);
-                if(!IsDisposed) MessageBox.Show(this,"Updateprüfung oder Download nicht möglich: "+error.Message,"Updates");
+                if(!IsDisposed) MessageBox.Show(this,"Updateprüfung oder Download nicht möglich: "+error.Message,"Updates · "+ProductInfo.Title);
             } finally {checking=false;if(!IsDisposed) update.Enabled=true;}
         }
         internal static int RunStandaloneUpdateCheck() {
             try {
                 ReleaseItem release=ReleaseUpdates.Check().GetAwaiter().GetResult();
                 if(release==null) {
-                    MessageBox.Show("Keine neuere passende Version gefunden. Installiert: "+ProductInfo.Version,"Updates",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                    MessageBox.Show("Keine neuere passende Version gefunden. Installiert: "+ProductInfo.Version,"Updates · "+ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Information);
                     return 0;
                 }
                 var choice=OfferUpdate(null,release);
@@ -217,12 +217,12 @@ namespace EInvoiceViewer.OutlookClassic {
                     try { LaunchUpdateAfterOutlookExit(setupPath); }
                     catch { ReleaseUpdates.CleanupDownload(setupPath); throw; }
                     MessageBox.Show("Das Update auf Version "+release.Version+" wurde heruntergeladen und per SHA-256 geprüft.\r\n\r\nBitte schließen Sie jetzt Outlook – die Installation startet danach automatisch.",
-                        "Update bereit",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                        "Update bereit · "+ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Information);
                 }
                 return 0;
             } catch(Exception error) {
                 Diagnostics.Write("standalone update check failed",error);
-                MessageBox.Show("Updateprüfung oder Download nicht möglich: "+error.Message,"Updates",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                MessageBox.Show("Updateprüfung oder Download nicht möglich: "+error.Message,"Updates · "+ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
                 return 1;
             }
         }
@@ -239,9 +239,10 @@ namespace EInvoiceViewer.OutlookClassic {
             }
         }
         private static DialogResult OfferUpdate(IWin32Window owner,ReleaseItem release) {
-            using(var dialog=new Form {Text="Update verfügbar", Width=565, Height=295,
+            using(var dialog=new Form {Text="Update verfügbar · "+ProductInfo.Title, Width=565, Height=295,
                 StartPosition=owner!=null ? FormStartPosition.CenterParent : FormStartPosition.CenterScreen,
                 FormBorderStyle=FormBorderStyle.FixedDialog, MinimizeBox=false, MaximizeBox=false}) {
+                WindowBranding.Apply(dialog);
                 var layout=new TableLayoutPanel {Dock=DockStyle.Fill, Padding=new Padding(12), ColumnCount=1, RowCount=3};
                 layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                 layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
@@ -279,7 +280,7 @@ namespace EInvoiceViewer.OutlookClassic {
             status.Text="Lokale Darstellung. Herkunft, Signatur und fachliche Gültigkeit wurden nicht geprüft.";
             if(invoice.OriginalPdf!=null) status.Text="Strukturierte CII-Daten. Das Original-PDF ist unten separat verfügbar; Abweichungen werden nicht automatisch abgeglichen.";
             try {
-                string html=InvoiceEngine.Render(invoice,stylesheet);
+                string html=InvoiceEngine.Render(invoice,stylesheet,true);
                 try {
                     files.DataSource=InvoiceEngine.Embedded(invoice);
                     open.Visible=files.Visible=files.Items.Count>0;
@@ -401,7 +402,8 @@ namespace EInvoiceViewer.OutlookClassic {
         }
         private void ShowHelp() {
             using(var dialog=new Form {Text="Hilfe · "+ProductInfo.Title,Width=680,Height=510,StartPosition=FormStartPosition.CenterParent}) {
-                var instructions=new StringBuilder("Rechnung anzeigen, drucken oder unverändert speichern. Keine Archivierung.\r\n\r\n");
+                WindowBranding.Apply(dialog);
+                var instructions=new StringBuilder(ProductInfo.Title+" · "+ProductInfo.Subtitle+"\r\n"+ProductInfo.Description+"\r\nRechnung anzeigen, drucken oder unverändert speichern. Keine Archivierung.\r\n\r\n");
                 foreach(string file in new[]{"INSTALLATION-DE.md","VALIDIERUNG-DE.md"}) {
                     try {
                         string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,file);
@@ -409,7 +411,12 @@ namespace EInvoiceViewer.OutlookClassic {
                     } catch(Exception error) {Diagnostics.Write("help unavailable",error);}
                 }
                 dialog.Controls.Add(new TextBox {Text=instructions.ToString(),ReadOnly=true,Multiline=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill});
-                dialog.ShowDialog(this);
+                using(var logo=typeof(ViewerForm).Assembly.GetManifestResourceStream("Belegvisier.BeeSchmiede.png"))
+                using(var image=Image.FromStream(logo)) {
+                    dialog.Controls.Add(new PictureBox {Image=image,Dock=DockStyle.Top,Height=65,
+                        SizeMode=PictureBoxSizeMode.Zoom,AccessibleName=ProductInfo.Publisher});
+                    dialog.ShowDialog(this);
+                }
             }
         }
         private void ShowAttachmentList(IList<Invoice> data) {

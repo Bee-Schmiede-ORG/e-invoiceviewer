@@ -1,4 +1,4 @@
-# Datenschutz: BEE-SCHMIEDE E-Rechnung
+# Datenschutz: Belegvisier
 
 **Deutscher Outlook-Classic-Viewer (Version 1.4.0).** Die lokale Verarbeitung erfolgt vollständig auf dem eigenen Windows-PC ohne Upload von Rechnungen und ohne Telemetrie.
 

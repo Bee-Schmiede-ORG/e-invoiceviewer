@@ -109,7 +109,7 @@ namespace EInvoiceViewer.OutlookClassic {
                     throw new InvalidOperationException("Die Druckseite ist zu klein.");
                 using(var blue=new SolidBrush(WindowBranding.Dark)) {
                     graphics.FillRectangle(blue,bounds.Left,bounds.Top,bounds.Width,header-4);
-                    graphics.DrawString("Validierungsbericht",title,Brushes.White,bounds.Left+6,bounds.Top+1);
+                    graphics.DrawString("Belegvisier · Prüfbericht",title,Brushes.White,bounds.Left+6,bounds.Top+1);
                 }
                 graphics.DrawString("Seite "+page.ToString(CultureInfo.GetCultureInfo("de-DE")),font,Brushes.Black,bounds.Left,bounds.Bottom-footer);
                 if(offset>=body.Length) return offset;

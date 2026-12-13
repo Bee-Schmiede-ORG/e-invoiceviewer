@@ -27,7 +27,7 @@ namespace EInvoiceViewer.OutlookClassic {
             AddField(metadata,"Prüfwerkzeug / Profil",report.Profile);
             AddField(metadata,"PDF/XML-Abgleich",isHybrid ? "Nicht automatisch geprüft (keine inhaltliche Gleichheitsprüfung zwischen sichtbarem PDF und XML)" : "Nicht zutreffend (reine XML-Rechnung)");
             AddField(metadata,"PDF-Exportformat","Standard-PDF (Microsoft Print to PDF, kein PDF/A-2b)");
-            AddField(metadata,"Anwendung",ProductInfo.Title+" "+ProductInfo.Version);
+            AddField(metadata,"Anwendung",ProductInfo.Title+" "+ProductInfo.Version+" · "+ProductInfo.Publisher);
 
             var basis=new StringBuilder(ProductInfo.Title+" · "+ProductInfo.Version+"\r\n\r\nBasisinformationen\r\n");
             foreach(var field in metadata) basis.Append(field.Key).Append(": ").AppendLine(field.Value);
@@ -47,7 +47,7 @@ namespace EInvoiceViewer.OutlookClassic {
             using(var titleFont=new Font(SystemFonts.MessageBoxFont.FontFamily,15,FontStyle.Bold))
             using(var statusFont=new Font(SystemFonts.MessageBoxFont,FontStyle.Bold))
             using(var dialog=new Form {
-                Text="Validierungsbericht",
+                Text="Validierungsbericht · "+ProductInfo.Title,
                 ClientSize=new Size(Math.Min(900,screen.Width-24),Math.Min(780,screen.Height-54)),
                 MinimumSize=new Size(470,350),
                 StartPosition=FormStartPosition.CenterParent,MinimizeBox=false,ShowInTaskbar=false,

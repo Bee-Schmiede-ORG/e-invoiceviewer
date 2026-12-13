@@ -94,7 +94,7 @@ namespace EInvoiceViewer.OutlookClassic {
             else if(ribbonId=="Microsoft.Outlook.Mail.Read") after="TabReadMessage";
             else return null;
             return "<customUI xmlns=\"http://schemas.microsoft.com/office/2009/07/customui\" loadImage=\"LoadRibbonImage\" onLoad=\"LoadStatusRibbon\">"+
-                "<ribbon><tabs><tab id=\"beeInvoiceTab\" label=\"E-Rechnungen\" insertAfterMso=\""+after+"\">"+
+                "<ribbon><tabs><tab id=\"beeInvoiceTab\" label=\""+ProductInfo.Title+"\" insertAfterMso=\""+after+"\">"+
                 "<group id=\"beeInvoiceActions\" label=\"Anzeige und Prüfung\">"+
                 "<button id=\"ghedyOpenInvoice\" label=\"Rechnung anzeigen\" size=\"large\" image=\"InvoiceSearch\" onAction=\"OpenInvoice\" "+
                 "screentip=\"Rechnung anzeigen\" supertip=\"Öffnet die Rechnungsanhänge der ausgewählten Mail im lokalen Viewer.\"/>"+
@@ -121,10 +121,10 @@ namespace EInvoiceViewer.OutlookClassic {
         }
         public void ShowInvoiceInfo(object control) {
             MessageBox.Show(ProductInfo.Title+" "+ProductInfo.Version+"\r\n"+ProductInfo.Description+"\r\n"+
-                ProductInfo.Subtitle+"\r\n"+ProductInfo.Website+"\r\n\r\n"+
+                ProductInfo.Subtitle+"\r\n"+ProductInfo.Publisher+" · "+ProductInfo.Website+"\r\n\r\n"+
                 "Für Outlook Classic unter Windows. Die Darstellung und Regelprüfung erfolgen lokal.\r\n"+
                 "Der Viewer ist kein Rechnungsarchiv. Originalanhänge separat aufbewahren.",
-                "Info · E-Rechnungen",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                "Info · "+ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Information);
         }
         public void CheckInvoiceUpdates(object control) {
             try {

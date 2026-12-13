@@ -1,9 +1,11 @@
-# Roadmap – BEE-SCHMIEDE E-Rechnung (Outlook-Classic-Viewer)
+# Roadmap – Belegvisier für Outlook Classic
 
 **Stand:** 13.12.2026
 **Aktuelles Release:** [BEE-SCHMIEDE E-Rechnung 1.5.0](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.0), seit 13.12.2026 veröffentlicht. Die praktische Outlook-Abnahme bleibt offen.
 
-## Abschlussstand 1.5.0 und Wartung
+## Abschlussstand und Wartung
+
+Belegvisier 1.5.1 ist der unveröffentlichte Nachfolger des E-Rechnungsviewers. Keine parallele Produktlinie; Repository, Updatekanal und Installationsidentität bleiben bestehen. Vor Veröffentlichung stehen Marken-/Namensprüfung, Outlook-Praxis und #71 offen.
 
 Der unveränderte veröffentlichte Offline-Installer hat lokale Nachweise. [W1–W7](docs/VIEWER-150-ABNAHME.md) bleiben praktische Pflichtprüfungen. Signatur und Outlook-Netzwerkspur sind nicht ersetzt.
 

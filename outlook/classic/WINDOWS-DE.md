@@ -1,17 +1,17 @@
-# BEE-SCHMIEDE E-Rechnung für Outlook Classic unter Windows
+# Belegvisier für Outlook Classic unter Windows
 
-[BEE-SCHMIEDE](https://bee-schmiede.de) · Rechnungen anzeigen, prüfen und lokal verarbeiten.
+[BEE-SCHMIEDE](https://bee-schmiede.de) · E-Rechnungen im Blick.
 
-**Aktuelle Version: 1.4.0 (`viewer-v1.4.0`).** Dieses Programm archiviert nicht; Originalanhänge unverändert separat aufbewahren. Vor produktiver Weitergabe im eigenen Umfeld empfiehlt sich die kurze [Windows-Abnahme](../../docs/OUTLOOK-TESTCHECKLISTE.md).
+**Öffentlich verfügbar: E-Rechnungsviewer 1.5.0. Belegvisier 1.5.1 ist noch nicht veröffentlicht.** Dieses Programm archiviert nicht; Originalanhänge unverändert separat aufbewahren. Vor produktiver Weitergabe im eigenen Umfeld empfiehlt sich die kurze [Windows-Abnahme](../../docs/VIEWER-150-ABNAHME.md).
 
 ## Installieren
 
 1. Windows mit **Outlook Classic** (x86 oder x64), .NET Framework 4.8 und Microsoft
    Edge WebView2 Runtime. Neues Outlook, Web, Mac und ARM64-Outlook werden nicht
    unterstützt. Es werden keine Microsoft-Komponenten ungefragt nachinstalliert.
-2. Die einzelne Offline-Installationsdatei **`viewer-1.4.0-setup.exe`** und die zugehörige
-   Prüfsumme **`viewer-1.4.0-setup.exe.sha256`** aus dem offiziellen
-   [GitHub-Release](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.4.0)
+2. Die einzelne Offline-Installationsdatei **`viewer-1.5.0-setup.exe`** und die zugehörige
+   Prüfsumme **`viewer-1.5.0-setup.exe.sha256`** aus dem offiziellen
+   [GitHub-Release](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.0)
    beziehen. Der Installer ist aktuell unsigniert; die Prüfsumme prüft die Dateiintegrität,
    ist aber kein Herausgebernachweis. Windows-/Office-Schutz nicht umgehen.
 3. Outlook schließen, Setup doppelklicken und dem deutschen Assistenten folgen.
@@ -20,7 +20,7 @@
    (`jlink`, ohne Änderung an `JAVA_HOME`/`PATH`) lokal ein. Keine manuelle ZIP-Entpackung,
    kein Konto und kein Lizenzschlüssel. Eine alte italienische Vorschau bei Konflikt
    zuerst mit deren Original-Setup entfernen.
-4. Outlook starten. In einer Rechnungs-Mail **E-Rechnungen → Rechnung anzeigen**
+4. Outlook starten. In einer Rechnungs-Mail **Belegvisier → Rechnung anzeigen** (bis 1.5.0: Reiter **E-Rechnungen**)
    oder **Rechnung prüfen** öffnen.
 
 ## Benutzen
@@ -50,7 +50,7 @@
 
 ## Aktualisieren, zurückfallen, entfernen
 
-- Outlook schließen, neue Setup-Datei ausführen (oder im Reiter **E-Rechnungen** über **Nach Updates suchen** aktualisieren). Die bisherige Paketkopie bleibt
+- Outlook schließen, neue Setup-Datei ausführen (oder im Reiter **Belegvisier** (bis 1.5.0: **E-Rechnungen**) über **Nach Updates suchen** aktualisieren). Die bisherige Paketkopie bleibt
   als Rückfall erhalten; keine Änderung von Mails, Anhängen oder Einstellungen.
 - Im Startmenü **BEE-SCHMIEDE Outlook-Einrichtung** öffnen und „Vorherige Version
   wiederherstellen“ wählen. „Diagnose anzeigen“ hilft bei Startproblemen.
@@ -74,7 +74,7 @@ die native CI startet Outlook Classic nicht.
 ## Prüfstatus und Prüfvermerk in Outlook
 
 Im Hauptfenster von Outlook Classic und in geöffneten E-Mails gibt es den
-eigenen Reiter **E-Rechnungen** mit **Rechnung anzeigen**, **Rechnung prüfen**,
+eigenen Reiter **Belegvisier** (bis 1.5.0: **E-Rechnungen**) mit **Rechnung anzeigen**, **Rechnung prüfen**,
 Prüfstatus, Vermerk, Nach Updates suchen, Kurzanleitung und Versionsinfo.
 „Gültig“ bedeutet ausschließlich, dass mindestens ein direkter Anhang dieses
 unveränderten Nachrichtenstands mit den eingerichteten Regeln erfolgreich

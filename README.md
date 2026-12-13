@@ -1,15 +1,19 @@
-# BEE-SCHMIEDE E-Rechnung
+# Belegvisier
 
 <img src="docs/branding/bee-schmiede.png" width="72" alt="BEE-SCHMIEDE Original-Logo">
 
-**Kostenloser, lokal arbeitender E-Rechnungsviewer und Offline-Validator für Microsoft Outlook Classic unter Windows.**  
-Rechnungen direkt aus Outlook anzeigen, vergleichen, formal prüfen und unverändert lokal ablegen – über den eigenen Outlook-Reiter **E-Rechnungen**.
+**E-Rechnungen im Blick.**  
+E-Rechnungen direkt in Outlook anzeigen, verstehen und validieren. Belegvisier ist das Outlook-Classic-Add-in von BEE-SCHMIEDE und ergänzt Belegschmiede (Archiv) und Schlüsselwerk.
 
 [Website (BEE-SCHMIEDE)](https://bee-schmiede.de) · [Aktuelles Release (v1.5.0)](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.0) · [Windows-Anleitung](outlook/classic/WINDOWS-DE.md) · [Validierung](outlook/classic/VALIDIERUNG-DE.md) · [Datenschutz](outlook/classic/PRIVACY.md) · [Sicherheitsstatus](SECURITY-REVIEW.md) · [Roadmap](ROADMAP.md)
 
 ---
 
-## Veröffentlicht: 1.5.0
+## Belegvisier 1.5.1 (unveröffentlicht)
+
+Neuer Name und neues Produkticon. Installation, Einstellungen, Outlook-IDs und Updatekanal bleiben dieselben. Die [Abnahme und Upgrade-Checkliste](docs/VIEWER-150-ABNAHME.md#belegvisier-151-unveröffentlicht) trennt lokale Tests von noch offenen Outlook- und Freigabeprüfungen.
+
+## Veröffentlicht: E-Rechnungsviewer 1.5.0
 
 **Veröffentlicht mit Betreiberfreigabe.** Die technische Windows-Abnahme des Pakets aus `30f105f` ersetzt keine praktische Outlook-Classic-Abnahme. Installation, Upgrade, Rückfall, Deinstallation, Menüband, native Skalierung und Netzwerkspuren bleiben am Ziel-PC offen.
 
@@ -36,7 +40,7 @@ Das Outlook-Menüband bleibt der unterstützte Weg zum Prüfstatus. Eine Erweite
 - **Originalrechnung & Bericht gemeinsam speichern:**
   - Bytegetreues Speichern der unveränderten Originalrechnung (XML oder vollständiges ZUGFeRD-PDF) – einzeln oder direkt gemeinsam mit dem PDF-Prüfbericht in einem gewählten lokalen Ordner, ohne stilles Überschreiben.
 - **Saubere Outlook-Classic-Integration:**
-  - Eigener Menüband-Reiter **E-Rechnungen** mit **Rechnung anzeigen**, **Rechnung prüfen**, aktuellem Prüfstatus, optionalem Prüfvermerk (schreibbar in bearbeitbare Nur-Text-Mails nach Bestätigung bzw. zum Kopieren bei HTML/RTF) sowie **Nach Updates suchen** (SHA-256-geprüftes 1-Klick-Update, ausschließlich auf ausdrücklichen Klick).
+  - Eigener Menüband-Reiter **Belegvisier** (1.5.0: **E-Rechnungen**) mit **Rechnung anzeigen**, **Rechnung prüfen**, aktuellem Prüfstatus, optionalem Prüfvermerk (schreibbar in bearbeitbare Nur-Text-Mails nach Bestätigung bzw. zum Kopieren bei HTML/RTF) sowie **Nach Updates suchen** (SHA-256-geprüftes 1-Klick-Update, ausschließlich auf ausdrücklichen Klick).
 
 ---
 
@@ -54,10 +58,10 @@ Das Outlook-Menüband bleibt der unterstützte Weg zum Prüfstatus. Eine Erweite
 3. Starte **`viewer-1.5.0-setup.exe`** und folge dem deutschen Installationsassistenten.
    - Der Installer erkennt automatisch die installierte Outlook-Architektur (x86/x64) und richtet alle Offline-Prüfkomponenten lokal ein – ohne manuelles Entpacken, ohne Konto und ohne Lizenzschlüssel.
    - *Hinweis:* Der Installer ist aktuell nicht code-signiert; prüfe die SHA-256-Prüfsumme und umgehe keine Windows- oder Office-Sicherheitsrichtlinien.
-4. Starte Outlook Classic neu und öffne bei einer Rechnungs-Mail im Reiter **E-Rechnungen** die Aktion **Rechnung anzeigen** oder **Rechnung prüfen**.
+4. Starte Outlook Classic neu und öffne bei einer Rechnungs-Mail im Reiter **Belegvisier** (1.5.0: **E-Rechnungen**) die Aktion **Rechnung anzeigen** oder **Rechnung prüfen**.
 
 ### Aktualisieren, Rückfall & Deinstallation
-- **Update:** Im Reiter **E-Rechnungen** auf **Nach Updates suchen** klicken oder den neuen Installer bei geschlossenem Outlook ausführen. Die vorherige Paketversion bleibt als Rückfall erhalten.
+- **Update:** Im Reiter **Belegvisier** (1.5.0: **E-Rechnungen**) auf **Nach Updates suchen** klicken oder den neuen Installer bei geschlossenem Outlook ausführen. Die vorherige Paketversion bleibt als Rückfall erhalten.
 - **Rückfall / Diagnose:** Im Startmenü **BEE-SCHMIEDE Outlook-Einrichtung** öffnen (*Vorherige Version wiederherstellen* oder *Diagnose anzeigen*).
 - **Deinstallation:** Outlook schließen und über **Windows → Installierte Apps** entfernen. E-Mails und Anhänge bleiben vollständig unberührt. Lokale Einstellungen sowie Versions- und Validatorpakete werden nicht automatisch gelöscht.
 

@@ -54,8 +54,8 @@ internal static class ValidationReportDialogTests {
         Exception problem=null;
         using(var timer=new Timer {Interval=100}) {
             timer.Tick+=delegate {
-                Form dialog=Application.OpenForms["Validierungsbericht"];
-                if(dialog==null) foreach(Form f in Application.OpenForms) if(f.Text=="Validierungsbericht") {dialog=f;break;}
+                Form dialog=null;
+                if(dialog==null) foreach(Form f in Application.OpenForms) if(f.Text=="Validierungsbericht · Belegvisier") {dialog=f;break;}
                 if(dialog==null) return;
                 timer.Stop();
                 try {

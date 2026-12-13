@@ -83,7 +83,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 if((args.Length>=3 && args[args.Length-2]=="--render") || (args.Length==1 && args[0]=="--startup-test")) {
                     Console.Error.WriteLine(error.Message); return 1;
                 }
-                MessageBox.Show(error is InvalidDataException ? error.Message : "Die Datei konnte nicht gelesen werden. Bitte eine gültige Rechnungsdatei auswählen.","E-Rechnungsviewer");
+                MessageBox.Show(error is InvalidDataException ? error.Message : "Die Datei konnte nicht gelesen werden. Bitte eine gültige Rechnungsdatei auswählen.",ProductInfo.Title);
                 return 1;
             }
         }
