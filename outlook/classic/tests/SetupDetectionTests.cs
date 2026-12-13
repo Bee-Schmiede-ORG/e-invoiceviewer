@@ -1,6 +1,9 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Security.Principal;
+using System.Threading;
 
 internal static class SetupDetectionTests {
     private static void Check(bool value,string label) {if(!value) throw new Exception(label);}
@@ -23,6 +26,29 @@ internal static class SetupDetectionTests {
         catch(TargetInvocationException ex) {if(ex.InnerException is InvalidOperationException) return;throw;}
         throw new Exception("Expected detection failure");
     }
+    // The setup mutex forces an error before any registration or file changes.
+    private static void CheckNoninteractiveFailure(string setupPath) {
+        string name;
+        using(var identity=WindowsIdentity.GetCurrent())
+            name=@"Global\BeeSchmiede-Viewer-Setup-"+identity.User.Value;
+        using(var guard=new Mutex(false,name)) {
+            Check(guard.WaitOne(0),"setup guard in use");
+            try {
+                foreach(string command in new[]{"--install","--remove-all"}) {
+                    using(var child=Process.Start(new ProcessStartInfo(Path.GetFullPath(setupPath),command) {
+                        UseShellExecute=false, CreateNoWindow=true
+                    })) {
+                        if(!child.WaitForExit(5000)) {
+                            child.Kill();
+                            child.WaitForExit();
+                            throw new Exception(command+" did not return promptly");
+                        }
+                        Check(child.ExitCode==1,command+" should report failure without a dialog");
+                    }
+                }
+            } finally {guard.ReleaseMutex();}
+        }
+    }
     private static int Main(string[] args) {
         string root=Path.Combine(Path.GetTempPath(),"outlook-machine-"+Guid.NewGuid().ToString("N"));
         try {
@@ -38,7 +64,8 @@ internal static class SetupDetectionTests {
             Reject(method,x86,FakeOutlook(root,"second32",0x14c));
             Reject(method,arm);
             Reject(method,damaged);
-            Console.WriteLine("8 Outlook architecture detection checks passed.");
+            CheckNoninteractiveFailure(args[0]);
+            Console.WriteLine("8 Outlook architecture detection and 2 noninteractive setup checks passed.");
             return 0;
         } catch(Exception error) {Console.Error.WriteLine(error);return 1;}
         finally {if(Directory.Exists(root)) Directory.Delete(root,true);}

@@ -38,8 +38,7 @@ namespace EInvoiceViewer.OutlookClassic {
                         default: return 1;
                     }
                 } catch(Exception error) {
-                    Diagnostics.Write("installer command failed",error);
-                    if(args[0]!="--probe" && args[0]!="--verify-validation") MessageBox.Show(error.Message,"Outlook-Einrichtung",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                    Diagnostics.Write("installer command failed ("+args[0]+")",error);
                     return 1;
                 }
             }
@@ -333,7 +332,7 @@ namespace EInvoiceViewer.OutlookClassic {
                     } catch(Exception error) {Diagnostics.Write("setup recovery failed",error);}
                     throw;
                 }
-                PruneOldVersions();
+                // Leave old directories intact: setup cannot establish ownership of their contents.
                 if(notify) MessageBox.Show("Integration eingerichtet. Jetzt Outlook Classic starten.",ProductInfo.Title);
             }
         }
@@ -344,39 +343,6 @@ namespace EInvoiceViewer.OutlookClassic {
                 return Directory.Exists(full) && (File.GetAttributes(full)&FileAttributes.ReparsePoint)==0 &&
                     File.Exists(Path.Combine(full,Dll)) && File.Exists(Path.Combine(full,"OutlookPreview.exe"));
             } catch { return false; }
-        }
-        private static void PruneOldVersions() {
-            try {
-                if(!Directory.Exists(Root) || (File.GetAttributes(Root)&FileAttributes.ReparsePoint)!=0) return;
-                var keep=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach(var view in Views()) using(var root=RegistryKey.OpenBaseKey(RegistryHive.CurrentUser,view))
-                using(var state=root.OpenSubKey(ProductInfo.Settings+@"\Installation"+(view==RegistryView.Registry64?"64":"32"))) {
-                    if(state==null) continue;
-                    foreach(string name in new[]{"Current","Previous","Previous2"}) {
-                        string val=Convert.ToString(state.GetValue(name,""));
-                        if(!String.IsNullOrWhiteSpace(val)) try {keep.Add(FolderName(val));} catch {}
-                    }
-                }
-                foreach(string dir in Directory.GetDirectories(Root)) {
-                    string full=Path.GetFullPath(dir);
-                    if(keep.Contains(full) || (File.GetAttributes(full)&FileAttributes.ReparsePoint)!=0) continue;
-                    try {Directory.Delete(full,true);} catch(IOException) {} catch(UnauthorizedAccessException) {}
-                }
-                PruneLegacyJdkIfUnused(keep);
-            } catch(Exception error) {Diagnostics.Write("version prune failed",error);}
-        }
-        private static void PruneLegacyJdkIfUnused(HashSet<string> keptVersions) {
-            string legacyJdk=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "BeeSchmiede","EInvoiceViewer","Validation","jdk-21");
-            if(!Directory.Exists(legacyJdk) || (File.GetAttributes(legacyJdk)&FileAttributes.ReparsePoint)!=0) return;
-            Version minPrivateJre=new Version(1,3,0,0);
-            foreach(string dir in keptVersions) {
-                string dll=Path.Combine(dir,Dll);
-                if(!File.Exists(dll)) return;
-                try { if(AssemblyName.GetAssemblyName(dll).Version<minPrivateJre) return; }
-                catch { return; }
-            }
-            try {Directory.Delete(legacyJdk,true);} catch(IOException) {} catch(UnauthorizedAccessException) {}
         }
     }
 }
