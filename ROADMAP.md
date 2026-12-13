@@ -5,7 +5,7 @@
 
 ## Abschlussstand und Wartung
 
-Belegvisier 1.5.1 ist der unveröffentlichte Nachfolger des E-Rechnungsviewers. Keine parallele Produktlinie; Repository, Updatekanal und Installationsidentität bleiben bestehen. Vor Veröffentlichung stehen Marken-/Namensprüfung, Outlook-Praxis und #71 offen.
+Belegvisier 1.5.1 ist der unveröffentlichte Nachfolger des E-Rechnungsviewers. Keine parallele Produktlinie; Repository, Updatekanal und Installationsidentität bleiben bestehen. Im Wartungsmodus: nur bestätigte Fehler, Sicherheitsprobleme, notwendige Aktualisierungen oder beauftragte Erweiterungen. Der aktuelle Installer bleibt wegen #71 unveröffentlicht. Der Registerabgleich steht noch aus. Die offene Outlook-Praxis ist vom Betreiber als Restrisiko akzeptiert, aber nicht abgenommen.
 
 Der unveränderte veröffentlichte Offline-Installer hat lokale Nachweise. [W1–W7](docs/VIEWER-150-ABNAHME.md) bleiben praktische Pflichtprüfungen. Signatur und Outlook-Netzwerkspur sind nicht ersetzt.
 

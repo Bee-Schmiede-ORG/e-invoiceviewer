@@ -14,6 +14,8 @@ E-Rechnungen direkt in Outlook anzeigen, verstehen und validieren. Belegvisier i
 
 Neuer Name und neues Produkticon. Installation, Einstellungen, Outlook-IDs und Updatekanal bleiben dieselben. Die [Abnahme und Upgrade-Checkliste](docs/VIEWER-150-ABNAHME.md#belegvisier-151-unveröffentlicht) trennt lokale Tests von noch offenen Outlook- und Freigabeprüfungen.
 
+**Freigabe ausgesetzt:** Die [Freigabeprüfung](docs/VIEWER-150-ABNAHME.md#freigabeprüfung-vom-13122026) dokumentiert die offene FeRD-Weitergabe und den unvollständigen Registerabgleich. 1.5.0 bleibt das öffentliche Release. Belegvisier ist im Wartungsmodus.
+
 ## Veröffentlicht: E-Rechnungsviewer 1.5.0
 
 **Veröffentlicht mit Betreiberfreigabe.** Die technische Windows-Abnahme des Pakets aus `30f105f` ersetzt keine praktische Outlook-Classic-Abnahme. Installation, Upgrade, Rückfall, Deinstallation, Menüband, native Skalierung und Netzwerkspuren bleiben am Ziel-PC offen.
