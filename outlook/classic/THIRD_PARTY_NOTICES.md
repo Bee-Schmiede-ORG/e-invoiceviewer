@@ -65,5 +65,5 @@ Quellcode: https://github.com/adoptium/jdk21u
   als unveränderte externe CLI verwendet. Quellcode:
   https://github.com/veraPDF/veraPDF-library/releases/tag/v1.30.4 und
   https://github.com/veraPDF/veraPDF-apps/releases/tag/v1.30.4
-- **FeRD ZUGFeRD 2.5.2 / Factur-X 1.09.2** (`ZUGFeRD_2.5.2_DE.zip`):
-  Unverändertes offizielles FeRD-Paket (https://www.ferd-net.de).
+- **FeRD ZUGFeRD 2.5.2 / Factur-X 1.09.2** (`ZUGFeRD-2.5.2-rules.zip`):
+  Interner technischer Auszug: 20 XSDs, 5 Schematron-XSLTs und 5 CodeDBs, jeweils bytegleich zur Quelle (https://www.ferd-net.de). Apache-2.0-Lizenztext und Herkunftshinweis liegen im ZIP; keine Spezifikationen, Muster oder Logos. MINIMUM/BASIC-CodeDBs für externe Weitergabe nicht freigegeben (#71).

@@ -254,7 +254,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 {"validator-1.6.3-standalone.jar","799e64befca97d4080e03608c80b85dd5a5ecc5f4ae4f35d1116ec2855b9a7c9"},
                 {"cli-1.30.4.jar","61f833f6766ca277784fe70b2048161b2ca65ee0de2f3ba092b822ba883c63ac"},
                 {@"XRechnung\scenarios.xml","3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0"},
-                {@"Factur-X\ZUGFeRD_2.5.2_DE.zip","4d35c28b486de495b9db58581b1e5b5e38eeaf83b409e813bd8fe1ace7f7d72e"}
+                {@"Factur-X\ZUGFeRD-2.5.2-rules.zip","5d54c34e4e07ead019f1831be232e1f1b1b4fe522545b0a5a7510fd93a1a6592"}
             };
             using(var sha=SHA256.Create())
             foreach(var part in expected)

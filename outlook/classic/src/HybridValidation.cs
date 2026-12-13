@@ -5,10 +5,10 @@ using System.Security.Cryptography;
 namespace EInvoiceViewer.OutlookClassic {
     internal static class HybridValidation {
         internal const string Profile="ZUGFeRD / Factur-X";
-        internal const string RuleZipName="ZUGFeRD_2.5.2_DE.zip";
-        internal const string RuleZipSha="4d35c28b486de495b9db58581b1e5b5e38eeaf83b409e813bd8fe1ace7f7d72e";
+        internal const string RuleZipName="ZUGFeRD-2.5.2-rules.zip";
+        internal const string RuleZipSha="5d54c34e4e07ead019f1831be232e1f1b1b4fe522545b0a5a7510fd93a1a6592";
         // Digest of the source shipped by this viewer, not a local program from user settings.
-        private const string HelperSha="f86fc8894020a43b216eafb8fcf7b7024f3772064a839afd45221cddb739db16";
+        private const string HelperSha="eb4ac23ef981dc9f0d593c21684787c623d80bd0fc7d1718c3931955fed9ec12";
         private const string HelperFile="HybridXmlCheck.java";
         private const int XmlLimit=2*1024*1024;
 

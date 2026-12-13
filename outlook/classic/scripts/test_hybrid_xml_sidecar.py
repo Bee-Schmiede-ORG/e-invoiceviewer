@@ -10,8 +10,9 @@ import zipfile
 
 from probe_facturx_reference import KOSIT_SHA256
 from probe_verapdf import verified_bytes
+from pack_ferd_rules import SOURCE_SHA, rule_paths
 
-RULES_SHA = "4d35c28b486de495b9db58581b1e5b5e38eeaf83b409e813bd8fe1ace7f7d72e"
+RULES_SHA = "5d54c34e4e07ead019f1831be232e1f1b1b4fe522545b0a5a7510fd93a1a6592"
 XML_NS = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
 RAM = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
 XSI = "http://www.w3.org/2001/XMLSchema-instance"
@@ -47,7 +48,7 @@ def require(result, status, profile, detail, finding=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("java", "kosit-jar", "ferd-zip"):
+    for name in ("java", "kosit-jar", "ferd-zip", "ferd-source"):
         parser.add_argument("--" + name, required=True, type=Path)
     parser.add_argument("--worker", type=Path,
                         default=Path(__file__).resolve().parents[1] / "validators" / "HybridXmlCheck.java")
@@ -60,7 +61,13 @@ def main():
         rules_data = verified_bytes(args.ferd_zip, RULES_SHA, 40 * 1024 * 1024)
         rules.write_bytes(rules_data)
         mismatch.write_bytes(b"not the approved package")
-        with zipfile.ZipFile(io.BytesIO(rules_data)) as z:
+        with zipfile.ZipFile(io.BytesIO(verified_bytes(args.ferd_source, SOURCE_SHA, 40 * 1024 * 1024))) as z, zipfile.ZipFile(io.BytesIO(rules_data)) as slim:
+            expected = set(rule_paths())
+            if set(slim.namelist()) != expected | {"LICENSE-Apache-2.0.txt", "NOTICE.txt"} or len(slim.namelist()) != 32:
+                raise ValueError("unexpected files in FeRD runtime package")
+            if any(slim.read(name) != z.read(name) for name in expected):
+                raise ValueError("technical rules differ from the publisher files")
+            print("All 30 runtime rules byte-identical; only rules, license and notice packaged.")
             invoice = {}
             for i, (profile, case) in enumerate(FIXTURES.items()):
                 raw = z.read(f"Beispiele/{case}.xml")

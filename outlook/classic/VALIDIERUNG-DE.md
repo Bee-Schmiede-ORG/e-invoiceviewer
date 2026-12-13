@@ -10,7 +10,7 @@ Der Einzelinstaller **`viewer-1.4.0-setup.exe`** liefert eine **private Java-21-
 
 - **KoSIT Validator 1.6.3** (`validator-1.6.3-standalone.jar`, Apache-2.0, enthält Saxon-HE 12.9 unter MPL-2.0) und das komplette **[XRechnung-Regelwerk 2026-08-31](https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31)** (XRechnung 3.0.2 / EN 16931; ZIP-SHA-256: `2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8`).
 - **veraPDF 1.30.4** (`cli-1.30.4.jar`, MPL-2.0; SHA-256: `61f833f6766ca277784fe70b2048161b2ca65ee0de2f3ba092b822ba883c63ac`) für die PDF/A- und Hybrid-Container-Prüfung.
-- **FeRD ZUGFeRD 2.5.2 / Factur-X 1.09.2** (`Validation\Factur-X\ZUGFeRD_2.5.2_DE.zip`, SHA-256: `4d35c28b486de495b9db58581b1e5b5e38eeaf83b409e813bd8fe1ace7f7d72e`) für alle fünf offiziellen Profile.
+- **FeRD ZUGFeRD 2.5.2 / Factur-X 1.09.2** (`Validation\Factur-X\ZUGFeRD-2.5.2-rules.zip`, SHA-256: `5d54c34e4e07ead019f1831be232e1f1b1b4fe522545b0a5a7510fd93a1a6592`) für alle fünf offiziellen Profile. Der interne 1.5.1-Kandidat enthält nur die 30 Laufzeitdateien und zwei Lizenz-/Herkunftshinweise. Veröffentlichung bleibt gesperrt (#71).
 
 Ab 1.5.0 verwendet die Laufzeit den Ordner `%LOCALAPPDATA%\BeeSchmiede\EInvoiceViewer\Validation-1.5.0`. Die Werkzeuge des Vorgängers werden nicht überschrieben; ein Rückfall kann weiterhin seinen eigenen Regelstand verwenden.
 
