@@ -1,4 +1,4 @@
-﻿Unicode true
+Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "x64.nsh"
@@ -41,6 +41,7 @@ VIAddVersionKey /LANG=1031 "LegalCopyright" "Offene Software; Lizenzen im instal
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "Die Outlook-Integration wird entfernt. Mails, Anhänge, Einstellungen und lokale Paketkopien bleiben erhalten."
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "German"
@@ -100,17 +101,34 @@ Section "Outlook-Viewer (Pflicht)" SecViewer
     Abort
   ${EndIf}
   SetOutPath "$INSTDIR"
+  ClearErrors
   CopyFiles /SILENT "$NativeSetup" "$INSTDIR\OutlookSetup.exe"
+  IfErrors maintenance_failed
   WriteUninstaller "$INSTDIR\Deinstallieren.exe"
+  IfErrors maintenance_failed
   WriteRegStr HKCU "${UNKEY}" "DisplayName" "BEE-SCHMIEDE E-Rechnung"
+  IfErrors maintenance_failed
   WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "${VERSION}"
+  IfErrors maintenance_failed
   WriteRegStr HKCU "${UNKEY}" "Publisher" "BEE-SCHMIEDE"
+  IfErrors maintenance_failed
   WriteRegStr HKCU "${UNKEY}" "URLInfoAbout" "https://bee-schmiede.de"
+  IfErrors maintenance_failed
   WriteRegStr HKCU "${UNKEY}" "InstallLocation" "$INSTDIR"
+  IfErrors maintenance_failed
   WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Deinstallieren.exe"'
+  IfErrors maintenance_failed
   WriteRegDWORD HKCU "${UNKEY}" "NoModify" 1
+  IfErrors maintenance_failed
   WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1
+  IfErrors maintenance_failed
   CreateShortCut "$SMPROGRAMS\BEE-SCHMIEDE Outlook-Einrichtung.lnk" "$INSTDIR\OutlookSetup.exe" "--manage"
+  IfErrors maintenance_failed maintenance_done
+maintenance_failed:
+  MessageBox MB_ICONSTOP "Das Outlook-Add-in wurde eingerichtet, aber die Windows-Wartung konnte nicht vollständig registriert werden. Bitte Outlook geschlossen lassen, den lokalen Installationsordner prüfen und das Setup erneut ausführen." /SD IDOK
+  SetErrorLevel 5
+  Abort
+maintenance_done:
 SectionEnd
 
 Section "Lokale Rechnungsprüfung (Private Java-21-JRE, KoSIT, veraPDF, ZUGFeRD)" SecValidation
