@@ -17,3 +17,6 @@ dist/
 /outlook/classic/scripts/__pycache__/
 /outlook/classic/tests/bin/
 /outlook/classic/tests/obj/
+
+# Obtain the publisher's full reference package locally; never ship it.
+/tools/ZUGFeRD_2.5.2_DE.zip

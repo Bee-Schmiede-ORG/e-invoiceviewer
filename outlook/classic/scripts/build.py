@@ -234,6 +234,8 @@ shutil.copyfile(vera_cached_jar, val_out / vera_info["cli_jar"])
 zugferd_out = val_out / "Factur-X"
 zugferd_out.mkdir(parents=True, exist_ok=True)
 zugferd_src = root / "tools/ZUGFeRD_2.5.2_DE.zip"
+if not zugferd_src.is_file():
+    raise SystemExit("Obtain ZUGFeRD 2.5.2 DE from FeRD and place it at tools/ZUGFeRD_2.5.2_DE.zip (local build input only).")
 pack_ferd_rules(zugferd_src, zugferd_out / "ZUGFeRD-2.5.2-rules.zip")
 assert hashlib.sha256((zugferd_out / "ZUGFeRD-2.5.2-rules.zip").read_bytes()).hexdigest() == "6c5497c93c4f5f9c137644ca132544b849a1aff3fe23020408ef7365c88cfb46", "Unexpected technical FeRD ZIP"
 test_exe = output / "x64" / "InvoiceEngineTests.exe"
