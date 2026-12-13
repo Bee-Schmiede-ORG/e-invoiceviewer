@@ -39,6 +39,32 @@ internal static class PortableTests {
             throw new Exception("timeout treated as success");
         } catch(OperationCanceledException) {}
         Console.WriteLine("7 mocked HTTP checks passed (success, rate limit, errors, redirect, offline, timeout)");
+        var release=Row("viewer-v2.0.0");
+        release.Version=new Version("2.0.0");
+        var asset=ReleaseUpdates.AssetUri(release,false);
+        Assert(asset.AbsolutePath=="/Bee-Schmiede-ORG/e-invoiceviewer/releases/download/viewer-v2.0.0/viewer-2.0.0-setup.exe","canonical product asset URL");
+        int hops=0;
+        using(var allowed=new HttpClient(new Fake {Respond=(req,ct)=>{
+            if(++hops!=1) {
+                Assert(req.RequestUri.Host=="release-assets.githubusercontent.com","known CDN");
+                return Task.FromResult(Reply(HttpStatusCode.OK,"fixture"));
+            }
+            var redir=Reply(HttpStatusCode.Redirect,"");
+            redir.Headers.Location=new Uri("https://release-assets.githubusercontent.com/fixture");
+            return Task.FromResult(redir);
+        }}))
+        using(var response=await ReleaseUpdates.GetAssetAsync(allowed,asset,CancellationToken.None))
+            Assert(response.IsSuccessStatusCode && hops==2,"permitted download hop");
+        using(var blocked=new HttpClient(new Fake {Respond=(req,ct)=>{
+            Assert(req.RequestUri.Host=="github.com","no request to unapproved host");
+            var redir=Reply(HttpStatusCode.Redirect,"");
+            redir.Headers.Location=new Uri("https://example.invalid/fixture");
+            return Task.FromResult(redir);
+        }})) {
+            try { using(await ReleaseUpdates.GetAssetAsync(blocked,asset,CancellationToken.None)) {} }
+            catch(IOException) { return; }
+            throw new Exception("Unknown download origin accepted");
+        }
     }
     private static void Main(string[] args) {
         ValidationReportTests.Run(args);

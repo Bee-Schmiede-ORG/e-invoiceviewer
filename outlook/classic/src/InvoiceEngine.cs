@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
 using System.Linq;
 using System.Net.Mail;
 using System.Security.Cryptography.Pkcs;
@@ -17,7 +18,13 @@ namespace EInvoiceViewer.OutlookClassic {
         public bool ContainerSenderMatches;
         public byte[] OriginalPdf;
         public byte[] OriginalBytes;
-        public override string ToString() { return Name; }
+        public string AttachmentKind;
+        public string AttachmentNotice;
+        internal string EmbeddedXmlFingerprint;
+        internal string ValidationSummary;
+        public override string ToString() {
+            return String.IsNullOrEmpty(AttachmentKind) ? Name : Name+"  |  "+AttachmentKind;
+        }
     }
     public sealed class EmbeddedFile {
         public string Name;
@@ -71,7 +78,80 @@ namespace EInvoiceViewer.OutlookClassic {
             }
             if (originalPdf != null && !GermanInvoice.IsCii(root)) throw new InvalidDataException("Das eingebettete XML ist keine unterstützte CII-Rechnung.");
             if (GermanInvoice.IsSupported(root)) GermanInvoice.RequireStructure(root);
-            return new Invoice { Name = name, Document = doc, SenderMatches = senderMatches, OriginalPdf = originalPdf, OriginalBytes = originalBytes };
+            return new Invoice { Name = name, Document = doc, SenderMatches = senderMatches, OriginalPdf = originalPdf, OriginalBytes = originalBytes, EmbeddedXmlFingerprint = originalPdf == null ? null : Fingerprint(bytes) };
+        }
+        internal static string Fingerprint(byte[] bytes) {
+            using(var stream=new MemoryStream(bytes,false)) return OutlookCheckStatus.Fingerprint(stream);
+        }
+        public static string SuggestedOriginalName(Invoice invoice,int pattern) {
+            string originalName=invoice.Name??"";
+            string safe=SafeName(originalName);
+            string extension=originalName.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase) ? ".pdf" :
+                originalName.EndsWith(".p7m",StringComparison.OrdinalIgnoreCase) ? ".p7m" : ".xml";
+            if(safe.EndsWith(extension,StringComparison.OrdinalIgnoreCase)) safe=safe.Substring(0,safe.Length-extension.Length);
+            var fields=GermanInvoice.ReadReportMetadata(invoice.Document?.DocumentElement);
+            DateTime date;
+            string iso=DateTime.TryParseExact(fields[2],"dd.MM.yyyy",CultureInfo.InvariantCulture,DateTimeStyles.None,out date)
+                ? date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture) : null;
+            var parts=new List<string>();
+            if(pattern!=2) {
+                if(pattern==0 && iso!=null) parts.Add(iso);
+                if(!String.IsNullOrWhiteSpace(fields[0])) parts.Add(fields[0]);
+                if(!String.IsNullOrWhiteSpace(fields[1])) parts.Add(fields[1]);
+            }
+            string stem=SafeName(parts.Count==0 ? safe : String.Join("_",parts.ToArray())).TrimEnd(' ','.');
+            if(stem.Length>0 && Char.IsHighSurrogate(stem[stem.Length-1])) stem=stem.Substring(0,stem.Length-1).TrimEnd(' ','.');
+            if(stem.Length==0) stem="Anhang";
+            // Windows ignores text after the first dot for reserved device names.
+            if(Regex.IsMatch(stem,@"^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]|CONIN\$|CONOUT\$)(?:\.|$)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant))
+                stem="_"+stem;
+            return stem+extension;
+        }
+        public static string AvailableOriginalName(Invoice invoice,int pattern,string folder) {
+            string name=SuggestedOriginalName(invoice,pattern);
+            if(String.IsNullOrEmpty(folder)) return name;
+            string stem=Path.GetFileNameWithoutExtension(name), extension=Path.GetExtension(name);
+            for(int i=1;i<=1000;i++) {
+                string candidate=i==1 ? name : stem+" ("+i.ToString(CultureInfo.InvariantCulture)+")"+extension;
+                string path=Path.Combine(folder,candidate);
+                if(!File.Exists(path) && !Directory.Exists(path)) return candidate;
+            }
+            return stem+"-"+Guid.NewGuid().ToString("N")+extension;
+        }
+
+        private static string UniquePdfField(string text,string allowedLabels) {
+            var values=Regex.Matches(text,@"^[ \t]*(?:"+allowedLabels+@")[ \t]*:[ \t]*(?<value>[^\r\n]{1,140})$",
+                RegexOptions.Multiline|RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+            return values.Count==1 ? values[0].Groups["value"].Value.Trim() : null;
+        }
+        public static int SuggestSeparateXml(string text,IList<Invoice> attachments) {
+            if(String.IsNullOrWhiteSpace(text) || text.Length>32*1024) return -1;
+            text=text.Replace("\r\n","\n").Replace('\r','\n');
+            string seller=UniquePdfField(text,"Lieferant|Rechnungssteller");
+            string number=UniquePdfField(text,@"Rechnungsnummer|Rechnungs[- ]?Nr\.");
+            string date=UniquePdfField(text,"Rechnungsdatum");
+            string gross=UniquePdfField(text,"Bruttobetrag|Brutto gesamt");
+            if(seller==null || number==null || date==null || gross==null) return -1;
+            DateTime pdfDate;
+            if(!DateTime.TryParseExact(date,new[]{"dd.MM.yyyy","yyyy-MM-dd"},CultureInfo.InvariantCulture,DateTimeStyles.None,out pdfDate)) return -1;
+            Match money=Regex.Match(gross,@"^(?<value>-?[0-9]{1,13}[,.][0-9]{2})[ \t]+(?<currency>[A-Z]{3})$");
+            decimal pdfAmount;
+            if(!money.Success || !Decimal.TryParse(money.Groups["value"].Value.Replace(',','.'),NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out pdfAmount)) return -1;
+            int candidate=-1;
+            for(int i=0;i<attachments.Count;i++) {
+                var invoice=attachments[i];
+                if(invoice.Document==null || invoice.OriginalPdf!=null || !invoice.Name.EndsWith(".xml",StringComparison.OrdinalIgnoreCase)) continue;
+                var meta=GermanInvoice.ReadReportMetadata(invoice.Document.DocumentElement);
+                var amount=GermanInvoice.ReadReportGross(invoice.Document.DocumentElement);
+                decimal total;
+                if(String.Equals(seller,meta[0],StringComparison.OrdinalIgnoreCase) && number==meta[1] &&
+                    pdfDate.ToString("dd.MM.yyyy",CultureInfo.InvariantCulture)==meta[2] && money.Groups["currency"].Value==amount[1] &&
+                    Decimal.TryParse(amount[0],NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out total) && total==pdfAmount) {
+                    if(candidate>=0) return -1;
+                    candidate=i;
+                }
+            }
+            return candidate;
         }
         // Export the received bytes, not a reconstruction of the XML or PDF.
         public static void SaveOriginal(Invoice invoice, string destination) {
@@ -148,12 +228,13 @@ namespace EInvoiceViewer.OutlookClassic {
             if (name.Length>160) name=name.Substring(0,160);
             return String.IsNullOrWhiteSpace(name) ? "Anhang" : name;
         }
-        private sealed class Budget { public int Parts=200; public long Decoded=64L*1024*1024; public Exception AttachmentError; }
+        private sealed class Budget { public int Parts=200; public long Decoded=64L*1024*1024; public Exception AttachmentError; public bool ListAttachments; }
         public static IList<Invoice> ReadEml(byte[] bytes, bool allowAny) {return ReadEml(bytes,allowAny,false);}
-        public static IList<Invoice> ReadEml(byte[] bytes, bool allowAny,bool containerMatches) {
+        public static IList<Invoice> ReadEml(byte[] bytes, bool allowAny,bool containerMatches) {return ReadEml(bytes,allowAny,containerMatches,false);}
+        internal static IList<Invoice> ReadEml(byte[] bytes,bool allowAny,bool containerMatches,bool listAttachments) {
             if (bytes.Length>MaxMessage) throw new InvalidDataException("Nachricht größer als 32 MiB.");
             List<Invoice> result=new List<Invoice>();
-            var budget = new Budget();
+            var budget = new Budget {ListAttachments=listAttachments};
             Message(Latin1.GetString(bytes),allowAny,containerMatches,budget,0,result);
             if(result.Count==0 && budget.AttachmentError!=null) throw new InvalidDataException("Kein lesbarer Rechnungsanhang.",budget.AttachmentError);
             return result;
@@ -250,19 +331,35 @@ namespace EInvoiceViewer.OutlookClassic {
             bool nested=type.Split(';')[0].Trim().Equals("message/rfc822",StringComparison.OrdinalIgnoreCase) ||
                 name.EndsWith(".eml",StringComparison.OrdinalIgnoreCase);
             if (nested) {
-                byte[] raw=Decode(body,h,budget);
-                if (raw.Length>MaxMessage) throw new InvalidDataException("Angehängte Nachricht ist zu groß.");
-                Message(Latin1.GetString(raw),any,containerMatches||IsSdiSender(from),budget,depth+1,result);
-            } else if (IsInvoiceName(name) && (any || containerMatches || IsSdiSender(from))) {
-                byte[] raw=Decode(body,h,budget);
                 try {
+                    byte[] raw=Decode(body,h,budget);
+                    if (raw.Length>MaxMessage) throw new InvalidDataException("Angehängte Nachricht ist zu groß.");
+                    Message(Latin1.GetString(raw),any,containerMatches||IsSdiSender(from),budget,depth+1,result);
+                } catch(Exception error) when(budget.ListAttachments && budget.Decoded>=0 && budget.Parts>=0 &&
+                    (error is InvalidDataException || error is FormatException)) {
+                    result.Add(new Invoice {Name=SafeName(name),AttachmentKind="Nicht lesbare eingebettete Nachricht"});
+                }
+            } else if (IsInvoiceName(name) && (any || containerMatches || IsSdiSender(from))) {
+                byte[] raw=null;
+                try {
+                    raw=Decode(body,h,budget);
                     Invoice invoice=ReadInvoice(raw,name,IsSdiSender(from));
                     invoice.ContainerSenderMatches=containerMatches && !invoice.SenderMatches;
                     result.Add(invoice);
                 } catch(Exception error) {
-                    if(!(error is InvalidDataException || error is XmlException || error is System.Security.Cryptography.CryptographicException || error is FormatException)) throw;
+                    if(budget.Decoded<0 || !(error is InvalidDataException || error is XmlException || error is System.Security.Cryptography.CryptographicException || error is FormatException)) throw;
+                    if(!budget.ListAttachments && raw==null) throw;
                     if(budget.AttachmentError==null) budget.AttachmentError=error;
+                    if(budget.ListAttachments) {
+                        bool plain=error is InvalidDataException && error.Message==BoundedPdfWorker.NoXml &&
+                            name.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase);
+                        result.Add(new Invoice {Name=SafeName(name),AttachmentKind=plain?"PDF ohne Rechnungs-XML":"Nicht klassifizierbarer Anhang",
+                            AttachmentNotice=plain?"Nicht formal als E-Rechnung prüfbar.":"Der Anhang konnte nicht sicher gelesen oder als Rechnung erkannt werden.",
+                            OriginalPdf=plain?raw:null,OriginalBytes=plain?raw:null});
+                    }
                 }
+            } else if(budget.ListAttachments && name.Length>0) {
+                result.Add(new Invoice {Name=SafeName(name),AttachmentKind="Sonstiger Anhang"});
             }
         }
     }

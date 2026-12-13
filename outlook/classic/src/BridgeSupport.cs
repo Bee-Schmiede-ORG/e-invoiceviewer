@@ -38,6 +38,7 @@ namespace EInvoiceViewer.OutlookClassic {
     public sealed class InvoiceJobAttachment {
         public string File {get;set;}
         public string Name {get;set;}
+        public string Unavailable {get;set;}
         public bool Eml {get;set;}
         public bool SenderMatches {get;set;}
         public bool ContainerSenderMatches {get;set;}
@@ -48,26 +49,44 @@ namespace EInvoiceViewer.OutlookClassic {
         // An optional, explicit request from the Outlook “Rechnung prüfen” button.
         public bool CheckOnOpen {get;set;}
         public bool CanCheckImmediately(int displayedCount) {
-            return CheckOnOpen && Attachments.Count==1 && displayedCount==1;
+            return CheckOnOpen && Attachments.Count==1 && String.IsNullOrEmpty(Attachments[0].Unavailable) && displayedCount==1;
         }
         public List<InvoiceJobAttachment> Attachments {get;set;}
         public InvoiceJob() {ProtocolVersion=1; Attachments=new List<InvoiceJobAttachment>();}
     }
     public static class JobProtocol {
         public static string Root {get {return Path.GetFullPath(Path.Combine(Path.GetTempPath(),"beeschmiede-einvoice-outlook"));}}
-        public static string CreateFolder() {
-            string path=Path.Combine(Root,Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(path);return path;
+        public static string LocalDirectory(string path) {
+            if(String.IsNullOrEmpty(path) || !Regex.IsMatch(path,@"^[A-Za-z]:\\"))
+                throw new IOException("Bitte einen lokalen Windows-Ordner auswählen.");
+            string full=Path.GetFullPath(path);
+            DriveType drive=new DriveInfo(Path.GetPathRoot(full)).DriveType;
+            if(drive!=DriveType.Fixed && drive!=DriveType.Removable && drive!=DriveType.Ram)
+                throw new IOException("Netzwerkordner sind hier nicht zulässig.");
+            for(DirectoryInfo folder=new DirectoryInfo(full);folder!=null;folder=folder.Parent) {
+                var attrs=File.GetAttributes(folder.FullName);
+                if((attrs&FileAttributes.ReparsePoint)!=0 || (attrs&FileAttributes.Directory)==0)
+                    throw new IOException("Der gewählte Ordner ist umgeleitet oder nicht verfügbar.");
+            }
+            return full;
         }
-        private static void CheckFolder(string path) {
+        public static string CreateFolder() {
+            LocalDirectory(Path.GetDirectoryName(Root));
+            Directory.CreateDirectory(Root);
+            LocalDirectory(Root);
+            string path=Path.Combine(Root,Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(path);
+            CheckFolder(path);
+            return path;
+        }
+        internal static void CheckFolder(string path) {
             string full=Path.GetFullPath(path);
             string parent=Path.GetDirectoryName(full.TrimEnd(Path.DirectorySeparatorChar));
             Guid id;
             if(!String.Equals(parent,Root,StringComparison.OrdinalIgnoreCase) ||
                 !Guid.TryParseExact(Path.GetFileName(full),"N",out id))
                 throw new InvalidDataException("Ungültiger Übergabeordner.");
-            if((File.GetAttributes(Root)&FileAttributes.ReparsePoint)!=0 || (File.GetAttributes(full)&FileAttributes.ReparsePoint)!=0)
-                throw new InvalidDataException("Unzulässiger Übergabeordner.");
+            LocalDirectory(full);
         }
         public static string Write(string folder,InvoiceJob job) {
             CheckFolder(folder);
@@ -85,21 +104,40 @@ namespace EInvoiceViewer.OutlookClassic {
             InvoiceJob job=json.Deserialize<InvoiceJob>(File.ReadAllText(path,Encoding.UTF8));
             if(job==null || job.ProtocolVersion!=1 || job.Attachments==null || job.Attachments.Count>200)
                 throw new InvalidDataException("Unbekanntes Übergabeformat.");
-            long total=0;
             foreach(InvoiceJobAttachment attachment in job.Attachments) {
-                if(attachment==null || attachment.File==null ||
-                    !Regex.IsMatch(attachment.File,@"^[0-9a-f]{32}\.bin$") ||
-                    String.IsNullOrEmpty(attachment.Name) || attachment.Name.Length>1024)
+                if(attachment==null || String.IsNullOrEmpty(attachment.Name) || attachment.Name.Length>1024 ||
+                    attachment.Name.IndexOfAny(new[]{'\r','\n','\0'})>=0)
                     throw new InvalidDataException("Ungültiger Übergabeanhang.");
-                string file=Path.Combine(Path.GetDirectoryName(path),attachment.File);
-                if((File.GetAttributes(file)&FileAttributes.ReparsePoint)!=0)
-                    throw new InvalidDataException("Unzulässiger Übergabeanhang.");
-                long length=new FileInfo(file).Length;
-                total+=length;
-                if(length>(attachment.Eml?MailPolicy.MaxMessage:MailPolicy.MaxFile) || total>64L*1024*1024)
-                    throw new InvalidDataException("Die Anhänge überschreiten das Größenlimit.");
+                if(attachment.Unavailable!=null) {
+                    if(attachment.File!=null || attachment.Eml ||
+                        (attachment.Unavailable!="other" && attachment.Unavailable!="unavailable" && attachment.Unavailable!="limit" && attachment.Unavailable!="message"))
+                        throw new InvalidDataException("Ungültiger Anhangshinweis.");
+                    continue;
+                }
+                if(attachment.File==null || !Regex.IsMatch(attachment.File,@"^[0-9a-f]{32}\.bin$"))
+                    throw new InvalidDataException("Ungültiger Übergabeanhang.");
+                // Physical checks and the aggregate read budget belong to each attachment read.
+                // A missing file must not discard the entire manifest.
             }
             return job;
+        }
+        internal static byte[] ReadAttachment(string folder,InvoiceJobAttachment attachment,long remaining) {
+            CheckFolder(folder);
+            string path=Path.Combine(folder,attachment.File);
+            if((File.GetAttributes(path)&(FileAttributes.ReparsePoint|FileAttributes.Directory))!=0)
+                throw new InvalidDataException("Unzulässiger Übergabeanhang.");
+            long limit=Math.Min(remaining,attachment.Eml ? MailPolicy.MaxMessage : MailPolicy.MaxFile);
+            using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read)) {
+                if(file.Length>limit || limit<0) throw new InvalidDataException("Die Anhänge überschreiten das Größenlimit.");
+                byte[] bytes=new byte[(int)file.Length];
+                for(int offset=0;offset<bytes.Length;) {
+                    int count=file.Read(bytes,offset,bytes.Length-offset);
+                    if(count==0) throw new InvalidDataException("Der Übergabeanhang wurde während des Lesens verändert.");
+                    offset+=count;
+                }
+                if(file.ReadByte()!=-1) throw new InvalidDataException("Der Übergabeanhang wurde während des Lesens verändert.");
+                return bytes;
+            }
         }
         public static void Clean(string folder) {
             try {

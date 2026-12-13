@@ -182,6 +182,30 @@ internal static class ValidationReportTests {
             if(!threwPdfFail || File.Exists(origPath) || File.Exists(pdfPath))
                 throw new Exception("Failed PDF generation left an incomplete original file behind.");
 
+            // A second writer wins the final PDF filename during rendering.
+            bool raced=false;
+            try {
+                ValidationReportExport.SavePair(origPath,pdfPath,payload,p=>{
+                    File.WriteAllText(p,"rendered");
+                    File.WriteAllText(pdfPath,"other writer");
+                });
+            } catch(IOException) { raced=true; }
+            if(!raced || File.ReadAllText(pdfPath)!="other writer" || File.Exists(origPath) ||
+               Directory.GetDirectories(root).Length!=0)
+                throw new Exception("Concurrent report was lost or staging files remain.");
+            File.Delete(pdfPath);
+
+            bool standaloneRace=false;
+            try {
+                ValidationReportExport.SavePdfWithoutOverwrite(pdfPath,p=>{
+                    File.WriteAllText(p,"rendered");
+                    File.WriteAllText(pdfPath,"other writer");
+                });
+            } catch(IOException) { standaloneRace=true; }
+            if(!standaloneRace || File.ReadAllText(pdfPath)!="other writer" || Directory.GetDirectories(root).Length!=0)
+                throw new Exception("Standalone PDF replaced a concurrent file or left residue.");
+            File.Delete(pdfPath);
+
             // Empty (0-byte) PDF is rejected and cleaned up.
             bool threwEmptyPdf=false;
             try { ValidationReportExport.SavePair(origPath,pdfPath,payload,p=>File.WriteAllBytes(p,new byte[0])); }
@@ -226,12 +250,26 @@ internal static class ValidationReportTests {
         Expect(From(head+"<scenarioMatched/><assessment><accept/></assessment></report>",false),CheckStatus.Valid);
         Expect(From(head+"<scenarioMatched><validationStepResult><message code='BR-DE-15' level='error'>Käuferreferenz fehlt</message></validationStepResult></scenarioMatched><assessment><reject/></assessment></report>",false),CheckStatus.Invalid,"BR-DE-15");
         Expect(From(head+"<assessment><reject/></assessment></report>",false),CheckStatus.Technical);
+        byte[] accepted=Encoding.UTF8.GetBytes(head+"<scenarioMatched/><assessment><accept/></assessment></report>");
+        byte[] rejected=Encoding.UTF8.GetBytes(head+"<scenarioMatched/><assessment><reject/></assessment></report>");
+        Expect(InvoiceValidation.InterpretKositRun(0,accepted),CheckStatus.Valid);
+        Expect(InvoiceValidation.InterpretKositRun(1,rejected),CheckStatus.Invalid);
+        Expect(InvoiceValidation.InterpretKositRun(1,accepted),CheckStatus.Technical);
+        Expect(InvoiceValidation.InterpretKositRun(0,rejected),CheckStatus.Technical);
+        Expect(InvoiceValidation.InterpretKositRun(-1,accepted),CheckStatus.Technical);
+        Expect(InvoiceValidation.InterpretKositRun(2,rejected),CheckStatus.Technical);
+        Expect(From(head+"<scenarioMatched/><assessment><accept/><reject/></assessment></report>",false),CheckStatus.Technical);
+        Expect(From(head+"<scenarioMatched/><processingError/><assessment><reject/></assessment></report>",false),CheckStatus.Technical);
+        if(InvoiceValidation.InterpretKositRun(1,accepted).RawReports.Count!=0 ||
+           InvoiceValidation.InterpretKositRun(1,rejected).RawReports.Count!=1)
+            throw new Exception("Retain raw reports only for consistent completed validations.");
+        Console.WriteLine("KoSIT CLI status, malformed assessment and raw-report binding checks passed.");
         Expect(From("<validation><pdf/><xml/><summary status='valid'/></validation>",true),CheckStatus.Valid,"PDF/A-/Hybridcontainer");
         Expect(From("<validation><pdf/><xml/><summary status='invalid'/></validation>",true),CheckStatus.Invalid);
         Expect(From("<validation><xml/><summary status='valid'/></validation>",true),CheckStatus.Technical);
         try {From("<!DOCTYPE report><report/>",false);throw new Exception("Accepted a DTD");}
         catch(System.Xml.XmlException) {}
-        Expect(InvoiceValidation.Run(null,true,null),CheckStatus.NotChecked,"nicht freigegeben");
+        Expect(InvoiceValidation.Run(null,true,null,null),CheckStatus.NotChecked,"nicht freigegeben");
         var grouped=From(head+"<scenarioMatched><validationStepResult>"+
             "<message code='DE-TEST' level='error'>Synthetischer Fehler A</message>"+
             "<message code='DE-TEST' level='warning'>Synthetische Warnung</message>"+

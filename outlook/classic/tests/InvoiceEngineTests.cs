@@ -67,6 +67,57 @@ internal static class InvoiceEngineTests {
                 Reject(()=>InvoiceEngine.ReadInvoice(Bytes(xml),"fake.p7m",false));
                 Reject(()=>InvoiceEngine.ReadInvoice(valid.Take(valid.Length-8).ToArray(),"truncated.p7m",false));
             });
+            Test("invoice export proposal, duplicate names and separate PDF correspondence",delegate {
+                string sample="<Invoice xmlns='urn:oasis:names:specification:ubl:schema:xsd:Invoice-2' "+
+                    "xmlns:cbc='urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2' "+
+                    "xmlns:cac='urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2'>"+
+                    "<cbc:ID>TEST/001</cbc:ID><cbc:IssueDate>2026-07-14</cbc:IssueDate><cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>"+
+                    "<cac:AccountingSupplierParty><cac:Party><cac:PartyName><cbc:Name>Lieferant &amp; Sohn</cbc:Name></cac:PartyName></cac:Party></cac:AccountingSupplierParty>"+
+                    "<cac:LegalMonetaryTotal><cbc:TaxInclusiveAmount>12.50</cbc:TaxInclusiveAmount></cac:LegalMonetaryTotal></Invoice>";
+                Invoice item=InvoiceEngine.ReadInvoice(Bytes(sample),"dateiname.xml",false);
+                string expected="2026-07-14_Lieferant & Sohn_TEST_001.xml";
+                Check(InvoiceEngine.SuggestedOriginalName(item,0)==expected,"UBL date/number sanitized");
+                Check(InvoiceEngine.SuggestedOriginalName(new Invoice {Name="CON.pdf"},0)=="_CON.pdf","reserved-name and missing-data fallback");
+                Check(InvoiceEngine.SuggestedOriginalName(item,2)=="dateiname.xml","user-selected original-name option");
+                Invoice hybrid=new Invoice { Name="dateiname.pdf", Document=item.Document, OriginalPdf=new byte[]{1,2,3} };
+                Check(InvoiceEngine.SuggestedOriginalName(hybrid,0)==Path.ChangeExtension(expected,".pdf"),"hybrid naming retains PDF extension");
+                string folder=Path.Combine(Path.GetTempPath(),"viewer-name-"+Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(folder);
+                try {
+                    string occupied=Path.Combine(folder,expected);
+                    File.WriteAllText(occupied,"do not replace");
+                    string next=InvoiceEngine.AvailableOriginalName(item,0,folder);
+                    Check(next=="2026-07-14_Lieferant & Sohn_TEST_001 (2).xml","collision suffix");
+                    InvoiceEngine.SaveOriginal(item,Path.Combine(folder,next));
+                    Check(File.ReadAllBytes(Path.Combine(folder,next)).SequenceEqual(item.OriginalBytes),"original bytes");
+                    Check(File.ReadAllText(occupied)=="do not replace","pre-existing file preserved");
+                } finally {Directory.Delete(folder,true);}
+                string text="Lieferant: Lieferant & Sohn\nRechnungsnummer: TEST/001\nRechnungsdatum: 14.07.2026\nBruttobetrag: 12,50 EUR";
+                Check(InvoiceEngine.SuggestSeparateXml(text,new[]{item})==0,"four independent visible fields");
+                Check(InvoiceEngine.SuggestSeparateXml(text,new[]{item,item})==-1,"ambiguous candidate");
+                Check(InvoiceEngine.SuggestSeparateXml(text.Replace("12,50","12,51"),new[]{item})==-1,"amount difference");
+                Check(InvoiceEngine.SuggestSeparateXml(text.Replace("Lieferant & Sohn","Andere GmbH"),new[]{item})==-1,"same invoice number but different supplier");
+                Check(InvoiceEngine.SuggestSeparateXml(text+"\nRechnungsnummer: TEST/999",new[]{item})==-1,"contradictory visible field");
+                Check(InvoiceEngine.SuggestSeparateXml("",new[]{item})==-1,"scan without text");
+            });
+            Test("job overview preserves each row and binds identical-content hints",delegate {
+                Type preview=typeof(InvoiceEngine).Assembly.GetType("EInvoiceViewer.OutlookClassic.Preview",true);
+                string folder=JobProtocol.CreateFolder();
+                try {
+                    string full=Guid.NewGuid().ToString("N")+".bin";
+                    File.WriteAllBytes(Path.Combine(folder,full),Bytes(xml));
+                    var job=new InvoiceJob {AllowAnySender=true,CheckOnOpen=true};
+                    job.Attachments.Add(new InvoiceJobAttachment {Name="identisch.xml",File=full});
+                    job.Attachments.Add(new InvoiceJobAttachment {Name="zweiter Name.xml",File=full});
+                    job.Attachments.Add(new InvoiceJobAttachment {Name="AGB.docx",Unavailable="other"});
+                    object[] args2={JobProtocol.Write(folder,job),false,false};
+                    var rows=(IList<Invoice>)preview.GetMethod("ReadJob",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,args2);
+                    Check(rows.Count==3 && !ReferenceEquals(rows[0],rows[1]),"separate attachment rows");
+                    Check(rows[1].AttachmentNotice.Contains("Bytegleich mit Anhang 1"),"byte duplicate explicitly marked");
+                    Check(rows[2].Document==null && rows[2].OriginalBytes==null && rows[2].AttachmentKind=="Sonstiger Anhang","metadata-only row");
+                    Check(!(bool)args2[1] && (bool)args2[2],"no automatic validation in mixed message");
+                } finally {JobProtocol.Clean(folder);}
+            });
             Test("original XML and CMS bytes are exported without overwrite",delegate {
                 string folder=Path.Combine(Path.GetTempPath(), "invoice-original-test-"+Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(folder);

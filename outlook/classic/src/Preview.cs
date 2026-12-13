@@ -62,13 +62,17 @@ namespace EInvoiceViewer.OutlookClassic {
                     if(new FileInfo(input).Length>InvoiceEngine.MaxMessage) throw new InvalidDataException("Die Datei ist zu groß.");
                     byte[] bytes=File.ReadAllBytes(input);
                     invoices=input.EndsWith(".eml",StringComparison.OrdinalIgnoreCase) ?
-                        InvoiceEngine.ReadEml(bytes,true) : new List<Invoice>{InvoiceEngine.ReadInvoice(bytes,Path.GetFileName(input),false)};
+                        InvoiceEngine.ReadEml(bytes,true,false,true) : new List<Invoice>{ReadNamedInvoice(bytes,Path.GetFileName(input),false)};
                 }
                 if(invoices.Count==0) throw new InvalidDataException("Keine unterstützte Rechnung gefunden.");
                 string xsl=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"shared","assets","assofattura.xsl");
                 if(renderOnly) {
-                    File.WriteAllText(args[args.Length-1],InvoiceEngine.Render(invoices[0],xsl));
-                    return 0;
+                    foreach(var invoice in invoices) {
+                        if(invoice.Document==null) continue;
+                        File.WriteAllText(args[args.Length-1],InvoiceEngine.Render(invoice,xsl));
+                        return 0;
+                    }
+                    throw new InvalidDataException("Keine unterstützte Rechnung gefunden.");
                 }
                 Application.Run(new ViewerForm(invoices,xsl) {
                     OutlookStatusToken=statusToken, ValidateOnOpen=checkOnOpen, PromptForValidationSelection=promptForCheckSelection
@@ -83,31 +87,88 @@ namespace EInvoiceViewer.OutlookClassic {
                 return 1;
             }
         }
+        private static Invoice ReadNamedInvoice(byte[] bytes,string name,bool senderMatches) {
+            try {
+                Invoice invoice=InvoiceEngine.ReadInvoice(bytes,name,senderMatches);
+                invoice.AttachmentKind=invoice.OriginalPdf!=null ? "PDF mit eingebettetem CII-XML" :
+                    name.EndsWith(".p7m",StringComparison.OrdinalIgnoreCase) ? "CMS / P7M" :
+                    GermanInvoice.IsSupported(invoice.Document.DocumentElement) ? "Rechnungs-XML (UBL/CII)" : "Andere XML-Rechnung";
+                return invoice;
+            } catch(InvalidDataException error) when(name.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase) && error.Message==BoundedPdfWorker.NoXml) {
+                return new Invoice {Name=name,AttachmentKind="PDF ohne Rechnungs-XML",OriginalPdf=bytes,OriginalBytes=bytes,
+                    AttachmentNotice="Nicht formal als E-Rechnung prüfbar; PDF-Bildvorschau auf ausdrücklichen Klick."};
+            }
+        }
+        private static void MarkDuplicates(List<Invoice> invoices) {
+            var originals=new Dictionary<string,int>(StringComparer.Ordinal);
+            var xml=new Dictionary<string,List<int>>(StringComparer.Ordinal);
+            for(int i=0;i<invoices.Count;i++) {
+                Invoice item=invoices[i];
+                if(item.OriginalBytes==null) continue;
+                string hash=InvoiceEngine.Fingerprint(item.OriginalBytes);
+                int prior;
+                if(originals.TryGetValue(hash,out prior)) item.AttachmentNotice=String.Join(" ",new[]{item.AttachmentNotice,"Bytegleich mit Anhang "+(prior+1)+"."}).Trim();
+                else originals.Add(hash,i);
+                if(item.Document!=null && item.OriginalPdf==null && item.Name.EndsWith(".xml",StringComparison.OrdinalIgnoreCase)) {
+                    List<int> indices;
+                    if(!xml.TryGetValue(hash,out indices)) xml.Add(hash,indices=new List<int>());
+                    indices.Add(i);
+                }
+            }
+            for(int i=0;i<invoices.Count;i++) {
+                Invoice item=invoices[i];
+                List<int> indices;
+                if(item.EmbeddedXmlFingerprint!=null && xml.TryGetValue(item.EmbeddedXmlFingerprint,out indices) && indices.Count==1) {
+                    var note="Vorschlag: Eingebettetes XML von Anhang "+(i+1)+" ist bytegleich mit Anhang "+(indices[0]+1)+". PDF-Inhalt nicht abgeglichen.";
+                    item.AttachmentNotice=(item.AttachmentNotice+" "+note).Trim();
+                    invoices[indices[0]].AttachmentNotice=(invoices[indices[0]].AttachmentNotice+" "+note).Trim();
+                }
+            }
+        }
         private static IList<Invoice> ReadJob(string manifest,out bool checkOnOpen,out bool promptForCheckSelection) {
             List<Invoice> invoices=new List<Invoice>();
-            // Validate the entire request before reading or cleaning its files.
             InvoiceJob job=JobProtocol.Read(manifest);
             string folder=Path.GetDirectoryName(Path.GetFullPath(manifest));
-            int failures=0;
-            string reason=null;
+            long remaining=64L*1024*1024;
             try {
                 foreach(InvoiceJobAttachment attachment in job.Attachments) {
+                    if(invoices.Count>=200) break;
+                    if(attachment.Unavailable!=null) {
+                        string kind=attachment.Unavailable=="other" ? "Sonstiger Anhang" :
+                            attachment.Unavailable=="message" ? "Eingebettete Nachricht ohne erkennbare Rechnung" : "Nicht klassifizierbarer Anhang";
+                        invoices.Add(new Invoice {Name=attachment.Name,AttachmentKind=kind,
+                            AttachmentNotice=attachment.Unavailable=="limit" ? "Größenlimit überschritten." : "Der Anhang bleibt in Outlook verfügbar."});
+                        continue;
+                    }
                     try {
-                        byte[] bytes=File.ReadAllBytes(Path.Combine(folder,attachment.File));
-                        if(attachment.Eml) invoices.AddRange(InvoiceEngine.ReadEml(bytes,job.AllowAnySender,attachment.SenderMatches||attachment.ContainerSenderMatches));
-                        else if(MailPolicy.IsInvoiceName(attachment.Name) && (job.AllowAnySender || attachment.SenderMatches || attachment.ContainerSenderMatches)) {
-                            Invoice invoice=InvoiceEngine.ReadInvoice(bytes,attachment.Name,attachment.SenderMatches);
+                        byte[] bytes=JobProtocol.ReadAttachment(folder,attachment,remaining);
+                        remaining-=bytes.Length;
+                        if(attachment.Eml) {
+                            var parts=InvoiceEngine.ReadEml(bytes,job.AllowAnySender,attachment.SenderMatches||attachment.ContainerSenderMatches,true);
+                            if(parts.Count==0) invoices.Add(new Invoice {Name=attachment.Name,AttachmentKind="Nachricht ohne erkennbare Rechnung"});
+                            else foreach(var part in parts) {
+                                if(invoices.Count>=200) break;
+                                if(part.Document!=null) part.AttachmentKind=part.OriginalPdf!=null ? "PDF mit eingebettetem CII-XML" :
+                                    part.Name.EndsWith(".p7m",StringComparison.OrdinalIgnoreCase) ? "CMS / P7M" :
+                                    GermanInvoice.IsSupported(part.Document.DocumentElement) ? "Rechnungs-XML (UBL/CII)" : "Andere XML-Rechnung";
+                                invoices.Add(part);
+                            }
+                        } else if(MailPolicy.IsInvoiceName(attachment.Name) && (job.AllowAnySender || attachment.SenderMatches || attachment.ContainerSenderMatches)) {
+                            Invoice invoice=ReadNamedInvoice(bytes,attachment.Name,attachment.SenderMatches);
                             invoice.ContainerSenderMatches=attachment.ContainerSenderMatches && !invoice.SenderMatches;
                             invoices.Add(invoice);
                         }
-                    } catch(Exception error) {failures++; if(error is InvalidDataException) reason=error.Message; Diagnostics.Write("preview attachment failed",error);}
+                    } catch(Exception error) {
+                        invoices.Add(new Invoice {Name=attachment.Name,AttachmentKind="Nicht klassifizierbarer Anhang",
+                            AttachmentNotice="Der Anhang konnte nicht sicher gelesen oder als Rechnung erkannt werden."});
+                        Diagnostics.Write("preview attachment failed",error);
+                    }
                 }
             } finally {JobProtocol.Clean(folder);}
-            checkOnOpen=job.CanCheckImmediately(invoices.Count);
+            MarkDuplicates(invoices);
+            checkOnOpen=job.CanCheckImmediately(invoices.Count) && invoices[0].Document!=null;
             promptForCheckSelection=job.CheckOnOpen && !checkOnOpen;
-            if(failures>0 && invoices.Count==0) throw new InvalidDataException(reason ?? "Kein lesbarer Rechnungsanhang.");
             return invoices;
         }
-
     }
 }

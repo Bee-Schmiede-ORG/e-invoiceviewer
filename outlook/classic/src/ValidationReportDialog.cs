@@ -43,22 +43,32 @@ namespace EInvoiceViewer.OutlookClassic {
             string export="Validierungsbericht\r\n\r\n"+printBody;
             string displayDetails=report.Details+(String.IsNullOrEmpty(report.NextStep)?"":"\r\n\r\nNächster Schritt: "+report.NextStep);
 
+            Rectangle screen=owner==null ? Screen.FromPoint(Cursor.Position).WorkingArea : Screen.FromControl(owner).WorkingArea;
             using(var titleFont=new Font(SystemFonts.MessageBoxFont.FontFamily,15,FontStyle.Bold))
             using(var statusFont=new Font(SystemFonts.MessageBoxFont,FontStyle.Bold))
             using(var dialog=new Form {
-                Text="Validierungsbericht",ClientSize=new Size(900,780),MinimumSize=new Size(740,620),
+                Text="Validierungsbericht",
+                ClientSize=new Size(Math.Min(900,screen.Width-24),Math.Min(780,screen.Height-54)),
+                MinimumSize=new Size(470,350),
                 StartPosition=FormStartPosition.CenterParent,MinimizeBox=false,ShowInTaskbar=false,
-                AutoScaleMode=AutoScaleMode.Font,Font=SystemFonts.MessageBoxFont
+                AutoScaleMode=AutoScaleMode.Dpi,Font=SystemFonts.MessageBoxFont
             }) {
+                WindowBranding.Apply(dialog);
                 bool hasFindings=report.Findings.Count>0;
-                const int rows=10;
-                var layout=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=1,RowCount=rows,Padding=new Padding(14)};
+                const int rows=9;
+                var body=new Panel {AccessibleName="Prüfbericht",Dock=DockStyle.Fill,AutoScroll=true,TabStop=true};
+                var layout=new TableLayoutPanel {
+                    Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,
+                    ColumnCount=1,RowCount=rows,Padding=new Padding(14)
+                };
+                layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
                 for(int row=0;row<rows;row++)
-                    layout.RowStyles.Add(new RowStyle(row==7 ? SizeType.Percent : SizeType.AutoSize,row==7 ? 100 : 0));
-                dialog.Controls.Add(layout);
+                    layout.RowStyles.Add(new RowStyle(row==7 ? SizeType.Absolute : SizeType.AutoSize,row==7 ? 240 : 0));
+                body.Controls.Add(layout);
+                dialog.Controls.Add(body);
                 var title=Heading("Validierungsbericht",titleFont);
                 title.Padding=new Padding(12,9,12,9);
-                title.BackColor=SystemInformation.HighContrast ? SystemColors.Highlight : Color.FromArgb(21,62,103);
+                title.BackColor=SystemInformation.HighContrast ? SystemColors.Highlight : WindowBranding.Dark;
                 title.ForeColor=SystemInformation.HighContrast ? SystemColors.HighlightText : Color.White;
                 layout.Controls.Add(title,0,0);
                 var status=Heading(report.SummaryWithCounts,statusFont);
@@ -66,7 +76,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 if(!SystemInformation.HighContrast) {
                     status.BackColor=report.Status==CheckStatus.Valid ? Color.FromArgb(225,243,231) :
                         (report.Status==CheckStatus.Invalid ? Color.FromArgb(252,232,230) : Color.FromArgb(245,239,222));
-                    status.ForeColor=Color.FromArgb(26,32,40);
+                    status.ForeColor=WindowBranding.Ink;
                 }
                 layout.Controls.Add(status,0,1);
 
@@ -116,9 +126,19 @@ namespace EInvoiceViewer.OutlookClassic {
                         ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill
                     },0,7);
                 }
-                layout.Controls.Add(Heading(CheckReport.Notice,SystemFonts.MessageBoxFont),0,8);
+                var notice=Heading(CheckReport.Notice,SystemFonts.MessageBoxFont);
+                layout.Controls.Add(notice,0,8);
+                layout.SizeChanged+=delegate {
+                    int width=Math.Max(120,layout.ClientSize.Width-layout.Padding.Horizontal-12);
+                    notice.MaximumSize=new Size(width,0);
+                    status.MaximumSize=new Size(width,0);
+                };
 
-                var buttons=new FlowLayoutPanel {AutoSize=true,Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,WrapContents=true};
+                var buttons=new FlowLayoutPanel {
+                    AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Dock=DockStyle.Bottom,
+                    Padding=new Padding(8,4,8,4),FlowDirection=FlowDirection.RightToLeft,
+                    WrapContents=true,BackColor=WindowBranding.Surface
+                };
                 var close=new Button {Text="Schließen",AutoSize=true,DialogResult=DialogResult.Cancel};
                 var save=new Button {Text="Prüfbericht speichern …",AutoSize=true};
                 var savePdf=new Button {Text="Als PDF speichern …",AutoSize=true};
@@ -132,6 +152,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 save.Click+=delegate {Save(dialog,export,false);};
                 xml.Click+=delegate {SaveRawReports(dialog,report.RawReports);};
                 csv.Click+=delegate {Save(dialog,ValidationCsv.Write(report,metadata),true);};
+                foreach(var button in new[]{close,saveBundle,save,savePdf,pdf,xml,csv}) WindowBranding.StyleButton(button,button==close);
                 buttons.Controls.Add(close);
                 buttons.Controls.Add(saveBundle);
                 buttons.Controls.Add(save);
@@ -139,8 +160,12 @@ namespace EInvoiceViewer.OutlookClassic {
                 buttons.Controls.Add(pdf);
                 buttons.Controls.Add(xml);
                 buttons.Controls.Add(csv);
-                layout.Controls.Add(buttons,0,9);
+                dialog.Controls.Add(buttons);
                 dialog.CancelButton=close;
+                dialog.Shown+=delegate {
+                    close.Focus();
+                    body.AutoScrollPosition=Point.Empty;
+                };
                 dialog.ShowDialog(owner);
             }
         }
@@ -169,8 +194,8 @@ namespace EInvoiceViewer.OutlookClassic {
         private static Label Section(string text,Font font) {
             var label=Heading(text,font);
             label.Padding=new Padding(8,4,8,4);
-            label.BackColor=SystemInformation.HighContrast ? SystemColors.Highlight : Color.FromArgb(34,90,138);
-            label.ForeColor=SystemInformation.HighContrast ? SystemColors.HighlightText : Color.White;
+            label.BackColor=WindowBranding.AccentSoft;
+            label.ForeColor=SystemInformation.HighContrast ? SystemColors.HighlightText : WindowBranding.Ink;
             return label;
         }
 
@@ -178,7 +203,7 @@ namespace EInvoiceViewer.OutlookClassic {
             var left=new Label {Text=name,AutoSize=true,Dock=DockStyle.Fill,UseMnemonic=false,Margin=Padding.Empty,Padding=new Padding(8,3,14,3)};
             var right=new Label {Text=value,AutoEllipsis=true,Dock=DockStyle.Fill,UseMnemonic=false,Margin=Padding.Empty,Padding=new Padding(8,3,4,3)};
             if(!SystemInformation.HighContrast) {
-                var shade=row%2==0?Color.FromArgb(237,242,248):SystemColors.Window;
+                var shade=row%2==0?WindowBranding.Surface:SystemColors.Window;
                 left.BackColor=right.BackColor=shade;left.ForeColor=right.ForeColor=SystemColors.WindowText;
             }
             panel.Controls.Add(left,0,row);panel.Controls.Add(right,1,row);
@@ -191,10 +216,12 @@ namespace EInvoiceViewer.OutlookClassic {
                 AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,
                 BackgroundColor=SystemColors.Window,AutoGenerateColumns=false
             };
+            WindowBranding.StyleGrid(grid);
             grid.Columns.Add(new DataGridViewTextBoxColumn {HeaderText="Prüfbereich",FillWeight=34,SortMode=DataGridViewColumnSortMode.NotSortable});
             grid.Columns.Add(new DataGridViewTextBoxColumn {HeaderText="Status",FillWeight=33,SortMode=DataGridViewColumnSortMode.NotSortable});
             foreach(var header in new[]{"Fehler","Warnungen","Hinweise"})
-                grid.Columns.Add(new DataGridViewTextBoxColumn {HeaderText=header,FillWeight=11,SortMode=DataGridViewColumnSortMode.NotSortable,
+                grid.Columns.Add(new DataGridViewTextBoxColumn {HeaderText=header,FillWeight=11,
+                    MinimumWidth=header=="Warnungen"?72:55,SortMode=DataGridViewColumnSortMode.NotSortable,
                     DefaultCellStyle=new DataGridViewCellStyle {Alignment=DataGridViewContentAlignment.MiddleCenter}});
             foreach(var area in areas) {
                 var row=grid.Rows[grid.Rows.Add(area.Name,area.StatusText,area.Errors,area.Warnings,area.Hints)];
@@ -223,6 +250,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,BackgroundColor=SystemColors.Window,
                 AutoGenerateColumns=false
             };
+            WindowBranding.StyleGrid(grid);
             grid.Columns.Add(new DataGridViewTextBoxColumn {HeaderText="Schweregrad",FillWeight=12,SortMode=DataGridViewColumnSortMode.NotSortable});
             grid.Columns.Add(new DataGridViewTextBoxColumn {HeaderText="Prüfbereich",FillWeight=22,SortMode=DataGridViewColumnSortMode.NotSortable});
             grid.Columns.Add(new DataGridViewTextBoxColumn {HeaderText="Regel-ID",FillWeight=14,SortMode=DataGridViewColumnSortMode.NotSortable});

@@ -1,7 +1,12 @@
-Unicode true
+﻿Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "x64.nsh"
+!ifdef NSIS_WIN32_MAKENSIS
+  !define SEP "\"
+!else
+  !define SEP "/"
+!endif
 !ifndef PAYLOAD
   !error "PAYLOAD must point to the unpacked viewer distribution"
 !endif
@@ -26,6 +31,12 @@ VIAddVersionKey /LANG=1031 "FileDescription" "Kostenloser E-Rechnungsviewer für
 VIAddVersionKey /LANG=1031 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=1031 "LegalCopyright" "Offene Software; Lizenzen im installierten Paket"
 
+!define MUI_ICON "${__FILEDIR__}${SEP}..${SEP}artwork${SEP}invoice.ico"
+!define MUI_UNICON "${__FILEDIR__}${SEP}..${SEP}artwork${SEP}invoice.ico"
+!define MUI_WELCOMEPAGE_TITLE "BEE-SCHMIEDE E-Rechnung"
+!define MUI_WELCOMEPAGE_TEXT "Rechnungen lokal anzeigen und manuell prüfen.$\r$\n$\r$\nDieses Offline-Setup richtet den Viewer für Outlook Classic ein. Bitte schließen Sie Outlook vor der Installation."
+!define MUI_FINISHPAGE_TITLE "Einrichtung abgeschlossen"
+!define MUI_FINISHPAGE_TEXT "Öffnen Sie Outlook Classic und wählen Sie in einer E-Mail den Reiter E-Rechnungen. Im Startmenü finden Sie die BEE-SCHMIEDE Outlook-Einrichtung."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
@@ -44,19 +55,16 @@ Section "Outlook-Viewer (Pflicht)" SecViewer
   SetRegView 32
   InitPluginsDir
   SetOutPath "$PLUGINSDIR"
-  File "EnsureDependencies.ps1"
-  DetailPrint "Prüfe Windows-Voraussetzungen (.NET 4.8 und WebView2)..."
-  ClearErrors
-  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\EnsureDependencies.ps1" -Mode runtime'
-  Pop $0
-  ${If} ${Errors}
-  ${OrIf} $0 != 0
-    MessageBox MB_ICONSTOP "Erforderliche Windows-Komponenten (.NET Framework 4.8 oder WebView2 Runtime) fehlen auf diesem System. Das Offline-Setup lädt keine Systemkomponenten aus dem Internet nach." /SD IDOK
+  DetailPrint "Prüfe Windows-Voraussetzungen (.NET Framework 4.8 und WebView2)..."
+  ReadRegDWORD $0 HKLM "SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" "Release"
+  ${If} $0 < 528040
+    MessageBox MB_ICONSTOP "Microsoft .NET Framework 4.8 fehlt. Das Offline-Setup lädt keine Systemkomponenten nach." /SD IDOK
     SetErrorLevel 1
     Abort
   ${EndIf}
+  ; WebView2 is checked using its documented loader by OutlookSetup.exe before registering.
 
-  File /oname=OutlookProbe.exe "${PAYLOAD}/x86/OutlookSetup.exe"
+  File /oname=OutlookProbe.exe "${PAYLOAD}${SEP}x86${SEP}OutlookSetup.exe"
   ClearErrors
   ExecWait '"$PLUGINSDIR\OutlookProbe.exe" --probe "$PLUGINSDIR\classic.txt"' $0
   ${If} ${Errors}
@@ -64,11 +72,11 @@ Section "Outlook-Viewer (Pflicht)" SecViewer
   ${EndIf}
   ${If} $0 == 32
     SetOutPath "$PLUGINSDIR\x86"
-    File /r "${PAYLOAD}/x86/*"
+    File /r "${PAYLOAD}${SEP}x86${SEP}*"
     StrCpy $NativeSetup "$PLUGINSDIR\x86\OutlookSetup.exe"
   ${ElseIf} $0 == 64
     SetOutPath "$PLUGINSDIR\x64"
-    File /r "${PAYLOAD}/x64/*"
+    File /r "${PAYLOAD}${SEP}x64${SEP}*"
     StrCpy $NativeSetup "$PLUGINSDIR\x64\OutlookSetup.exe"
   ${Else}
     MessageBox MB_ICONSTOP "Kein eindeutig unterstütztes Outlook Classic gefunden. Neues Outlook und ARM64-Outlook werden nicht unterstützt." /SD IDOK
@@ -107,12 +115,11 @@ SectionEnd
 
 Section "Lokale Rechnungsprüfung (Private Java-21-JRE, KoSIT, veraPDF, ZUGFeRD)" SecValidation
   DetailPrint "Installiere private Java-21-Laufzeit, KoSIT, veraPDF und Regelwerke (offline)..."
-  SetOutPath "$LOCALAPPDATA\BeeSchmiede\EInvoiceViewer\Validation"
-  File /r "${PAYLOAD}/Validation/*"
+  SetOutPath "$LOCALAPPDATA\BeeSchmiede\EInvoiceViewer\Validation-${VERSION}"
+  File /r "${PAYLOAD}${SEP}Validation${SEP}*"
   DetailPrint "Verifiziere Offline-Prüfwerkzeuge..."
   ClearErrors
-  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\EnsureDependencies.ps1" -Mode validation'
-  Pop $0
+  ExecWait '"$NativeSetup" --verify-validation' $0
   ${If} ${Errors}
   ${OrIf} $0 != 0
     MessageBox MB_ICONEXCLAMATION "Die optionalen Prüfwerkzeuge (Private JRE 21 / KoSIT / veraPDF) konnten nicht vollständig verifiziert werden. Der Rechnungsviewer funktioniert trotzdem normal." /SD IDOK

@@ -82,42 +82,52 @@ namespace EInvoiceViewer.OutlookClassic {
             }
         }
         internal static async Task<string> DownloadVerifiedSetupAsync(ReleaseItem release,CancellationToken token=default(CancellationToken)) {
-            if(release==null || release.Version==null || String.IsNullOrWhiteSpace(release.Tag))
-                throw new ArgumentException("Ungültige Release-Angaben.");
-            string exeName="viewer-"+release.Version+"-setup.exe";
-            string shaName=exeName+".sha256";
-            string exeUrl=FindAssetUrl(release,exeName) ?? ("https://github.com/"+ProductInfo.Repository+"/releases/download/"+release.Tag+"/"+exeName);
-            string shaUrl=FindAssetUrl(release,shaName) ?? ("https://github.com/"+ProductInfo.Repository+"/releases/download/"+release.Tag+"/"+shaName);
-            if(!exeUrl.StartsWith("https://github.com/",StringComparison.OrdinalIgnoreCase) ||
-               !shaUrl.StartsWith("https://github.com/",StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Unerwartete Download-Quelle für das Update.");
-
+            string exeName="viewer-"+(release==null ? null : release.Version)+"-setup.exe";
+            var exeUrl=AssetUri(release,false);
+            var shaUrl=AssetUri(release,true);
             string folder=Path.Combine(Path.GetTempPath(),"BeeSchmiedeUpdate-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
             string exePath=Path.Combine(folder,exeName);
-            using(var handler=new HttpClientHandler {AllowAutoRedirect=true,UseCookies=false})
-            using(var http=new HttpClient(handler)) {
-                http.Timeout=TimeSpan.FromMinutes(3);
-                http.DefaultRequestHeaders.UserAgent.ParseAdd("BeeSchmiede-EInvoiceViewer/"+ProductInfo.Version);
-                string shaText=await DownloadTextAsync(http,shaUrl,4096,token).ConfigureAwait(false);
-                string expected=ExtractSha256(shaText);
-                if(expected==null) throw new IOException("Die SHA-256-Prüfsumme des Updates fehlt oder ist ungültig.");
-                await DownloadFileAsync(http,exeUrl,exePath,100*1024*1024,token).ConfigureAwait(false);
-                string actual=ComputeSha256(exePath);
-                if(!String.Equals(actual,expected,StringComparison.OrdinalIgnoreCase)) {
-                    try {File.Delete(exePath);} catch {}
-                    throw new IOException("Die SHA-256-Prüfsumme des heruntergeladenen Updates stimmt nicht überein.");
+            try {
+                using(var http=new HttpClient(new HttpClientHandler {AllowAutoRedirect=false,UseCookies=false}))
+                using(var cancel=CancellationTokenSource.CreateLinkedTokenSource(token)) {
+                    cancel.CancelAfter(TimeSpan.FromMinutes(3));
+                    http.DefaultRequestHeaders.UserAgent.ParseAdd("BeeSchmiede-EInvoiceViewer/"+ProductInfo.Version);
+                    string shaText=await DownloadTextAsync(http,shaUrl,4096,cancel.Token).ConfigureAwait(false);
+                    string expected=ExtractSha256(shaText);
+                    if(expected==null) throw new IOException("Die SHA-256-Prüfsumme des Updates fehlt oder ist ungültig.");
+                    await DownloadFileAsync(http,exeUrl,exePath,100*1024*1024,cancel.Token).ConfigureAwait(false);
+                    if(!String.Equals(ComputeSha256(exePath),expected,StringComparison.OrdinalIgnoreCase))
+                        throw new IOException("Die SHA-256-Prüfsumme des heruntergeladenen Updates stimmt nicht überein.");
+                }
+                return exePath;
+            } catch {
+                try { File.Delete(exePath); Directory.Delete(folder); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+                throw;
+            }
+        }
+        internal static Uri AssetUri(ReleaseItem release,bool checksum) {
+            if(release==null || release.Version==null || release.Tag==null || !TagPattern.IsMatch(release.Tag) ||
+               release.Tag!="viewer-v"+release.Version || release.Draft || release.Prerelease || String.IsNullOrWhiteSpace(release.Published))
+                throw new ArgumentException("Ungültige Release-Angaben.");
+            return new Uri("https://github.com/"+ProductInfo.Repository+"/releases/download/"+release.Tag+
+                "/viewer-"+release.Version+"-setup.exe"+(checksum ? ".sha256" : ""));
+        }
+        internal static async Task<HttpResponseMessage> GetAssetAsync(HttpClient client,Uri url,CancellationToken token) {
+            for(int hop=0;hop<=3;hop++) {
+                var response=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false);
+                var code=(int)response.StatusCode;
+                if(code!=301 && code!=302 && code!=303 && code!=307 && code!=308) return response;
+                using(response) {
+                    var redirect=response.Headers.Location;
+                    if(hop==3 || redirect==null || !redirect.IsAbsoluteUri || redirect.Scheme!=Uri.UriSchemeHttps ||
+                        !redirect.IsDefaultPort || redirect.UserInfo.Length!=0 || redirect.Fragment.Length!=0 ||
+                        (redirect.Host!="release-assets.githubusercontent.com" && redirect.Host!="objects.githubusercontent.com"))
+                        throw new IOException("Nicht zugelassene Weiterleitung beim Update-Download.");
+                    url=redirect;
                 }
             }
-            return exePath;
-        }
-        private static string FindAssetUrl(ReleaseItem release,string fileName) {
-            if(release.Assets==null) return null;
-            foreach(ReleaseAsset a in release.Assets) {
-                if(a!=null && String.Equals(a.Name,fileName,StringComparison.OrdinalIgnoreCase) && !String.IsNullOrWhiteSpace(a.DownloadUrl))
-                    return a.DownloadUrl;
-            }
-            return null;
+            throw new IOException("Zu viele Weiterleitungen beim Update-Download.");
         }
         private static string ExtractSha256(string content) {
             if(String.IsNullOrWhiteSpace(content)) return null;
@@ -130,8 +140,8 @@ namespace EInvoiceViewer.OutlookClassic {
                 return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant();
             }
         }
-        private static async Task<string> DownloadTextAsync(HttpClient http,string url,int maxBytes,CancellationToken token) {
-            using(var response=await http.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false)) {
+        private static async Task<string> DownloadTextAsync(HttpClient http,Uri url,int maxBytes,CancellationToken token) {
+            using(var response=await GetAssetAsync(http,url,token).ConfigureAwait(false)) {
                 if(!response.IsSuccessStatusCode) throw new IOException("Update-Prüfsumme konnte nicht geladen werden (HTTP "+(int)response.StatusCode+").");
                 using(var source=await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
                 using(var data=new MemoryStream()) {
@@ -145,11 +155,11 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
             }
         }
-        private static async Task DownloadFileAsync(HttpClient http,string url,string destination,long maxBytes,CancellationToken token) {
-            using(var response=await http.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false)) {
+        private static async Task DownloadFileAsync(HttpClient http,Uri url,string destination,long maxBytes,CancellationToken token) {
+            using(var response=await GetAssetAsync(http,url,token).ConfigureAwait(false)) {
                 if(!response.IsSuccessStatusCode) throw new IOException("Update-Setup konnte nicht geladen werden (HTTP "+(int)response.StatusCode+").");
                 using(var source=await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
-                using(var target=File.Create(destination)) {
+                using(var target=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
                     byte[] buf=new byte[32768];
                     long total=0;
                     int n;

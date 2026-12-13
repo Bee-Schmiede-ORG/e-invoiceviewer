@@ -3,6 +3,9 @@ using System.Diagnostics;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Security.Principal;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -30,12 +33,13 @@ namespace EInvoiceViewer.OutlookClassic {
                             if(args.Length==2) File.WriteAllText(args[1],detected.ToString(),System.Text.Encoding.ASCII);
                             return detected.Machine==0x8664 ? 64 : 32;
                         case "--install": Change("install",false);return 0;
-                        case "--remove-all": RemoveAll();return 0;
+                        case "--remove-all": WithSetupLock(RemoveAll);return 0;
+                        case "--verify-validation": return VerifyValidation() ? 0 : 1;
                         default: return 1;
                     }
                 } catch(Exception error) {
                     Diagnostics.Write("installer command failed",error);
-                    if(args[0]!="--probe") MessageBox.Show(error.Message,"Outlook-Einrichtung",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                    if(args[0]!="--probe" && args[0]!="--verify-validation") MessageBox.Show(error.Message,"Outlook-Einrichtung",MessageBoxButtons.OK,MessageBoxIcon.Error);
                     return 1;
                 }
             }
@@ -162,6 +166,17 @@ namespace EInvoiceViewer.OutlookClassic {
                 if(net==null || Convert.ToInt32(net.GetValue("Release",0))<528040)
                     throw new InvalidOperationException(".NET Framework 4.8 oder höher ist erforderlich.");
             }
+            const string runtimeKey=@"Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+            bool evergreen=false;
+            foreach(var hive in new[]{RegistryHive.CurrentUser,RegistryHive.LocalMachine})
+            foreach(var view in Views())
+                using(var root=RegistryKey.OpenBaseKey(hive,view))
+                using(var edge=root.OpenSubKey(runtimeKey)) {
+                    Version version;
+                    if(edge!=null && Version.TryParse(Convert.ToString(edge.GetValue("pv")),out version) &&
+                       version>new Version(0,0,0,0)) evergreen=true;
+                }
+            if(!evergreen) throw new InvalidOperationException("Microsoft Edge WebView2 Runtime fehlt. Das Offline-Setup lädt sie nicht nach.");
             try {
                 var api=Assembly.LoadFrom(Path.Combine(source,"Microsoft.Web.WebView2.Core.dll"))
                     .GetType("Microsoft.Web.WebView2.Core.CoreWebView2Environment",true)
@@ -234,7 +249,39 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
             }
         }
+        private static bool VerifyValidation() {
+            string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BeeSchmiede","EInvoiceViewer",ProductInfo.ValidationFolderName);
+            var expected=new Dictionary<string,string> {
+                {"validator-1.6.3-standalone.jar","799e64befca97d4080e03608c80b85dd5a5ecc5f4ae4f35d1116ec2855b9a7c9"},
+                {"cli-1.30.4.jar","61f833f6766ca277784fe70b2048161b2ca65ee0de2f3ba092b822ba883c63ac"},
+                {@"XRechnung\scenarios.xml","3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0"},
+                {@"Factur-X\ZUGFeRD_2.5.2_DE.zip","4d35c28b486de495b9db58581b1e5b5e38eeaf83b409e813bd8fe1ace7f7d72e"}
+            };
+            using(var sha=SHA256.Create())
+            foreach(var part in expected)
+                using(var file=File.OpenRead(Path.Combine(root,part.Key)))
+                    if(!String.Equals(BitConverter.ToString(sha.ComputeHash(file)).Replace("-",""),part.Value,StringComparison.OrdinalIgnoreCase))
+                        return false;
+            string java=Path.Combine(root,@"jre-21\bin\java.exe");
+            string release=Path.Combine(root,@"jre-21\release");
+            return File.Exists(java) && File.Exists(release) && new FileInfo(release).Length<8192 &&
+                File.ReadAllText(release).Contains("JAVA_VERSION=\"21.");
+        }
+        private static void WithSetupLock(Action action) {
+            string name;
+            using(var identity=WindowsIdentity.GetCurrent()) name=@"Global\BeeSchmiede-Viewer-Setup-"+identity.User.Value;
+            using(var mutex=new Mutex(false,name)) {
+                bool acquired;
+                try { acquired=mutex.WaitOne(0); }
+                catch(AbandonedMutexException) { acquired=true; }
+                if(!acquired) throw new InvalidOperationException("Eine andere Viewer-Einrichtung läuft bereits.");
+                try { action(); } finally { mutex.ReleaseMutex(); }
+            }
+        }
         private static void Change(string mode,bool notify=true) {
+            WithSetupLock(()=>ChangeLocked(mode,notify));
+        }
+        private static void ChangeLocked(string mode,bool notify) {
             if(Process.GetProcessesByName("OUTLOOK").Length>0) throw new InvalidOperationException("Bitte Outlook zuerst vollständig schließen.");
             using(var root=RegistryKey.OpenBaseKey(RegistryHive.CurrentUser,View))
             using(var state=root.CreateSubKey(ProductInfo.Settings+@"\Installation"+(Environment.Is64BitProcess?"64":"32"))) {

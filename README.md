@@ -9,7 +9,13 @@ Rechnungen direkt aus Outlook anzeigen, vergleichen, formal prüfen und unverän
 
 ---
 
-## Überblick & Funktionen (Version 1.4.0)
+## Abnahmekandidat 1.5.0
+
+1.4.0 bleibt das veröffentlichte Release. Für 1.5.0 sind Bedienung, Dateinamen und Anhangsauswahl überarbeitet; Rechnungen werden weiterhin ausschließlich nach ausdrücklicher Nutzeraktion verarbeitet. Originale können einzeln bytegleich an einen ausdrücklich gewählten lokalen Ordner übergeben werden. Belegschmiede bleibt eigenständig.
+
+Das Outlook-Menüband bleibt der unterstützte Weg zum Prüfstatus. Eine Erweiterung für den Lesebereich gehört nicht zum Kandidaten. Details und noch ausstehende native Abnahmen: [Abnahme 1.5.0](docs/VIEWER-150-ABNAHME.md).
+
+## Überblick & Funktionen (veröffentlicht: 1.4.0)
 
 - **Unterstützte Formate:**
   - **XRechnung** (UBL und CII)

@@ -65,35 +65,49 @@ namespace EInvoiceViewer.OutlookClassic {
             if(File.Exists(originalPath) || File.Exists(reportPath))
                 throw new IOException("Mindestens eine Zieldatei existiert bereits.");
 
-            bool originalWritten=false;
+            string folder=Path.GetDirectoryName(Path.GetFullPath(originalPath));
+            if(!String.Equals(folder,Path.GetDirectoryName(Path.GetFullPath(reportPath)),StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Original und Bericht benötigen denselben Zielordner.");
+            string stage=CreateStage(folder);
+            string stagedOriginal=Path.Combine(stage,"original");
+            string stagedReport=Path.Combine(stage,"bericht.pdf");
             try {
-                using(var stream=new FileStream(originalPath,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                using(var stream=new FileStream(stagedOriginal,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                     stream.Write(originalBytes,0,originalBytes.Length);
-                originalWritten=true;
-
-                writeReportPdf(reportPath);
-
-                var origInfo=new FileInfo(originalPath);
-                var pdfInfo=new FileInfo(reportPath);
-                if(!origInfo.Exists || origInfo.Length!=originalBytes.Length)
-                    throw new IOException("Die Originaldatei wurde nicht vollständig geschrieben.");
-                if(!pdfInfo.Exists || pdfInfo.Length==0)
+                writeReportPdf(stagedReport);
+                if(!File.Exists(stagedReport) || new FileInfo(stagedReport).Length==0)
                     throw new IOException("Der PDF-Prüfbericht wurde nicht vollständig geschrieben.");
-            } catch(Exception ex) {
-                var cleanupErrors=new List<string>();
-                if(originalWritten) TryDelete(originalPath,cleanupErrors);
-                TryDelete(reportPath,cleanupErrors);
-                if(cleanupErrors.Count>0)
-                    throw new IOException(ex.Message+" Aufräumen unvollständiger Dateien fehlgeschlagen: "+String.Join("; ",cleanupErrors.ToArray()),ex);
-                throw;
+                // Never delete a published name on failure: another writer may own it.
+                File.Move(stagedReport,reportPath);
+                try { File.Move(stagedOriginal,originalPath); }
+                catch(IOException error) {
+                    throw new IOException("Prüfbericht gespeichert; Original konnte nicht gespeichert werden. Vorhandene Dateien wurden nicht überschrieben.",error);
+                }
+            } finally {
+                try { File.Delete(stagedReport); File.Delete(stagedOriginal); Directory.Delete(stage); }
+                catch(IOException) {} catch(UnauthorizedAccessException) {}
             }
         }
 
-        private static void TryDelete(string path,List<string> errors) {
+        private static string CreateStage(string folder) {
+            string stage=Path.Combine(folder,".bs-"+Guid.NewGuid().ToString("N").Substring(0,12));
+            Directory.CreateDirectory(stage);
+            if((File.GetAttributes(stage)&FileAttributes.ReparsePoint)!=0)
+                throw new IOException("Der Zwischenordner ist umgeleitet.");
+            return stage;
+        }
+
+        internal static void SavePdfWithoutOverwrite(string target,Action<string> render) {
+            if(File.Exists(target)) throw new IOException("Der gewählte PDF-Dateiname existiert bereits.");
+            string stage=CreateStage(Path.GetDirectoryName(Path.GetFullPath(target)));
+            var pdf=Path.Combine(stage,"bericht.pdf");
             try {
-                if(!String.IsNullOrEmpty(path) && File.Exists(path)) File.Delete(path);
-            } catch(Exception ex) {
-                errors.Add(Path.GetFileName(path)+": "+ex.Message);
+                render(pdf);
+                if(!File.Exists(pdf) || new FileInfo(pdf).Length==0)
+                    throw new IOException("Der PDF-Prüfbericht wurde nicht vollständig geschrieben.");
+                File.Move(pdf,target);
+            } finally {
+                try { File.Delete(pdf); Directory.Delete(stage); } catch(IOException) {} catch(UnauthorizedAccessException) {}
             }
         }
 

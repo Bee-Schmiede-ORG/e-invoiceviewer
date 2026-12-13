@@ -68,13 +68,28 @@ namespace EInvoiceViewer.OutlookClassic {
             string number=Value(root,n,c ? d+"ram:ID" : "cbc:ID");
             string seller=c ? Value(root,n,"rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:SellerTradeParty/ram:Name") :
                 UblParty(root,n,"cac:AccountingSupplierParty/cac:Party");
-            var dateNode=root.SelectSingleNode(c ? d+"ram:IssueDateTime/udt:DateTimeString" : "cbc:IssueDate",n);
+            string date=DateLabel(root,n,c ? d+"ram:IssueDateTime/udt:DateTimeString" : "cbc:IssueDate",c);
+            return new[]{seller,number,date};
+        }
+        private static string DateLabel(XmlElement root,XmlNamespaceManager n,string path,bool cii) {
+            var dateNode=root.SelectSingleNode(path,n);
             string date=dateNode==null ? "" : dateNode.InnerText.Trim();
             DateTime parsed;
-            if((!c || dateNode?.Attributes?["format"]?.Value=="102") &&
-               DateTime.TryParseExact(date,c?"yyyyMMdd":"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))
-                date=parsed.ToString("dd.MM.yyyy",CultureInfo.InvariantCulture);
-            return new[]{seller,number,date};
+            if((!cii || dateNode?.Attributes?["format"]?.Value=="102") &&
+               DateTime.TryParseExact(date,cii?"yyyyMMdd":"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsed))
+                return parsed.ToString("dd.MM.yyyy",CultureInfo.InvariantCulture);
+            return date;
+        }
+        private static void SummaryField(StringBuilder h,string label,string value) {
+            Field(h,label,value.Length==0?"Nicht angegeben":value);
+        }
+        internal static string[] ReadReportGross(XmlElement root) {
+            if(!IsSupported(root)) return new string[2];
+            var n=Names(root);
+            if(!IsCii(root)) return new[]{Value(root,n,"cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount"),Value(root,n,"cbc:DocumentCurrencyCode")};
+            const string settlement="rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/";
+            return new[]{Value(root,n,settlement+"ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:GrandTotalAmount"),
+                Value(root,n,settlement+"ram:InvoiceCurrencyCode")};
         }
         private static string Address(XmlNode root,XmlNamespaceManager n,string p,bool c) {
             string street=Value(root,n,p+(c ? "/ram:LineOne" : "/cbc:StreetName"));
@@ -93,24 +108,38 @@ namespace EInvoiceViewer.OutlookClassic {
             bool credit=root.LocalName=="CreditNote" || (c && Value(root,n,d+"ram:TypeCode")=="381");
             string title=credit ? "Gutschrift" : "Rechnung";
             var h=new StringBuilder("<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\"><style>"+
-                "body{font:15px/1.45 'Segoe UI',sans-serif;color:#142335;background:#f4f7fb;margin:0}"+
-                "main{max-width:1100px;margin:auto;padding:20px} header{padding:0 2px 12px} h1{font-size:29px;line-height:1.2;margin:4px 0} header p{margin:4px 0;color:#415774}"+
-                ".panel{background:#fff;border:1px solid #bacadd;border-radius:8px;margin:0 0 16px} h2{color:#fff;background:#225a8a;border-radius:7px 7px 0 0;font-size:16px;margin:0;padding:9px 14px}"+
-                "dl{display:grid;grid-template-columns:minmax(8em,36%) 1fr;margin:0} dt,dd{margin:0;padding:8px 12px;min-width:0;overflow-wrap:anywhere;border-bottom:1px solid #e1e7ef} dt{font-weight:600;background:#eff4fa;color:#233c58}"+
+                ":root{color-scheme:light;--surface:#fff;--paper:#f1ece1;--ink:#191b1f;--muted:#585247;--line:#c8bfab;--tint:#f9f6ee;--accent:#f1e2bd}"+
+                "body{font:15px/1.45 'Segoe UI',sans-serif;color:var(--ink);background:var(--paper);margin:0}"+
+                "main{max-width:1100px;margin:auto;padding:20px} header{padding:10px 14px 14px;background:var(--surface);border-top:4px solid #b8862b;margin:0 0 14px}"+
+                "h1{font-size:clamp(24px,4vw,36px);line-height:1.2;margin:3px 0;font-weight:650} header p{margin:4px 0;color:var(--muted)} .brand{font-weight:700;letter-spacing:.07em;font-size:12px}"+
+                ".panel{background:var(--surface);border:1px solid var(--line);margin:0 0 14px} h2{color:var(--ink);background:var(--accent);font-size:16px;margin:0;padding:8px 12px}"+
+                "dl{display:grid;grid-template-columns:minmax(8em,32%) 1fr;margin:0} dt,dd{margin:0;padding:7px 12px;min-width:0;overflow-wrap:anywhere;border-bottom:1px solid var(--line)} dt{font-weight:600;background:var(--tint)}"+
+                ".quick{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);margin-top:9px} .quick dt{background:transparent} .quick dt,.quick dd{padding:5px 8px}"+
+                ".quick dd.payable{font-weight:700;font-variant-numeric:tabular-nums}"+
                 ".table-wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}"+
-                "th,td{text-align:left;padding:8px;border-bottom:1px solid #dfe7ef;overflow-wrap:anywhere;vertical-align:top} th{background:#edf3fa;color:#203c5a} tbody tr:nth-child(even){background:#f6f9fc}"+
-                "thead{display:table-header-group}tr{break-inside:avoid} .summary dd{font-variant-numeric:tabular-nums}"+
-                "@media(max-width:440px){main{padding:10px}dl{grid-template-columns:42% 1fr}dt,dd,th,td{padding:6px}table{min-width:350px}}"+
-                "@media print{body{background:#fff}main{padding:0}h2{color:#142335;background:#edf3fa;break-after:avoid}.table-wrap{overflow:visible}.panel{border-color:#b8c0cc}thead{display:table-header-group}}"+
+                "th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;vertical-align:top} th{background:var(--tint)} tbody tr:nth-child(even){background:var(--tint)}"+
+                "th:first-child,td:first-child,th:nth-child(n+3),td:nth-child(n+3){text-align:right;white-space:nowrap} thead{display:table-header-group}tr{break-inside:avoid} .summary dd{font-variant-numeric:tabular-nums}"+
+                "@media(max-width:650px){main{padding:10px}.quick{grid-template-columns:42% 1fr}dl{grid-template-columns:42% 1fr}dt,dd,th,td{padding:6px}table{min-width:460px}}"+
+                "@media(forced-colors:active){header{border-top-color:CanvasText}.panel,dt,dd,th,td{border-color:CanvasText}}"+
+                "@media print{body{background:#fff} main{padding:0} h2{break-after:avoid}.table-wrap{overflow:visible}.panel{border-color:#a6a6a6}table{min-width:0}}"+
                 "</style></head><body><main>");
-            h.Append("<header><h1>").Append(title).Append("</h1><p>Strukturierte Rechnungsdaten · keine formale Validierung</p></header><section class=\"panel\"><h2>Basisdaten und Beteiligte</h2><dl>");
-            Field(h,"Rechnungsnummer",Value(root,n,c ? d+"ram:ID" : "cbc:ID"));
-            Field(h,"Datum",Value(root,n,c ? d+"ram:IssueDateTime/udt:DateTimeString" : "cbc:IssueDate"));
-            Field(h,"Lieferant",c ? Value(root,n,agreement+"ram:SellerTradeParty/ram:Name") : UblParty(root,n,"cac:AccountingSupplierParty/cac:Party"));
+            string currency=Value(root,n,c ? s+"ram:InvoiceCurrencyCode" : "cbc:DocumentCurrencyCode");
+            string due=DateLabel(root,n,c ? s+"ram:SpecifiedTradePaymentTerms/ram:DueDateDateTime/udt:DateTimeString" :
+                "cbc:DueDate | cac:PaymentMeans/cbc:PaymentDueDate",c);
+            string payment=Value(root,n,c ? sum+"ram:DuePayableAmount" : "cac:LegalMonetaryTotal/cbc:PayableAmount");
+            string[] identity=ReadReportMetadata(root);
+            h.Append("<header><p class=\"brand\">BEE-SCHMIEDE E-RECHNUNG</p><h1>").Append(title)
+                .Append("</h1><p>Strukturierte Rechnungsdaten – keine formale Validierung</p><dl class=\"quick\">");
+            SummaryField(h,"Rechnungsnummer",identity[1]);
+            SummaryField(h,"Rechnungsdatum",identity[2]);
+            SummaryField(h,"Lieferant",identity[0]);
+            SummaryField(h,"Fällig am",due);
+            h.Append("<dt>Zahlbetrag</dt><dd class=\"payable\">").Append(E(
+                payment.Length==0 ? "Nicht angegeben" : payment+(currency.Length==0 ? " (Währung nicht angegeben)" : " "+currency)))
+                .Append("</dd></dl></header><section class=\"panel\"><h2>Basisdaten und Beteiligte</h2><dl>");
             Field(h,"Lieferantenanschrift",Address(root,n,c ? agreement+"ram:SellerTradeParty/ram:PostalTradeAddress" : "cac:AccountingSupplierParty/cac:Party/cac:PostalAddress",c));
             Field(h,"Empfänger",c ? Value(root,n,agreement+"ram:BuyerTradeParty/ram:Name") : UblParty(root,n,"cac:AccountingCustomerParty/cac:Party"));
             Field(h,"Empfängeranschrift",Address(root,n,c ? agreement+"ram:BuyerTradeParty/ram:PostalTradeAddress" : "cac:AccountingCustomerParty/cac:Party/cac:PostalAddress",c));
-            string currency=Value(root,n,c ? s+"ram:InvoiceCurrencyCode" : "cbc:DocumentCurrencyCode");
             Field(h,"Währung",currency);
             h.Append("</dl></section><section class=\"panel\"><h2>Positionen</h2><div class=\"table-wrap\" role=\"region\" aria-label=\"Rechnungspositionen\"><table><thead><tr><th>Nr.</th><th>Artikel / Leistung</th><th>Menge</th><th>Preis</th><th>Preisbasis</th><th>Netto</th><th>Steuer %</th></tr></thead><tbody>");
             foreach(XmlNode item in root.SelectNodes(c ? t+"ram:IncludedSupplyChainTradeLineItem" : "cac:InvoiceLine | cac:CreditNoteLine",n)) {
@@ -127,12 +156,12 @@ namespace EInvoiceViewer.OutlookClassic {
             Field(h,"Netto gesamt",Value(root,n,c ? sum+"ram:TaxBasisTotalAmount" : "cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount"));
             Field(h,"Steuer gesamt",TaxAmount(root,n,c ? sum+"ram:TaxTotalAmount" : "cac:TaxTotal/cbc:TaxAmount",currency));
             Field(h,"Brutto gesamt",Value(root,n,c ? sum+"ram:GrandTotalAmount" : "cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount"));
-            Field(h,"Zahlbetrag",Value(root,n,c ? sum+"ram:DuePayableAmount" : "cac:LegalMonetaryTotal/cbc:PayableAmount"));
+            Field(h,"Zahlbetrag",payment);
             foreach(XmlNode tax in root.SelectNodes(c ? s+"ram:ApplicableTradeTax" : "cac:TaxTotal/cac:TaxSubtotal",n)) {
                 string rate=Value(tax,n,c ? "ram:RateApplicablePercent" : "cac:TaxCategory/cbc:Percent");
                 Field(h,"Steueraufschlüsselung",rate+" % · "+Value(tax,n,c ? "ram:BasisAmount" : "cbc:TaxableAmount")+" → "+Value(tax,n,c ? "ram:CalculatedAmount" : "cbc:TaxAmount"));
             }
-            Field(h,"Fällig am",Value(root,n,c ? s+"ram:SpecifiedTradePaymentTerms/ram:DueDateDateTime/udt:DateTimeString" : "cbc:DueDate | cac:PaymentMeans/cbc:PaymentDueDate"));
+            Field(h,"Fällig am",due);
             Field(h,"Zahlungsreferenz",Value(root,n,c ? s+"ram:PaymentReference" : "cac:PaymentMeans/cbc:PaymentID"));
             Field(h,"Zahlungsbedingungen",Value(root,n,c ? s+"ram:SpecifiedTradePaymentTerms/ram:Description" : "cac:PaymentTerms/cbc:Note"));
             foreach(XmlNode pay in root.SelectNodes(c ? s+"ram:SpecifiedTradeSettlementPaymentMeans" : "cac:PaymentMeans",n)) {

@@ -18,6 +18,12 @@ internal static class GermanInvoiceSmoke {
         Check(html.Contains("<h2>Basisdaten und Beteiligte</h2>") && html.Contains("aria-label=\"Rechnungspositionen\"") &&
             html.Contains("<h2>Summen und Zahlung</h2>") && html.Contains("default-src 'none'") &&
             !html.Contains("<script>"),"structured safe section styling");
+        Check(html.Contains("BEE-SCHMIEDE E-RECHNUNG") && html.Contains("02.01.2026") &&
+            html.Contains("<dd class=\"payable\">11.90 EUR</dd>") &&
+            html.Contains("<dt>Lieferant</dt><dd>Nicht angegeben</dd>") &&
+            html.Contains("<dt>Fällig am</dt><dd>Nicht angegeben</dd>"),"branded summary, missing fields and amount");
+        string due=GermanInvoice.Render(Load(ubl.Replace("<cbc:IssueDate>", "<cbc:DueDate>2026-02-11</cbc:DueDate><cbc:IssueDate>")));
+        Check(due.Contains("<dt>Fällig am</dt><dd>11.02.2026</dd>"),"UBL due date");
         string credit=GermanInvoice.Render(Load(ubl.Replace("Invoice-2","CreditNote-2").Replace("<Invoice ","<CreditNote ").Replace("</Invoice>","</CreditNote>")));
         Check(credit.Contains("Gutschrift"),"UBL CreditNote");
         string ciiHtml=GermanInvoice.Render(Load(cii));
@@ -32,6 +38,6 @@ internal static class GermanInvoiceSmoke {
         string multiHtml=GermanInvoice.Render(Load(multi));
         Check(multiHtml.Contains("1.91") && !multiHtml.Contains("999"),"VAT currency");
         Check(multiHtml.Contains("<th>Preisbasis</th>") && multiHtml.Contains("<td>100</td>"),"price base");
-        Console.WriteLine("9 German XML smoke checks passed");
+        Console.WriteLine("11 German XML smoke checks passed");
     }
 }

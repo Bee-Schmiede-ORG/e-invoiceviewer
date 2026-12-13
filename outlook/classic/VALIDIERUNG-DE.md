@@ -12,6 +12,8 @@ Der Einzelinstaller **`viewer-1.4.0-setup.exe`** liefert eine **private Java-21-
 - **veraPDF 1.30.4** (`cli-1.30.4.jar`, MPL-2.0; SHA-256: `61f833f6766ca277784fe70b2048161b2ca65ee0de2f3ba092b822ba883c63ac`) für die PDF/A- und Hybrid-Container-Prüfung.
 - **FeRD ZUGFeRD 2.5.2 / Factur-X 1.09.2** (`Validation\Factur-X\ZUGFeRD_2.5.2_DE.zip`, SHA-256: `4d35c28b486de495b9db58581b1e5b5e38eeaf83b409e813bd8fe1ace7f7d72e`) für alle fünf offiziellen Profile.
 
+Ab 1.5.0 verwendet die Laufzeit den Ordner `%LOCALAPPDATA%\BeeSchmiede\EInvoiceViewer\Validation-1.5.0`. Die Werkzeuge des Vorgängers werden nicht überschrieben; ein Rückfall kann weiterhin seinen eigenen Regelstand verwenden.
+
 ### Integritätsprüfung vor jedem Lauf
 - Der Viewer lädt zur Laufzeit **keine** Prüfpakete herunter und nutzt kein fremdes `JAVA_HOME`.
 - Vor der Ausführung prüft der Viewer die SHA-256-Prüfsummen der JARs, des FeRD-Archivs sowie aller 97 Dateien der entpackten XRechnung-Konfiguration gegen fest hinterlegte Originalwerte. Fehlende, veränderte oder zusätzliche Einträge sowie symbolische Links und Windows-Verzeichnisverknüpfungen werden abgelehnt.

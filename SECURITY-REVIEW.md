@@ -1,6 +1,10 @@
 # Sicherheitsreview – BEE-SCHMIEDE E-Rechnung (Outlook-Viewer)
 
-## Aktueller Konsolidierungsstand: Version 1.4.0 (`viewer-v1.4.0`, 10.12.2026)
+## Abnahmekandidat 1.5.0 – noch nicht veröffentlicht
+
+Die Korrekturen betreffen ausschließlich den Windows-/Outlook-Viewer: kanonischer Downloadpfad und kontrollierte HTTPS-Weiterleitungen, Windows-Prozessgrenzen beim KoSIT-Aufruf mit Exitcode-/Berichtsabgleich, geprüfte lokale Übergabeordner, konfliktfeste Anhangsauswahl, kein Löschen fremder Dateien beim Berichtsexport, serialisierte Registrierung und getrennte Validatorbestände für den Rückfall. Das Setup setzt keine PowerShell-Ausführungsrichtlinie. Die bisherigen Sicherheitsnachweise bleiben historische Nachweise; sie ersetzen weder den Defender-Scan des Kandidaten noch die echte Outlook-Netzwerkabnahme. [Praktische Abnahme 1.5.0](docs/VIEWER-150-ABNAHME.md)
+
+## Veröffentlichter Konsolidierungsstand: Version 1.4.0 (`viewer-v1.4.0`, 10.12.2026)
 
 Die nachfolgenden Abschnitte ab *1.1.0* bis *1.2.0* dokumentieren unverändert den historischen Auditverlauf. Für das veröffentlichte Release **[`viewer-v1.4.0`](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.4.0)** (Commit `c69213c8a473cc1df04aa12565116bc2ce27b201`, [Windows-CI 48601245404](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/actions/runs/48601245404): `outlook-package`, `single-setup` und `candidate-defender` grün) gelten gegenüber 1.2.0 folgende konsolidierte Sicherheits- und Architekturänderungen:
 

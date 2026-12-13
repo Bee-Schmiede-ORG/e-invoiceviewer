@@ -3,6 +3,10 @@
 **Stand:** 11.12.2026  
 **Aktuelles Release:** **[BEE-SCHMIEDE E-Rechnung 1.4.0 (`viewer-v1.4.0`)](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.4.0)** auf `main` gemergt und veröffentlicht (CI grün; **praktische Ziel-PC-Abnahme in echtem Outlook Classic noch offen**).
 
+## Nächster Abnahmekandidat: 1.5.0
+
+Gemeinsamer Kandidat für [#64](../../issues/64), [#66](../../issues/66), [#67](../../issues/67) und [#9](../../issues/9). [#65](../../issues/65) wurde mit offiziellen synthetischen Beispielen untersucht; der sichere eigene Renderer bleibt aktiv. [#43](../../issues/43) behält den Menüband-Weg bis zu einer separat abgenommenen nativen Lesebereich-Integration. [#38](../../issues/38) bleibt zurückgestellt. Stand und Prüfschritte: [Abnahme 1.5.0](docs/VIEWER-150-ABNAHME.md).
+
 ## Ziel und Grenzen
 
 Ein Windows-PC, Microsoft Outlook Classic, ungefähr zehn Eingangsrechnungen monatlich. Dieses Repository umfasst ausschließlich den deutschen Offline-Viewer (**Phase A – funktional umgesetzt & eingefroren, praktische Ziel-PC-Abnahme von v1.4.0 ausstehend**). Das eigenständige lokale GoBD-Archiv (**Belegschmiede**) wurde gemäß [#69](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/issues/69) in ein eigenes Repository ausgelagert: **[Bee-Schmiede-ORG/belegschmiede](https://github.com/Bee-Schmiede-ORG/belegschmiede)**.
@@ -13,7 +17,7 @@ Keine eigene Buchhaltung, kein DATEV, kein Docker, kein Webdashboard, kein exter
 
 ## Phase A – Outlook-Classic-Viewer (technisch umgesetzt mit v1.4.0, Ziel-PC-Abnahme offen)
 
-Alle Kern- und Komfortfunktionen der ersten Produktphase wurden umgesetzt, in `main` zusammengeführt ([PR #63](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/63) + Nachweis-Doku) und als **`viewer-v1.2.0`**, **`viewer-v1.3.0`** und **`viewer-v1.4.0`** veröffentlicht. Der Viewer ist jetzt funktional eingefroren; als letzter Schritt vor Phase B steht die protokollierte praktische Abnahme von `v1.4.0` auf einem echten Windows-PC mit Outlook Classic an (siehe [VIEWER-RELEASE-ABNAHME.md](docs/VIEWER-RELEASE-ABNAHME.md)).
+Alle Kern- und Komfortfunktionen der ersten Produktphase wurden umgesetzt, in `main` zusammengeführt ([PR #63](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/pull/63) + Nachweis-Doku) und als **`viewer-v1.2.0`**, **`viewer-v1.3.0`** und **`viewer-v1.4.0`** veröffentlicht. Für den veröffentlichten Stand steht die protokollierte praktische Abnahme von `v1.4.0` auf einem echten Windows-PC mit Outlook Classic an (siehe [VIEWER-RELEASE-ABNAHME.md](docs/VIEWER-RELEASE-ABNAHME.md)).
 
 | Issue | Status | Umgesetzter Stand in `main` (`v1.4.0`) |
 |---|---|---|
@@ -76,4 +80,4 @@ Die gesamte Archivplanung (ehemals Phase B: `#5`–`#8`, `#10`–`#13`, `#15` so
 
 ## Arbeitsregeln
 
-Ein Issue pro Arbeitsabschnitt, eigener Branch und sauberer PR gegen `main`. Keine automatischen Releases ohne Betreiberfreigabe. Bestehende Komponenten wiederverwenden, klein und pragmatisch bleiben. Tests, Blocker und Abweichungen transparent dokumentieren. Keine echten Rechnungen, Produktionsdaten oder Geheimnisse im Repository.
+Ein Issue pro Arbeitsabschnitt, gemeinsam geprüfte Änderungen auf einem Kandidatenbranch bündeln. Lokale Windows-Prüfstrategie und Integrationsregeln stehen in [AGENTS.md](AGENTS.md). Keine automatischen Releases ohne Betreiberfreigabe. Bestehende Komponenten wiederverwenden, klein und pragmatisch bleiben. Tests, Blocker und Abweichungen transparent dokumentieren. Keine echten Rechnungen, Produktionsdaten oder Geheimnisse im Repository.

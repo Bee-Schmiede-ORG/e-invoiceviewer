@@ -43,7 +43,7 @@ namespace EInvoiceViewer.OutlookClassic {
                             "Als PDF speichern",MessageBoxButtons.OK,MessageBoxIcon.Warning);
                         return;
                     }
-                    PrintPdf(owner,body,chooser.FileName);
+                    ValidationReportExport.SavePdfWithoutOverwrite(chooser.FileName,target=>PrintToPdfFile(body,target));
                 }
             } catch(Exception error) {
                 Diagnostics.Write("validation report PDF save failed",error);
@@ -107,7 +107,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 var area=new RectangleF(bounds.Left,bounds.Top+header,bounds.Width,bounds.Height-header-footer);
                 if(area.Width<60 || area.Height<font.GetHeight(graphics))
                     throw new InvalidOperationException("Die Druckseite ist zu klein.");
-                using(var blue=new SolidBrush(Color.FromArgb(34,90,138))) {
+                using(var blue=new SolidBrush(WindowBranding.Dark)) {
                     graphics.FillRectangle(blue,bounds.Left,bounds.Top,bounds.Width,header-4);
                     graphics.DrawString("Validierungsbericht",title,Brushes.White,bounds.Left+6,bounds.Top+1);
                 }

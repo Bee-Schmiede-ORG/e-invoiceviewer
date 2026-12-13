@@ -20,6 +20,7 @@ for arch in ("x86", "x64"):
     exe = root / "dist" / ("viewer-" + version) / arch / "OutlookPreview.exe"
     for label, payload, allow, sender, nested, expected in (
         ("trusted", xml, False, True, False, True),
+        ("mixed-missing", xml, False, True, False, True),
         ("blocked", xml, False, False, False, False),
         ("explicit-option", xml, True, False, False, True),
         ("eml", eml, False, False, True, True),
@@ -31,9 +32,13 @@ for arch in ("x86", "x64"):
         attachment = uuid.uuid4().hex + ".bin"
         (folder / attachment).write_bytes(payload)
         manifest = folder / "job.json"
+        attachments = [{"File": attachment, "Name": "invoice.xml" if not nested else "postacert.eml",
+                        "SenderMatches": sender, "Eml": nested}]
+        if label == "mixed-missing":
+            attachments.append({"File": uuid.uuid4().hex + ".bin", "Name": "nicht-verfuegbar.pdf",
+                                "SenderMatches": True, "Eml": False})
         manifest.write_text(json.dumps({"ProtocolVersion": 1, "AllowAnySender": allow,
-            "Attachments": [{"File": attachment, "Name": "invoice.xml" if not nested else "postacert.eml",
-            "SenderMatches": sender, "Eml": nested}]}), encoding="utf-8")
+            "Attachments": attachments}), encoding="utf-8")
         output = root / ".test-artifacts" / ("handoff-" + arch + "-" + label + ".html")
         result = subprocess.run([str(exe), "--job", str(manifest), "--render", str(output)],
             timeout=30, capture_output=True)

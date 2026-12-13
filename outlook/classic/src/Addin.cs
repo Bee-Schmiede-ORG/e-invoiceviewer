@@ -470,15 +470,29 @@ namespace EInvoiceViewer.OutlookClassic {
                 for(int i=1;i<=count && budget>0;i++) {
                     budget--;
                     object attachment=null;
+                    string name=null;
                     try {
                         attachment=((dynamic)attachments).Item(i);
-                        string name=(string)((dynamic)attachment).FileName;
+                        name=(string)((dynamic)attachment).FileName;
+                        name=String.IsNullOrWhiteSpace(name) || name.Length>1024
+                            ? "Anhang "+i : name.Replace('\r',' ').Replace('\n',' ').Replace('\0',' ');
+                        // The bounded metadata hand-off must not grow with unusually long display names.
+                        if(name.Length>240) name=name.Substring(0,200)+"…"+name.Substring(name.Length-30);
                         bool embedded=(int)((dynamic)attachment).Type==5;
                         bool nested=embedded || (name!=null && name.EndsWith(".eml",StringComparison.OrdinalIgnoreCase));
-                        if(!nested && !(MailPolicy.IsInvoiceName(name) && (any||trusted||containerMatches))) continue;
+                        if(!nested && !(MailPolicy.IsInvoiceName(name) && (any||trusted||containerMatches))) {
+                            if(any) attachmentsToOpen.Add(new InvoiceJobAttachment {Name=name,Unavailable="other"});
+                            continue;
+                        }
                         int max=nested ? MailPolicy.MaxMessage : MailPolicy.MaxFile;
-                        if((int)((dynamic)attachment).Size>max) {failures.Add("Datei überschreitet das Größenlimit");continue;}
+                        int reportedSize=(int)((dynamic)attachment).Size;
+                        if(reportedSize<0 || reportedSize>max || reportedSize>bytesRemaining) {
+                            if(failures.Count<8) failures.Add("Datei überschreitet das Größenlimit");
+                            if(any) attachmentsToOpen.Add(new InvoiceJobAttachment {Name=name,Unavailable="limit"});
+                            continue;
+                        }
                         string path=Path.Combine(temp,Guid.NewGuid().ToString("N")+(embedded?".msg":".bin"));
+                        JobProtocol.CheckFolder(temp);
                         ((dynamic)attachment).SaveAsFile(path);
                         long length=new FileInfo(path).Length;
                         if(length>max || length>bytesRemaining) throw new InvalidDataException();
@@ -487,7 +501,10 @@ namespace EInvoiceViewer.OutlookClassic {
                             object session=((dynamic)application).Session, inner=null;
                             try {
                                 inner=((dynamic)session).OpenSharedItem(path);
+                                int before=attachmentsToOpen.Count;
                                 if((int)((dynamic)inner).Class==43) Collect(inner,temp,any,containerMatches||trusted,depth+1,ref budget,ref bytesRemaining,attachmentsToOpen,failures,null);
+                                if(any && attachmentsToOpen.Count==before)
+                                    attachmentsToOpen.Add(new InvoiceJobAttachment {Name=name,Unavailable="message"});
                             } finally {Release(inner);Release(session);}
                         } else {
                             if(depth==0 && !nested && fingerprints!=null) {
@@ -498,9 +515,13 @@ namespace EInvoiceViewer.OutlookClassic {
                                 File=Path.GetFileName(path),Name=name,Eml=nested,SenderMatches=trusted,ContainerSenderMatches=containerMatches
                             });
                         }
-                    } catch {if(failures.Count<8) failures.Add("Anhang nicht lesbar oder nicht unterstützt");}
+                    } catch {
+                        if(failures.Count<8) failures.Add("Anhang nicht lesbar oder nicht unterstützt");
+                        if(any) attachmentsToOpen.Add(new InvoiceJobAttachment {Name=name??("Anhang "+i),Unavailable="unavailable"});
+                    }
                     finally {Release(attachment);}
                 }
+                if(any && depth==0 && budget<=0 && failures.Count<8) failures.Add("Anhangslimit erreicht: Nicht alle Anhänge konnten untersucht werden.");
             } finally {Release(attachments);}
         }
         private static void Release(object value) {

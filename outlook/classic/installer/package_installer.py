@@ -71,8 +71,8 @@ def main():
             if not item.is_file() or sha(item) != digest:
                 raise ValueError(f"{rel}: fehlt oder SHA-256 stimmt nicht überein")
         subprocess.run(["makensis", "-VERSION"], check=True)
-        subprocess.run(["makensis", f"-DPAYLOAD={payload.as_posix()}", f"-DVERSION={version}",
-                        f"-DOUTPUT={target.as_posix()}", str(HERE / "ViewerSetup.nsi")], check=True)
+        subprocess.run(["makensis", f"-DPAYLOAD={payload}", f"-DVERSION={version}",
+                        f"-DOUTPUT={target}", str(HERE / "ViewerSetup.nsi")], check=True)
     if pe_machine(target) not in (0x14c, 0x8664):
         raise ValueError("Das Installationsprogramm ist keine unterstützte Windows-EXE")
     target.with_suffix(".exe.sha256").write_text(f"{sha(target)}  {target.name}\n", encoding="ascii")

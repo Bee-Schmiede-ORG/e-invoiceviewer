@@ -13,7 +13,7 @@ namespace EInvoiceViewer.OutlookClassic {
         internal const string Failed="Die PDF-Verarbeitung wurde abgebrochen (Dateifehler oder Ressourcenlimit).";
         private const string Unavailable="Die geschützte PDF-Verarbeitung ist auf diesem PC nicht verfügbar.";
         private const string Timeout="Die PDF-Verarbeitung wurde wegen Zeitüberschreitung abgebrochen.";
-        private const string NoXml="Normales PDF oder kein unterstütztes eingebettetes Rechnungs-XML gefunden.";
+        internal const string NoXml="Normales PDF oder kein unterstütztes eingebettetes Rechnungs-XML gefunden.";
         private const uint WaitTimeout=258;
         private const uint CreateSuspended=0x4, CreateNoWindow=0x08000000;
         private const uint JobKillOnClose=0x2000, JobMemory=0x200, JobActiveProcess=0x8;

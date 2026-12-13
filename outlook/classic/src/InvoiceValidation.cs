@@ -1,10 +1,8 @@
 using System;
-using System.Diagnostics;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using System.Threading.Tasks;
 using System.Xml;
 
 namespace EInvoiceViewer.OutlookClassic {
@@ -86,7 +84,7 @@ namespace EInvoiceViewer.OutlookClassic {
         internal const string KositProfile="KoSIT 1.6.3 · XRechnung 3.0.2 · Regelpaket 2026-08-31 · CEN 1.3.16";
         internal const string MustangProfile="Mustangproject 2.26.0 · PDF/A-/Hybridcontainer und XML-Profil";
         private const int ReportLimit=4*1024*1024;
-        internal static string ToolDirectory {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BeeSchmiede","EInvoiceViewer","Validation");}}
+        internal static string ToolDirectory {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BeeSchmiede","EInvoiceViewer",ProductInfo.ValidationFolderName);}}
         internal static string ResolveJavaExecutable() {
             string bundled=Path.Combine(ToolDirectory,"jre-21","bin","java.exe");
             return File.Exists(bundled) && (File.GetAttributes(bundled)&FileAttributes.ReparsePoint)==0 ? bundled : null;
@@ -116,8 +114,9 @@ namespace EInvoiceViewer.OutlookClassic {
                 if(scenario!=null) {
                     var name=scenario.SelectSingleNode("r:name | r:scenario/r:name",names)?.InnerText;
                     if(!String.IsNullOrWhiteSpace(name)) profile+=" · "+OneLine(name,140);
-                    result=root.SelectSingleNode("r:assessment/r:accept",names)!=null ? "valid" :
-                        (root.SelectSingleNode("r:assessment/r:reject",names)!=null ? "invalid" : null);
+                    var assessments=root.SelectNodes("r:assessment/*[self::r:accept or self::r:reject]",names);
+                    if(assessments.Count==1 && root.SelectSingleNode(".//r:processingError",names)==null)
+                        result=assessments[0].LocalName=="accept" ? "valid" : "invalid";
                 }
             }
             var detail=new StringBuilder();
@@ -186,16 +185,24 @@ namespace EInvoiceViewer.OutlookClassic {
             if(value.IndexOf('"')>=0) throw new InvalidDataException("Ungültiger lokaler Werkzeugpfad.");
             return "\""+value.TrimEnd('\\')+"\"";
         }
-        private static string ReadOutput(StreamReader input) {
-            char[] buf=new char[4096];int n;bool truncated=false;
-            var text=new StringBuilder();
-            while((n=input.Read(buf,0,buf.Length))>0) {
-                if(text.Length+n<=ReportLimit) text.Append(buf,0,n);else truncated=true;
+        internal delegate int LocalJavaRunner(string java,string arguments,string workingDirectory,out string stdout,out string stderr);
+
+        // KoSIT CLI v1.6.3 returns the number of non-acceptable inputs. This call always submits exactly one.
+        internal static CheckReport InterpretKositRun(int exitCode,byte[] rawReport) {
+            if(exitCode!=0 && exitCode!=1)
+                return new CheckReport(CheckStatus.Technical,KositProfile,"Der lokale Validator wurde unerwartet beendet.");
+            using(var source=new MemoryStream(rawReport)) {
+                CheckReport report=Interpret(ReadSafe(source),false);
+                if(report.Status==CheckStatus.Technical) return report;
+                if((exitCode==0 && report.Status==CheckStatus.Valid) ||
+                   (exitCode==1 && report.Status==CheckStatus.Invalid))
+                    return report.WithRawReport("kosit-report.xml",rawReport);
+                return new CheckReport(CheckStatus.Technical,KositProfile,
+                    "Der lokale Prüfbericht und der Rückgabestatus des Validators stimmen nicht überein.");
             }
-            if(truncated) throw new InvalidDataException("Validator-Ausgabe ist zu groß.");
-            return text.ToString();
         }
-        internal static CheckReport Run(byte[] original,bool hybrid,XmlDocument invoice) {
+
+        internal static CheckReport Run(byte[] original,bool hybrid,XmlDocument invoice,LocalJavaRunner runJava) {
             if(hybrid) return new CheckReport(CheckStatus.NotChecked,"ZUGFeRD / Factur-X",
                 "Die Hybrid-PDF-Validierung ist in dieser Version nicht freigegeben. Anzeige, Speichern und Druck bleiben verfügbar.");
             string profile=KositProfile;
@@ -206,7 +213,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 return new CheckReport(CheckStatus.Technical,profile,"Das XML enthält externe Verarbeitungs- oder Schemahinweise. Diese werden nicht ausgeführt.");
             string tool=ToolDirectory;
             string java=ResolveJavaExecutable();
-            if(java==null)
+            if(java==null || runJava==null)
                 return new CheckReport(CheckStatus.Technical,profile,"Die private Java-21-Laufzeit für die lokale XRechnung-Prüfung fehlt.");
             string temp=Path.Combine(Path.GetTempPath(),"beeschmiede-validation-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temp);
@@ -224,25 +231,24 @@ namespace EInvoiceViewer.OutlookClassic {
                 string scenarios=Path.Combine(rules,"scenarios.xml");
                 string input=Path.Combine(temp,"rechnung.xml");
                 File.WriteAllBytes(input,original);
-                var start=new ProcessStartInfo(java) {UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=temp,
-                    RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8,
-                    Arguments="-Dfile.encoding=UTF-8 -Djavax.xml.accessExternalDTD= -Djavax.xml.accessExternalSchema=file -Djavax.xml.accessExternalStylesheet=file -Xmx384m -jar "+Quote(jar)+
-                        " -s "+Quote(scenarios)+" -r "+Quote(rules)+" -o "+Quote(temp)+" "+Quote(input)};
-                foreach(string key in new[]{"JAVA_TOOL_OPTIONS","JDK_JAVA_OPTIONS","_JAVA_OPTIONS","CLASSPATH"}) start.EnvironmentVariables.Remove(key);
-                using(var process=Process.Start(start)) {
-                    var output=Task.Run(()=>ReadOutput(process.StandardOutput));
-                    var errors=Task.Run(()=>ReadOutput(process.StandardError));
-                    if(!process.WaitForExit(35000)) {
-                        try {process.Kill();process.WaitForExit(3000);} catch(InvalidOperationException) {}
-                        return new CheckReport(CheckStatus.Technical,profile,"Zeitlimit der lokalen Validierung überschritten.");
-                    }
-                    if(!Task.WaitAll(new Task[]{output,errors},3000)) return new CheckReport(CheckStatus.Technical,profile,"Validator-Ausgabe konnte nicht abgeschlossen werden.");
-                    string report=Path.Combine(temp,"rechnung-report.xml");
-                    if(!File.Exists(report) || new FileInfo(report).Length>ReportLimit)
+                string arguments="-Djava.awt.headless=true -Dfile.encoding=UTF-8 -Duser.home="+Quote(temp)+
+                    " -Djava.io.tmpdir="+Quote(temp)+" -Djavax.xml.accessExternalDTD= -Djavax.xml.accessExternalSchema=file "+
+                    "-Djavax.xml.accessExternalStylesheet=file -Xmx384m -jar "+Quote(jar)+
+                    " -s "+Quote(scenarios)+" -r "+Quote(rules)+" -o "+Quote(temp)+" "+Quote(input);
+                string output,errors;
+                int exitCode=runJava(java,arguments,temp,out output,out errors);
+                string report=Path.Combine(temp,"rechnung-report.xml");
+                using(var stream=new FileStream(report,FileMode.Open,FileAccess.Read,FileShare.Read)) {
+                    if(stream.Length==0 || stream.Length>ReportLimit)
                         return new CheckReport(CheckStatus.Technical,profile,"Kein vollständiger Prüfbericht erhalten.");
-                    byte[] rawReport=File.ReadAllBytes(report);
-                    using(var source=new MemoryStream(rawReport))
-                        return Interpret(ReadSafe(source),false).WithRawReport("kosit-report.xml",rawReport);
+                    byte[] rawReport=new byte[(int)stream.Length];
+                    int count=0;
+                    while(count<rawReport.Length) {
+                        int n=stream.Read(rawReport,count,rawReport.Length-count);
+                        if(n==0) throw new InvalidDataException("Der lokale Prüfbericht ist unvollständig.");
+                        count+=n;
+                    }
+                    return InterpretKositRun(exitCode,rawReport);
                 }
             } catch(Exception error) {
                 Diagnostics.Write("local validation failed",error);

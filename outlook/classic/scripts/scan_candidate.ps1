@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$SetupDirectory,
-    [Parameter(Mandatory)][string]$PackageDirectory
+    [Parameter(Mandatory)][string]$PackageDirectory,
+    [string]$SevenZipPath = (Join-Path $env:ProgramFiles '7-Zip\7z.exe')
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -32,7 +33,7 @@ if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notm
 
 $exe = Verified-Artifact $SetupDirectory 'viewer-*-setup.exe'
 $zip = Verified-Artifact $PackageDirectory 'viewer-*-windows.zip'
-$sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+$sevenZip = [IO.Path]::GetFullPath($SevenZipPath)
 if (-not (Test-Path -LiteralPath $sevenZip)) { throw 'NICHT GEPRÜFT: 7-Zip from the Windows test environment is missing' }
 $work = Join-Path ([IO.Path]::GetTempPath()) ('viewer-scan-' + [Guid]::NewGuid().ToString('N'))
 try {
@@ -53,7 +54,7 @@ try {
         $latest = Get-WinEvent -LogName $log -MaxEvents 1 -ErrorAction SilentlyContinue
         $after = if ($latest) { $latest.RecordId } else { 0 }
         $begin = (Get-Date).AddSeconds(-1)
-        $scan = Start-Process -FilePath $command -ArgumentList "-Scan -ScanType 3 -File `"$path`"" -PassThru -Wait
+        $scan = Start-Process -FilePath $command -ArgumentList "-Scan -ScanType 3 -File `"$path`"" -WindowStyle Hidden -PassThru -Wait
         if ($scan.ExitCode -ne 0) { throw "Defender exit $($scan.ExitCode) while scanning $part" }
         $deadline = (Get-Date).AddSeconds(20)
         do {
@@ -71,7 +72,15 @@ try {
         Write-Host "DEFENDER SCAN COMPLETED $part (no finding in scan window)"
     }
 } finally {
-    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
+    if (Test-Path -LiteralPath $work) {
+        $resolved = (Resolve-Path -LiteralPath $work).Path
+        $parent = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path.TrimEnd('\') + '\'
+        if ($resolved.StartsWith($parent, [StringComparison]::OrdinalIgnoreCase) -and
+            [IO.Path]::GetFileName($resolved) -match '^viewer-scan-[0-9a-f]{32}$') {
+            try { Remove-Item -LiteralPath $resolved -Recurse -Force -ErrorAction Stop }
+            catch { Write-Warning "Die Scan-Kopie konnte nicht vollständig bereinigt werden: $resolved. Die Scanergebnisse bleiben unverändert." }
+        }
+    }
 }
 
 if (-not $status.RealTimeProtectionEnabled) {

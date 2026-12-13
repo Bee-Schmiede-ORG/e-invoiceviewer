@@ -2,7 +2,7 @@
 
 ## Einstieg für jeden Agenten
 1. Lies vor jeder neuen Aufgabe `ROADMAP.md`, das zugewiesene GitHub-Issue, dessen Abhängigkeiten und relevante Freigabe-/Sicherheitsdokumentation. Prüfe aktuellen Branch, offene PRs und tatsächlichen Implementierungsstand. Issue-Nummern sind keine Bearbeitungsreihenfolge.
-2. Arbeite an genau einem abgegrenzten Issue pro Arbeitsabschnitt; separater Branch vom aktuellen `main`, separater PR mit Tests, Nachweisen und offenen Blockern. Abhängige Arbeiten erst nach Review/Freigabe der Vorgänger. Keine automatischen Merges, Releases oder Deployments.
+2. Arbeite pro Abschnitt an einem abgegrenzten Issue. Zusammengehörige Kandidatenänderungen auf einem gemeinsamen Arbeitsbranch ab `main` konsolidieren; keine PRs oder Worktrees ohne Prüfnutzen. Keine automatische Integration, Veröffentlichung oder Bereitstellung. Vor einer genehmigten Integration gelten die Nachweise unter „Lokale Entwicklung und Abnahme“.
 3. Bei Konflikten zwischen Roadmap, Issues und aktuellem Stand: transparent dokumentieren, keine Freigabe oder Architekturänderung erfinden. Bestehenden Code und getestete Open-Source-Komponenten bevorzugen. Keine unnötigen Frameworks, Dienste oder Features.
 
 ## Produktgrenzen & Abgrenzung zu Belegschmiede
@@ -12,6 +12,12 @@
 - **GoBD-Archiv (`Belegschmiede`):** wird als eigenständiges Produkt in einem eigenen Repository geführt (`Bee-Schmiede-ORG/belegschmiede`, ausgegliedert gemäß `#69`).
   - Archiv-Issues, Archiv-Roadmap und Archiv-Implementierung finden ausschließlich dort statt – **keine** Archiv-Implementierung in diesem Repository.
 - **Minimaler lokaler Übergabevertrag:** Der Viewer speichert unveränderte Originaldateien in einen konfigurierbaren lokalen Eingangsordner; Belegschmiede importiert eigenständig. Keine direkte Outlook-Kopplung, keine gemeinsamen Datenbankzugriffe, getrennte Installer, Versionen (`viewer-v*` vs. `archiv-v*`) und Releases.
+
+## Lokale Entwicklung und Abnahme
+- Windows-Agent für Builds und native Tests nutzen. Im Verlauf nur betroffene Unit-, Integrations- und UI-Szenarien prüfen. Gültige Nachweise nur bei gleichem Code, maßgeblichen Abhängigkeiten und relevanter Umgebung übernehmen.
+- Vor Integration unabhängiges risikobasiertes Review; kritische Befunde beheben und gezielt nachtesten. Danach genau ein gebündelter lokaler Abschlusslauf mit x86-/x64-Artefakt, Offline-Installer, Defender für Installer und entpackte Inhalte, SHA-256 und synthetischen Testrechnungen.
+- Keine GitHub Actions während der Entwicklung absichtlich oder über Push/PR-Ereignisse auslösen. Vor jedem Push tatsächliche Trigger prüfen; keinen Branchschutz ändern, keine verpflichtenden Freigabegates umgehen. Falls sich ein Lauf nicht sicher ausschließen lässt, lokal bleiben und begründen.
+- In der Dokumentation lokale Ergebnisse, frühere GitHub-CI und offene echte Outlook-Abnahmen getrennt ausweisen. Ein unveröffentlichter Draft ist keine Freigabe und kein öffentliches Update.
 
 ## Sicherheit und Abnahme
 - Nur synthetische/fiktive Rechnungen, keine echten Kunden-/Produktionsdaten, Geheimnisse oder Zugangsdaten im Repository. Geeignete offizielle Testdaten selbst beschaffen (Quellen `#65`); Lizenz/Herkunft prüfen.
