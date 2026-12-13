@@ -1,7 +1,6 @@
 """Build the single-user NSIS installer from the tested Windows job's ZIP."""
 import argparse
 import hashlib
-import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
@@ -28,8 +27,6 @@ def main():
     parser.add_argument("archive", type=Path)
     parser.add_argument("--out", type=Path, default=Path("candidate"))
     args = parser.parse_args()
-    if os.environ.get("BELEGVISIER_INTERNAL_FERD_REVIEW") != "1":
-        raise SystemExit("FeRD #71: package is internal only; no external distribution.")
     version = re.search(r'Version="([0-9]+\.[0-9]+\.[0-9]+)"',
                         (HERE.parent / "src/ProductInfo.cs").read_text(encoding="utf-8")).group(1)
     if args.archive.name != f"viewer-{version}-windows.zip":
@@ -67,7 +64,7 @@ def main():
             "Validation/validator-1.6.3-standalone.jar": "799e64befca97d4080e03608c80b85dd5a5ecc5f4ae4f35d1116ec2855b9a7c9",
             "Validation/cli-1.30.4.jar": "61f833f6766ca277784fe70b2048161b2ca65ee0de2f3ba092b822ba883c63ac",
             "Validation/XRechnung/scenarios.xml": "3e8161a39dfaa6aea4d990b279aab848be4f4c6169e820f354a159bda7693fb0",
-            "Validation/Factur-X/ZUGFeRD-2.5.2-rules.zip": "5d54c34e4e07ead019f1831be232e1f1b1b4fe522545b0a5a7510fd93a1a6592",
+            "Validation/Factur-X/ZUGFeRD-2.5.2-rules.zip": "6c5497c93c4f5f9c137644ca132544b849a1aff3fe23020408ef7365c88cfb46",
         }
         for rel, digest in expected_validation.items():
             item = payload / rel

@@ -12,7 +12,7 @@ from probe_facturx_reference import KOSIT_SHA256
 from probe_verapdf import verified_bytes
 from pack_ferd_rules import SOURCE_SHA, rule_paths
 
-RULES_SHA = "5d54c34e4e07ead019f1831be232e1f1b1b4fe522545b0a5a7510fd93a1a6592"
+RULES_SHA = "6c5497c93c4f5f9c137644ca132544b849a1aff3fe23020408ef7365c88cfb46"
 XML_NS = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
 RAM = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
 XSI = "http://www.w3.org/2001/XMLSchema-instance"

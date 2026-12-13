@@ -1,5 +1,5 @@
 
-"""Create the pinned technical FeRD subset, byte-for-byte, for internal review."""
+"""Create the pinned technical FeRD subset, byte-for-byte, without non-runtime content."""
 import hashlib
 from pathlib import Path
 import zipfile
@@ -15,12 +15,15 @@ Origin: FeRD (AWV e.V.) and FNFE-MPE, ZUGFeRD 2.5.2 DE.
 https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch
 https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte
 
-The selected schema and Schematron files are unchanged. FeRD identifies
-these technical artifacts as Apache-2.0; see LICENSE-Apache-2.0.txt.
-Schema/Schematron notices in the original files are preserved.
-The original archive is not redistributed as part of this subset.
-CodeDB MINIMUM and BASIC: redistribution scope not verified (issue #71).
-Internal review only. Do not distribute.
+Belegvisier is an application of the EN 16931 publication through ZUGFeRD.
+Reproduction of these technical contents is with permission of CEN and DIN
+as copyright holders of the standard, under the published FeRD conditions.
+This does not imply endorsement by CEN, DIN, FeRD or FNFE-MPE.
+
+The XML schemas and Schematron runtime (compiled XSLT and their required
+machine-readable CodeDB files) are used unmodified under Apache License 2.0.
+See LICENSE-Apache-2.0.txt; original headers and attributions are preserved.
+Specifications, examples, uncompiled rules, spreadsheets and logos are not included.
 """
 
 

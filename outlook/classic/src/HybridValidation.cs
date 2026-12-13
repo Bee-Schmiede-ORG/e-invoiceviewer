@@ -6,9 +6,9 @@ namespace EInvoiceViewer.OutlookClassic {
     internal static class HybridValidation {
         internal const string Profile="ZUGFeRD / Factur-X";
         internal const string RuleZipName="ZUGFeRD-2.5.2-rules.zip";
-        internal const string RuleZipSha="5d54c34e4e07ead019f1831be232e1f1b1b4fe522545b0a5a7510fd93a1a6592";
+        internal const string RuleZipSha="6c5497c93c4f5f9c137644ca132544b849a1aff3fe23020408ef7365c88cfb46";
         // Digest of the source shipped by this viewer, not a local program from user settings.
-        private const string HelperSha="eb4ac23ef981dc9f0d593c21684787c623d80bd0fc7d1718c3931955fed9ec12";
+        private const string HelperSha="b883e3a09c386ff42080542c83bb57ea1b711dd02d86752847afc0ecb396f248";
         private const string HelperFile="HybridXmlCheck.java";
         private const int XmlLimit=2*1024*1024;
 

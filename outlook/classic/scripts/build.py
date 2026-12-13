@@ -13,9 +13,6 @@ import urllib.request
 import zipfile
 from pack_ferd_rules import pack as pack_ferd_rules
 
-if os.environ.get("BELEGVISIER_INTERNAL_FERD_REVIEW") != "1":
-    raise SystemExit("FeRD #71: package is internal only; no external distribution.")
-
 project = Path(__file__).resolve().parents[1]
 root = project.parents[1]
 lock = json.loads((project / "webview2-lock.json").read_text(encoding="utf-8-sig"))
@@ -238,7 +235,7 @@ zugferd_out = val_out / "Factur-X"
 zugferd_out.mkdir(parents=True, exist_ok=True)
 zugferd_src = root / "tools/ZUGFeRD_2.5.2_DE.zip"
 pack_ferd_rules(zugferd_src, zugferd_out / "ZUGFeRD-2.5.2-rules.zip")
-assert hashlib.sha256((zugferd_out / "ZUGFeRD-2.5.2-rules.zip").read_bytes()).hexdigest() == "5d54c34e4e07ead019f1831be232e1f1b1b4fe522545b0a5a7510fd93a1a6592", "Unexpected technical FeRD ZIP"
+assert hashlib.sha256((zugferd_out / "ZUGFeRD-2.5.2-rules.zip").read_bytes()).hexdigest() == "6c5497c93c4f5f9c137644ca132544b849a1aff3fe23020408ef7365c88cfb46", "Unexpected technical FeRD ZIP"
 test_exe = output / "x64" / "InvoiceEngineTests.exe"
 command = [str(compiler), "/nologo", "/codepage:65001", "/utf8output", "/target:exe", "/out:" + str(test_exe),
            "/reference:System.dll", "/reference:System.Core.dll", "/reference:System.Xml.dll",

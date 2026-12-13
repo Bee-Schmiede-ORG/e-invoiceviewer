@@ -22,7 +22,7 @@ import net.sf.saxon.TransformerFactoryImpl;
 import net.sf.saxon.lib.Feature;
 
 public final class HybridXmlCheck {
-    private static final String ZIP_SHA = "5d54c34e4e07ead019f1831be232e1f1b1b4fe522545b0a5a7510fd93a1a6592";
+    private static final String ZIP_SHA = "6c5497c93c4f5f9c137644ca132544b849a1aff3fe23020408ef7365c88cfb46";
     private static final int XML_LIMIT = 4 * 1024 * 1024;
     private static final int ZIP_LIMIT = 40 * 1024 * 1024;
     private static final int RULE_LIMIT = 8 * 1024 * 1024;
