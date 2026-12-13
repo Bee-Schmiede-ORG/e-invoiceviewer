@@ -14,6 +14,8 @@ Der Einzelinstaller **`viewer-1.4.0-setup.exe`** liefert eine **private Java-21-
 
 Ab 1.5.0 verwendet die Laufzeit den Ordner `%LOCALAPPDATA%\BeeSchmiede\EInvoiceViewer\Validation-1.5.0`. Die Werkzeuge des Vorgängers werden nicht überschrieben; ein Rückfall kann weiterhin seinen eigenen Regelstand verwenden.
 
+**Herkunft:** Belegvisier ist eine Anwendung der EN-16931-Veröffentlichung. Die Wiedergabe der technischen Inhalte erfolgt mit Erlaubnis von CEN und DIN als Inhabern der Urheberrechte an der Norm nach den veröffentlichten FeRD-Bedingungen. Dies bedeutet keine Produktbilligung. Lizenztext und Hinweise befinden sich im Regelpaket und in THIRD_PARTY_NOTICES.md.
+
 ### Integritätsprüfung vor jedem Lauf
 - Der Viewer lädt zur Laufzeit **keine** Prüfpakete herunter und nutzt kein fremdes `JAVA_HOME`.
 - Vor der Ausführung prüft der Viewer die SHA-256-Prüfsummen der JARs, des FeRD-Archivs sowie aller 97 Dateien der entpackten XRechnung-Konfiguration gegen fest hinterlegte Originalwerte. Fehlende, veränderte oder zusätzliche Einträge sowie symbolische Links und Windows-Verzeichnisverknüpfungen werden abgelehnt.
