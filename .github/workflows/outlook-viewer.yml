@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   outlook-package:
-    runs-on: windows-latest
+    runs-on: [self-hosted, Windows]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
@@ -61,7 +61,7 @@ jobs:
 
   single-setup:
     needs: outlook-package
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux]
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
@@ -94,7 +94,7 @@ jobs:
     # Outlook acceptance, including network checks, remains a separate release gate.
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     needs: [outlook-package, single-setup]
-    runs-on: windows-latest
+    runs-on: [self-hosted, Windows]
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
