@@ -408,6 +408,7 @@ namespace EInvoiceViewer.OutlookClassic {
             } catch {return false;} finally {Release(attachments);Release(props);}
         }
         public bool GetNoteEnabled(object control) {
+            if(knownChecks.Count==0) return false;
             object context=null,item=null;
             try {
                 context=((dynamic)control).Context;

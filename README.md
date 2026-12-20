@@ -16,6 +16,8 @@ Neuer Name und neues Produkticon. Installation, Einstellungen, Outlook-IDs und U
 
 Der [bereinigte Installer](docs/FERD-71-PAKETLIZENZ.md) erhält alle fünf ZUGFeRD-2.5.2-Profile und enthält nur die benötigten Regeldateien mit Lizenzhinweisen. Belegvisier ist im Wartungsmodus. Die Outlook-Praxisabnahme steht aus.
 
+*Hinweis:* Ein unveröffentlichter Draft-Kandidat **Belegvisier 1.5.2** (Wartung, Review-Härtungen, erweiterte EN-16931-Anzeige, Anlagen, Export-Angleichung und UX-Feinschliff) ist vorbereitet; siehe [CHANGELOG.md](CHANGELOG.md), [Abnahmehinweise](docs/VIEWER-150-ABNAHME.md#belegvisier-152-unveröffentlichter-draft-kandidat) und [SECURITY-REVIEW.md](SECURITY-REVIEW.md). Das veröffentlichte Update bleibt `viewer-v1.5.1`.
+
 ## Rückfallstand: E-Rechnungsviewer 1.5.0
 
 **Veröffentlicht mit Betreiberfreigabe.** Die technische Windows-Abnahme des Pakets aus `30f105f` ersetzt keine praktische Outlook-Classic-Abnahme. Installation, Upgrade, Rückfall, Deinstallation, Menüband, native Skalierung und Netzwerkspuren bleiben am Ziel-PC offen.

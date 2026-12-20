@@ -86,3 +86,31 @@ Aus dem geprüften NSIS-Installer extrahiert: vollständiges **ZUGFeRD 2.5.2-DE-
 - Für die unveränderte öffentliche Weitergabe des vollständigen ZIP einschließlich Spezifikation, Mustern und Logos fehlt die entsprechende Rechtekette. Ein zusätzlicher Hinweis in den Release Notes ersetzt sie nicht. Nächster Schritt: Rechteinhaber um ausdrücklichen Nachweis bitten oder auf die nachweislich freigegebenen 30 Dateien mit vollständigen Hinweisen umstellen und dann gezielt alle fünf Profile prüfen. Kein Neubau und keine Weitergabe des betroffenen Installers in dieser Runde. Keine Aussage über die Rechtmäßigkeit des früheren Releases.
 
 Der Paketcommit `b1bf1b12d5e1f6200082efbd6bee75ee3b805944`, Version 1.5.1 und Installer-SHA stimmen mit dem Entwurf überein. Der vorhandene 1.5.0-Updater-Nachweis bleibt ein Test mit simulierten Release-Daten; der öffentliche Feed bleibt bei 1.5.0, kein 1.5.1-Download für die Öffentlichkeit. Wartungsmodus: nur tatsächliche Fehler, Sicherheitsprobleme, nötige Aktualisierungen oder ausdrücklich beauftragte Erweiterungen.
+
+---
+
+## Belegvisier 1.5.2 (unveröffentlichter Draft-Kandidat)
+
+**Stand: 20.12.2026 · Draft (`viewer-v1.5.2`) – keine Freigabe und kein öffentliches Update.** Das aktuelle veröffentlichte Release bleibt [Belegvisier 1.5.1](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.1).
+
+### Artefakte & Prüfsummen
+- Offline-Installer (`viewer-1.5.2-setup.exe`, 65.719.359 Bytes, NSIS 3.13): SHA-256 `254cb52a0ded0750bafff5f6d19270c88ddf0e3d6d6221bc00c8736b0b36e8aa`
+- Natives Windows-Paket (`viewer-1.5.2-windows.zip`): SHA-256 `b1577aaa362cc43a117a9977b73e6e677e40125b555764507aae114ab7ebb361`
+- `outlook/classic/validators/HybridXmlCheck.java` (LF, im Build verifiziert): SHA-256 `7e64f4f4a4e41c505b4230bd3f0bb5e64dbc73d054dd634f05293df025444c0c`
+
+### Gebündelte lokale Nachweise (nach Behebung der Review-Befunde)
+- **Unabhängiges Code- & Sicherheitsreview:** 1 High- (XMP-vs-XML-Abgleich für Hybrid-`XRECHNUNG`), 8 Medium- (900-KiB-Reportbudget in `HybridXmlCheck.java`, `ValidationOverview`-Zuordnung für Hybrid-`XRECHNUNG`, Skonto-`#BASISBETRAG=`/Überlaufschutz, CII-BT-89-Pfad, robusteres `SuggestSeparateXml` mit Währungs- und Mehrwort-Lieferantenabgleich, isolierte BG-24-Fehlerbehandlung, UNC-/Reparse-Schutz bei Drag & Drop / `LoadLocalFiles`, Thread-Sicherheit & `LastReport`-Reset) sowie gezielte Low-Befunde behoben und gezielt nachgetestet.
+- **`python tools/test_validation_maintenance.py`:** 7/7 bestanden.
+- **`PortableTests.csproj`:** bestanden (inkl. 6 Overview- und 18 German-XML-Checks).
+- **`python outlook/classic/scripts/build.py` (x86 & x64):** `0 Warning(s), 0 Error(s)`, inkl. `HelperSha`-Check, `SetupDetectionTests`, `ComStartupTests` (inkl. DispId `113` / `GetNoteEnabled`), `AttachmentCollectionTests`, `OutlookCheckStatusTests`, `--startup-test`, `test_pdf_raster.py`, `BoundedPdfWorkerTests`, `BoundedJavaWorkerTests`, `ValidationReportDialogTests` (in Session `0` nicht-modal über `Application.Run(form)`) und `InvoiceEngineTests` (19/19).
+- **`test_handoff.py`:** 14/14 bestanden (x86 & x64).
+- **`test_hybrid_xml_sidecar.py`:** 12/12 bestanden (alle 30 Laufzeitregeln bytegleich, alle 5 FeRD-Profile gültig, `location` + `message` bei `BR-CO-16`, Bericht `< 1 MiB`).
+- **`test_preview.py`:** x64 und x86 bestanden (`Belegvisier 1.5.2`, `1028×676`).
+- **Metadaten:** alle 6 nativen Payloads (`OutlookPreview.exe`, `OutlookSetup.exe`, `EInvoiceViewer.Outlook.dll` für x86/x64) weisen `Belegvisier` / `BEE-SCHMIEDE` / `1.5.2.0` aus.
+- **Microsoft Defender (`1.1.26110.10`, Signaturen `1.467.87.0`, Echtzeitschutz aktiv):** `installer`, `setup-extracted` (343 Dateien / 120.637.869 Bytes) und `native-payload` ohne Befund abgeschlossen (`Exitcode 0`).
+
+### Weiterhin offen (getrennt ausgewiesen)
+- Praktische Outlook-Classic-Abnahme **W1–W7** auf echtem x86-/x64-Outlook (inkl. `ShowDialog` im interaktiven Betrieb, `GetNoteEnabled` im Ribbon, DPI-Skalierung und Process-Monitor-Netzwerkspur).
+- **ZUGFeRD 2.6 / Factur-X 1.10 (ab 04.01.2027):** erfordert einen manuellen Download bei FeRD; bestehender 2.5.2-Regelsatz bleibt unverändert.
+- Fehlende Authenticode-Signatur und nicht vollständiger amtlicher DPMA-/EUIPO-Markenabgleich.
+- **#73** (Mustang 2.27.0): bewertet und geschlossen (nicht in der Laufzeit erforderlich). **#38** bleibt zurückgestellt.

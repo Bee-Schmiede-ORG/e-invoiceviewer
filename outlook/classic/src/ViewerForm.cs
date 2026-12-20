@@ -26,7 +26,7 @@ namespace EInvoiceViewer.OutlookClassic {
         private int zoomIndex=-1;
         private readonly Button compare=new Button {Text="Original-PDF gegenüberstellen",AutoSize=true,Enabled=false};
         private int comparisonGeneration,pdfPage,pdfPages;
-        private bool pdfBusy,pdfClosePending,pdfComparisonRequested;
+        private bool pdfBusy,pdfClosePending,pdfComparisonRequested,reloadingData;
         private bool validationRunning;
         private readonly Button validate=new Button {Text="Rechnung prüfen",AutoSize=true};
         private readonly Button showReport=new Button {Text="Prüfbericht",AutoSize=true,Enabled=false};
@@ -150,6 +150,7 @@ namespace EInvoiceViewer.OutlookClassic {
             invoices.DataSource=data;
             UpdateOriginalButton();
             invoices.SelectedIndexChanged+=async delegate {
+                if(reloadingData) return;
                 UpdateOriginalButton(); ResetComparison();
                 UpdateInvoiceNavigation();
                 if(ready) ShowInvoice();
@@ -370,7 +371,7 @@ namespace EInvoiceViewer.OutlookClassic {
             nextInvoice.Enabled=invoices.SelectedIndex>=0 && invoices.SelectedIndex+1<invoices.Items.Count;
         }
         private static bool IsSupportedLocalFile(string path) {
-            if(String.IsNullOrWhiteSpace(path) || !File.Exists(path)) return false;
+            if(String.IsNullOrWhiteSpace(path) || path.StartsWith(@"\\",StringComparison.Ordinal)) return false;
             return path.EndsWith(".xml",StringComparison.OrdinalIgnoreCase) ||
                 path.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase) ||
                 path.EndsWith(".p7m",StringComparison.OrdinalIgnoreCase) ||
@@ -405,7 +406,9 @@ namespace EInvoiceViewer.OutlookClassic {
                 OutlookStatusToken=null;
                 pdfComparisonRequested=false;
                 currentData=loaded;
-                invoices.DataSource=currentData;
+                reloadingData=true;
+                try {invoices.DataSource=currentData;}
+                finally {reloadingData=false;}
                 UpdateOriginalButton();
                 ResetComparison();
                 UpdateInvoiceNavigation();
@@ -522,23 +525,31 @@ namespace EInvoiceViewer.OutlookClassic {
                 MessageBox.Show(this,"Die optionale Regelprüfung unterstützt XRechnung-XML und Hybrid-PDF, keine Legacy- oder CMS-Dateien.","Rechnung prüfen");
                 return;
             }
-            validationRunning=true;validate.Enabled=false;validationState.Text="Validierung läuft lokal …";
+            validationRunning=true;validate.Enabled=false;showReport.Enabled=false;invoice.LastReport=null;
+            validationState.Text="Validierung läuft lokal …";
             try {
-                CheckReport report=await System.Threading.Tasks.Task.Run(()=>invoice.OriginalPdf!=null
-                    ? HybridValidation.Check(invoice.OriginalPdf)
-                    : InvoiceValidation.Run(invoice.OriginalBytes,false,invoice.Document,BoundedPdfWorker.RunJava));
+                byte[] originalBytes=invoice.OriginalBytes;
+                byte[] originalPdf=invoice.OriginalPdf;
+                CheckReport report=await System.Threading.Tasks.Task.Run(()=>{
+                    if(originalPdf!=null) return HybridValidation.Check(originalPdf);
+                    if(originalBytes==null || originalBytes.Length==0 || originalBytes.Length>InvoiceEngine.MaxFile)
+                        return new CheckReport(CheckStatus.Technical,InvoiceValidation.KositProfile,"Originaldatei fehlt oder überschreitet das Größenlimit.");
+                    using(var xmlStream=new MemoryStream(originalBytes,false))
+                        return InvoiceValidation.Run(originalBytes,false,InvoiceValidation.ReadSafe(xmlStream),BoundedPdfWorker.RunJava);
+                });
                 if(IsDisposed) return;
                 invoice.LastReport=report;
                 invoice.ValidationSummary=report.WarningCount>0 ? report.SummaryWithCounts : report.Summary;
                 OutlookCheckStatus.Publish(OutlookStatusToken, report.Status==CheckStatus.Valid ? (HybridXmlResult.IsRestrictedReport(report) ? OutlookCheckStatus.Restricted : OutlookCheckStatus.Valid) :
                     report.Status==CheckStatus.Invalid ? OutlookCheckStatus.Invalid :
-                    report.Status==CheckStatus.Technical ? OutlookCheckStatus.Technical : OutlookCheckStatus.NotChecked, invoice.OriginalBytes);
+                    report.Status==CheckStatus.Technical ? OutlookCheckStatus.Technical : OutlookCheckStatus.NotChecked, originalBytes);
                 if(ReferenceEquals(invoices.SelectedItem,invoice)) {
                     validationState.Text="Validierung: "+report.Summary;
                     ValidationReportDialog.Show(this,report,invoice);
                 }
             } catch(Exception error) {
                 Diagnostics.Write("validation request failed",error);
+                invoice.LastReport=null;
                 invoice.ValidationSummary="technisch nicht prüfbar";
             } finally {validationRunning=false;if(!IsDisposed) UpdateOriginalButton();}
         }
@@ -611,7 +622,7 @@ namespace EInvoiceViewer.OutlookClassic {
             Invoice selected = invoices.SelectedItem as Invoice;
             saveOriginal.Enabled=selected?.OriginalBytes!=null;
             validate.Enabled=!validationRunning && selected?.Document!=null;
-            showReport.Enabled=selected?.LastReport!=null;
+            showReport.Enabled=!validationRunning && selected?.LastReport!=null;
             copyPaymentItem.Enabled=selected?.Document!=null && GermanInvoice.IsSupported(selected.Document.DocumentElement);
             validationState.Text="Validierung: "+(selected?.ValidationSummary??(selected?.Document==null?"nicht formal prüfbar":"nicht geprüft"));
         }

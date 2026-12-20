@@ -125,9 +125,9 @@ namespace EInvoiceViewer.OutlookClassic {
                 RegexOptions.Multiline|RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
             return values.Count==1 ? values[0].Groups["value"].Value.Trim() : null;
         }
-        private static bool HasStrictLabel(string text,string allowedLabels) {
-            return Regex.IsMatch(text,@"^[ \t]*(?:"+allowedLabels+@")[ \t]*:",
-                RegexOptions.Multiline|RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        private static bool HasDuplicateLabel(string text,string allowedLabels) {
+            return Regex.Matches(text,@"^[ \t]*(?:"+allowedLabels+@")[ \t]*:",
+                RegexOptions.Multiline|RegexOptions.IgnoreCase|RegexOptions.CultureInvariant).Count>1;
         }
         private static readonly HashSet<string> SellerStopWords=new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
             "gmbh","mbh","ag","kg","ohg","ug","gbr","ev","inc","ltd","corp","llc","se","co","und","der","die","das","van","von","rechnung","lieferant","firma"
@@ -135,11 +135,24 @@ namespace EInvoiceViewer.OutlookClassic {
         private static bool MatchesSeller(string text,string seller) {
             if(String.IsNullOrWhiteSpace(seller)) return false;
             if(text.IndexOf(seller.Trim(),StringComparison.OrdinalIgnoreCase)>=0) return true;
+            var required=new List<string>(3);
             foreach(Match word in Regex.Matches(seller,@"[\p{L}0-9]{4,}")) {
                 if(SellerStopWords.Contains(word.Value)) continue;
-                return Regex.IsMatch(text,@"(?<![\p{L}0-9])"+Regex.Escape(word.Value)+@"(?![\p{L}0-9])",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+                required.Add(word.Value);
+                if(required.Count>=3) break;
             }
-            return false;
+            if(required.Count==0) return false;
+            foreach(string token in required) {
+                if(!Regex.IsMatch(text,@"(?<![\p{L}0-9])"+Regex.Escape(token)+@"(?![\p{L}0-9])",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant))
+                    return false;
+            }
+            return true;
+        }
+        private static bool MatchesCurrency(string text,string currency) {
+            if(String.IsNullOrWhiteSpace(currency)) return true;
+            if(Regex.IsMatch(text,@"(?<![A-Za-z])"+Regex.Escape(currency.Trim())+@"(?![A-Za-z])",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant))
+                return true;
+            return String.Equals(currency.Trim(),"EUR",StringComparison.OrdinalIgnoreCase) && text.IndexOf('€')>=0;
         }
         private static bool MatchesAmount(string text,decimal value) {
             string dePlain=value.ToString("0.00",CultureInfo.InvariantCulture).Replace('.',',');
@@ -160,17 +173,16 @@ namespace EInvoiceViewer.OutlookClassic {
             const string numberLabels=@"Rechnungsnummer|Rechnungs[- ]?Nr\.";
             const string dateLabels="Rechnungsdatum";
             const string grossLabels="Bruttobetrag|Brutto gesamt";
-            bool anyStrictLabel=HasStrictLabel(text,sellerLabels) || HasStrictLabel(text,numberLabels) ||
-                HasStrictLabel(text,dateLabels) || HasStrictLabel(text,grossLabels);
-            if(anyStrictLabel) {
-                string seller=UniquePdfField(text,sellerLabels);
-                string number=UniquePdfField(text,numberLabels);
-                string date=UniquePdfField(text,dateLabels);
-                string gross=UniquePdfField(text,grossLabels);
-                if(seller==null || number==null || date==null || gross==null) return -1;
+            if(HasDuplicateLabel(text,sellerLabels) || HasDuplicateLabel(text,numberLabels) ||
+               HasDuplicateLabel(text,dateLabels) || HasDuplicateLabel(text,grossLabels)) return -1;
+            string sellerLabel=UniquePdfField(text,sellerLabels);
+            string numberLabel=UniquePdfField(text,numberLabels);
+            string dateLabel=UniquePdfField(text,dateLabels);
+            string grossLabel=UniquePdfField(text,grossLabels);
+            if(sellerLabel!=null && numberLabel!=null && dateLabel!=null && grossLabel!=null) {
                 DateTime pdfDate;
-                if(!DateTime.TryParseExact(date,new[]{"dd.MM.yyyy","yyyy-MM-dd"},CultureInfo.InvariantCulture,DateTimeStyles.None,out pdfDate)) return -1;
-                Match money=Regex.Match(gross,@"^(?<value>-?[0-9]{1,13}[,.][0-9]{2})[ \t]+(?<currency>[A-Z]{3})$");
+                if(!DateTime.TryParseExact(dateLabel,new[]{"dd.MM.yyyy","yyyy-MM-dd"},CultureInfo.InvariantCulture,DateTimeStyles.None,out pdfDate)) return -1;
+                Match money=Regex.Match(grossLabel,@"^(?<value>-?[0-9]{1,13}[,.][0-9]{2})[ \t]+(?<currency>[A-Z]{3})$");
                 decimal pdfAmount;
                 if(!money.Success || !Decimal.TryParse(money.Groups["value"].Value.Replace(',','.'),NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out pdfAmount)) return -1;
                 int candidate=-1;
@@ -180,7 +192,7 @@ namespace EInvoiceViewer.OutlookClassic {
                     var meta=GermanInvoice.ReadReportMetadata(invoice.Document.DocumentElement);
                     var amount=GermanInvoice.ReadReportGross(invoice.Document.DocumentElement);
                     decimal total;
-                    if(String.Equals(seller,meta[0],StringComparison.OrdinalIgnoreCase) && number==meta[1] &&
+                    if(String.Equals(sellerLabel,meta[0],StringComparison.OrdinalIgnoreCase) && numberLabel==meta[1] &&
                         pdfDate.ToString("dd.MM.yyyy",CultureInfo.InvariantCulture)==meta[2] && money.Groups["currency"].Value==amount[1] &&
                         Decimal.TryParse(amount[0],NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out total) && total==pdfAmount) {
                         if(candidate>=0) return -1;
@@ -189,8 +201,8 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
                 return candidate;
             }
-            // Fallback for natural PDF letterheads without rigid "Label: Value" rows.
-            // Still requires all four independent invoice characteristics and a single unambiguous candidate.
+            // Fallback for natural PDF letterheads without all four rigid "Label: Value" rows.
+            // Still requires all independent invoice characteristics (incl. currency) and a single unambiguous candidate.
             int fallback=-1;
             for(int i=0;i<attachments.Count;i++) {
                 var invoice=attachments[i];
@@ -207,7 +219,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 string dateIso=parsedDate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
                 bool hasNumber=Regex.IsMatch(text,@"(?<![A-Za-z0-9\-/])"+Regex.Escape(number.Trim())+@"(?![A-Za-z0-9\-/])",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
                 bool hasDate=text.IndexOf(dateDe,StringComparison.Ordinal)>=0 || text.IndexOf(dateIso,StringComparison.Ordinal)>=0;
-                if(hasNumber && hasDate && MatchesSeller(text,seller) && MatchesAmount(text,total)) {
+                if(hasNumber && hasDate && MatchesSeller(text,seller) && MatchesAmount(text,total) && MatchesCurrency(text,amount[1])) {
                     if(fallback>=0) return -1;
                     fallback=i;
                 }
@@ -283,9 +295,11 @@ namespace EInvoiceViewer.OutlookClassic {
         }
         private static void AddEmbeddedBinary(List<EmbeddedFile> result,string base64,string fileName,string mimeCode) {
             if(result.Count>=200) throw new InvalidDataException("Zu viele Anlagen.");
-            if(base64==null || base64.Length>((MaxEmbedded+2)/3)*4+1024*1024) throw new InvalidDataException("Anlage größer als 10 MiB.");
+            if(String.IsNullOrWhiteSpace(base64)) return;
+            if(base64.Length>((MaxEmbedded+2)/3)*4+1024*1024) throw new InvalidDataException("Anlage größer als 10 MiB.");
             byte[] data=Convert.FromBase64String(base64);
-            if(data.Length==0 || data.Length>MaxEmbedded) throw new InvalidDataException("Anlage größer als 10 MiB.");
+            if(data.Length==0) throw new InvalidDataException("Anlage ist leer.");
+            if(data.Length>MaxEmbedded) throw new InvalidDataException("Anlage größer als 10 MiB.");
             string name=SafeName(fileName);
             if(Path.GetExtension(name).Length==0) {
                 string ext=MimeExtension(mimeCode);
@@ -322,14 +336,16 @@ namespace EInvoiceViewer.OutlookClassic {
                         string file=bin.Attributes?["filename"]?.Value?.Trim();
                         if(String.IsNullOrEmpty(file)) file=bin.ParentNode?.SelectSingleNode("ram:IssuerAssignedID",n)?.InnerText?.Trim();
                         string mime=bin.Attributes?["mimeCode"]?.Value?.Trim();
-                        AddEmbeddedBinary(result,bin.InnerText.Trim(),file,mime);
+                        try {AddEmbeddedBinary(result,bin.InnerText.Trim(),file,mime);}
+                        catch(FormatException) {} catch(InvalidDataException) {}
                     }
                 } else {
                     foreach(XmlNode bin in root.SelectNodes("cac:AdditionalDocumentReference/cac:Attachment/cbc:EmbeddedDocumentBinaryObject",n)) {
                         string file=bin.Attributes?["filename"]?.Value?.Trim();
                         if(String.IsNullOrEmpty(file)) file=bin.ParentNode?.ParentNode?.SelectSingleNode("cbc:ID",n)?.InnerText?.Trim();
                         string mime=bin.Attributes?["mimeCode"]?.Value?.Trim();
-                        AddEmbeddedBinary(result,bin.InnerText.Trim(),file,mime);
+                        try {AddEmbeddedBinary(result,bin.InnerText.Trim(),file,mime);}
+                        catch(FormatException) {} catch(InvalidDataException) {}
                     }
                 }
             }

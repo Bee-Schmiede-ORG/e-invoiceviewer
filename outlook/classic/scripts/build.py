@@ -29,6 +29,8 @@ assert compiler.exists(), ".NET Framework compiler not available"
 provenance = json.loads((root / "licenses/assosoftware-provenance.json").read_text(encoding="utf-8-sig"))
 assert hashlib.sha256((root / provenance["file"]).read_bytes()).hexdigest() == provenance["sha256"], "AssoSoftware XSL was modified"
 assert hashlib.sha256((root / provenance["license_file"]).read_bytes()).hexdigest() == provenance["license_sha256"], "AssoSoftware license was modified"
+helper_sha = re.search(r'private const string HelperSha="([0-9a-f]{64})";', (project / "src/HybridValidation.cs").read_text(encoding="utf-8")).group(1)
+assert hashlib.sha256((project / "validators/HybridXmlCheck.java").read_bytes()).hexdigest() == helper_sha, "HybridXmlCheck.java SHA-256 does not match HybridValidation.HelperSha"
 version = re.search(r'Version="([0-9]+\.[0-9]+\.[0-9]+)"', (project / "src/ProductInfo.cs").read_text(encoding="utf-8")).group(1)
 output = root / "dist" / ("viewer-" + version)
 sdk = cache / "sdk"

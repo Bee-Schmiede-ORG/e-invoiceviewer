@@ -1,7 +1,8 @@
 # Roadmap – Belegvisier für Outlook Classic
 
-**Stand:** 13.12.2026
-**Aktuelles Release:** [Belegvisier 1.5.1](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.1). Die praktische Outlook-Abnahme bleibt offen.
+**Stand:** 20.12.2026
+**Aktuelles veröffentlichtes Release:** [Belegvisier 1.5.1](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.1). Die praktische Outlook-Abnahme bleibt offen.
+**Unveröffentlichter Draft-Kandidat:** `Belegvisier 1.5.2` (`viewer-v1.5.2`, Draft – keine Freigabe und kein öffentliches Update). Lokale Nachweise, unabhängiges Review und Defender-Scan stehen in [Abnahme 1.5.0 / 1.5.2](docs/VIEWER-150-ABNAHME.md#belegvisier-152-unveröffentlichter-draft-kandidat) und [SECURITY-REVIEW.md](SECURITY-REVIEW.md). ZUGFeRD 2.6 (ab 04.01.2027) bleibt eine getrennte Wartungsentscheidung nach manuellem FeRD-Download.
 
 ## Abschlussstand und Wartung
 

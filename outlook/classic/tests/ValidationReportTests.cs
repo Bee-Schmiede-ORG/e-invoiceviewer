@@ -125,7 +125,15 @@ internal static class ValidationReportTests {
            minAreas[3].Status!=ValidationAreaStatus.Passed)
             throw new Exception("Restricted ZUGFeRD profile must mark EN 16931 as not applicable.");
 
-        Console.WriteLine("5 validation overview checks passed (valid, no double counting, no false green, container fail, restricted profile).");
+        var xrHybridFindings=new[]{new ValidationFinding("BR-DE-15","error","Käuferreferenz fehlt","/rsm:CrossIndustryInvoice[1]","XML-Regeln")};
+        var xrHybrid=new CheckReport(CheckStatus.Invalid,"ZUGFeRD / Factur-X · XRECHNUNG ("+InvoiceValidation.KositProfile+")","Fehler",null,xrHybridFindings,false)
+            .WithCounts(1,0,0).WithContainerStatus(CheckStatus.Valid);
+        var xrAreas=ValidationOverview.Create(xrHybrid,true);
+        if(xrAreas[2].Name!=ValidationOverview.AreaXRechnung || xrAreas[2].Status!=ValidationAreaStatus.Failed || xrAreas[2].Errors!=1 ||
+           xrAreas[1].Status!=ValidationAreaStatus.Passed || xrAreas[3].Status!=ValidationAreaStatus.Passed)
+            throw new Exception("Hybrid XRECHNUNG must route BR-DE errors to XRechnung-Zusatzregeln without false green.");
+
+        Console.WriteLine("6 validation overview checks passed (valid, no double counting, no false green, container fail, restricted profile, hybrid XRECHNUNG).");
     }
 
     private static void TestBundleExport() {

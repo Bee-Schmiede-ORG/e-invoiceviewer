@@ -104,14 +104,24 @@ namespace EInvoiceViewer.OutlookClassic {
         internal const string AreaPdfA="PDF/A-Konformität";
         internal const string AreaHybridContainer="Hybridcontainer / Einbettung / Metadaten";
 
-        internal static string AreaForFinding(ValidationFinding finding,bool isHybrid,bool isRestrictedHybrid) {
-            if(finding==null) return isHybrid ? AreaHybridProfile : AreaXRechnung;
+        internal static bool IsHybridXRechnung(CheckReport report) {
+            return report!=null && report.Profile!=null &&
+                report.Profile.StartsWith("ZUGFeRD / Factur-X · XRECHNUNG",StringComparison.Ordinal);
+        }
+
+        internal static string AreaForFinding(ValidationFinding finding,bool isHybrid,bool isRestrictedHybrid,bool isHybridXRechnung=false) {
+            if(finding==null) return isHybrid && !isHybridXRechnung ? AreaHybridProfile : AreaXRechnung;
             string code=finding.Rule??"";
             if(code.StartsWith("cvc-",StringComparison.Ordinal) || code.StartsWith("XSD",StringComparison.OrdinalIgnoreCase))
                 return AreaXsd;
             if(isHybrid) {
                 if(String.Equals(finding.Scope,"PDF/A-/Hybridcontainer",StringComparison.Ordinal))
                     return code.IndexOf("XMP",StringComparison.OrdinalIgnoreCase)>=0 ? AreaHybridContainer : AreaPdfA;
+                if(isHybridXRechnung) {
+                    if(code.StartsWith("BR-DE",StringComparison.Ordinal)) return AreaXRechnung;
+                    if(code.StartsWith("BR-",StringComparison.Ordinal) || code.StartsWith("PEPPOL-",StringComparison.Ordinal)) return AreaEn16931;
+                    return AreaXRechnung;
+                }
                 if(!isRestrictedHybrid && (code.StartsWith("BR-",StringComparison.Ordinal) || code.StartsWith("PEPPOL-",StringComparison.Ordinal)))
                     return AreaEn16931;
                 return AreaHybridProfile;
@@ -123,10 +133,11 @@ namespace EInvoiceViewer.OutlookClassic {
 
         internal static List<ValidationAreaSummary> Create(CheckReport report,bool isHybrid) {
             bool isRestricted=isHybrid && HybridXmlResult.IsRestrictedReport(report);
+            bool isHybridXRechnung=isHybrid && IsHybridXRechnung(report);
             var list=new List<ValidationAreaSummary> {
                 new ValidationAreaSummary(AreaXsd,ValidationAreaStatus.NotChecked),
                 new ValidationAreaSummary(AreaEn16931,isRestricted ? ValidationAreaStatus.NotApplicable : ValidationAreaStatus.NotChecked),
-                new ValidationAreaSummary(isHybrid ? AreaHybridProfile : AreaXRechnung,ValidationAreaStatus.NotChecked),
+                new ValidationAreaSummary(isHybrid && !isHybridXRechnung ? AreaHybridProfile : AreaXRechnung,ValidationAreaStatus.NotChecked),
                 new ValidationAreaSummary(AreaPdfA,isHybrid ? ValidationAreaStatus.NotChecked : ValidationAreaStatus.NotApplicable),
                 new ValidationAreaSummary(AreaHybridContainer,isHybrid ? ValidationAreaStatus.NotChecked : ValidationAreaStatus.NotApplicable)
             };
@@ -135,7 +146,7 @@ namespace EInvoiceViewer.OutlookClassic {
 
             if(report!=null) {
                 foreach(var finding in report.Findings) {
-                    string areaName=AreaForFinding(finding,isHybrid,isRestricted);
+                    string areaName=AreaForFinding(finding,isHybrid,isRestricted,isHybridXRechnung);
                     ValidationAreaSummary area;
                     if(!byName.TryGetValue(areaName,out area)) continue;
                     switch(finding.GermanLevel) {

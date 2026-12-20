@@ -84,26 +84,52 @@ namespace EInvoiceViewer.OutlookClassic {
                 return 1;
             }
         }
+        private static byte[] ReadLocalBounded(string path,long limit) {
+            if(String.IsNullOrWhiteSpace(path) || path.StartsWith(@"\\",StringComparison.Ordinal))
+                throw new InvalidDataException("Netzwerkpfade sind hier nicht zulässig.");
+            string full=Path.GetFullPath(path);
+            JobProtocol.LocalDirectory(Path.GetDirectoryName(full));
+            FileAttributes attrs=File.GetAttributes(full);
+            if((attrs&(FileAttributes.ReparsePoint|FileAttributes.Directory))!=0)
+                throw new InvalidDataException("Unzulässige Datei oder symbolische Verknüpfung.");
+            using(var stream=new FileStream(full,FileMode.Open,FileAccess.Read,FileShare.Read)) {
+                if(limit<0 || stream.Length>limit) throw new InvalidDataException("Die Datei ist zu groß.");
+                byte[] buffer=new byte[(int)stream.Length];
+                for(int offset=0;offset<buffer.Length;) {
+                    int read=stream.Read(buffer,offset,buffer.Length-offset);
+                    if(read==0) throw new InvalidDataException("Die Datei wurde während des Lesens verändert.");
+                    offset+=read;
+                }
+                if(stream.ReadByte()!=-1) throw new InvalidDataException("Die Datei wurde während des Lesens verändert.");
+                return buffer;
+            }
+        }
         internal static IList<Invoice> LoadLocalFiles(IEnumerable<string> paths) {
+            var pathList=new List<string>();
+            if(paths!=null) foreach(string path in paths) if(!String.IsNullOrWhiteSpace(path)) pathList.Add(path);
             var invoices=new List<Invoice>();
             long remaining=64L*1024*1024;
-            foreach(string path in paths) {
+            bool multi=pathList.Count>1;
+            foreach(string path in pathList) {
                 if(invoices.Count>=200) break;
-                if(String.IsNullOrWhiteSpace(path)) continue;
-                var info=new FileInfo(path);
-                if(!info.Exists) continue;
                 bool isEml=path.EndsWith(".eml",StringComparison.OrdinalIgnoreCase);
                 long limit=Math.Min(remaining,isEml ? InvoiceEngine.MaxMessage : InvoiceEngine.MaxFile);
-                if(info.Length>limit) throw new InvalidDataException("Die Datei ist zu groß.");
-                byte[] bytes=File.ReadAllBytes(path);
-                remaining-=bytes.Length;
-                if(isEml) {
-                    foreach(var part in InvoiceEngine.ReadEml(bytes,true,false,true)) {
-                        if(invoices.Count>=200) break;
-                        invoices.Add(part);
+                try {
+                    byte[] bytes=ReadLocalBounded(path,limit);
+                    remaining-=bytes.Length;
+                    if(isEml) {
+                        foreach(var part in InvoiceEngine.ReadEml(bytes,true,false,true)) {
+                            if(invoices.Count>=200) break;
+                            invoices.Add(part);
+                        }
+                    } else {
+                        invoices.Add(ReadNamedInvoice(bytes,Path.GetFileName(path),false));
                     }
-                } else {
-                    invoices.Add(ReadNamedInvoice(bytes,Path.GetFileName(path),false));
+                } catch(Exception error) when(multi && (error is InvalidDataException || error is IOException || error is UnauthorizedAccessException ||
+                    error is System.Xml.XmlException || error is System.Security.Cryptography.CryptographicException)) {
+                    invoices.Add(new Invoice {Name=Path.GetFileName(path),AttachmentKind="Nicht klassifizierbarer Anhang",
+                        AttachmentNotice="Die Datei konnte nicht sicher gelesen oder als Rechnung erkannt werden."});
+                    Diagnostics.Write("local multi-file load skipped entry",error);
                 }
             }
             MarkDuplicates(invoices);

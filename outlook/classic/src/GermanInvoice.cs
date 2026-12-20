@@ -16,7 +16,7 @@ namespace EInvoiceViewer.OutlookClassic {
         private const string Udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100";
         private const string Cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
         private const string Cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
-        private static readonly Regex SkontoPattern=new Regex(@"#SKONTO#TAGE=(\d+)#PROZENT=([0-9]+(?:[.,][0-9]+)?)#",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        private static readonly Regex SkontoPattern=new Regex(@"#SKONTO#TAGE=([0-9]+)#PROZENT=([0-9]+(?:[.,][0-9]+)?)#(?:BASISBETRAG=([0-9]+(?:[.,][0-9]+)?)#)?",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 
         internal static bool IsCii(XmlElement root) {
             return root!=null && root.LocalName=="CrossIndustryInvoice" && root.NamespaceURI==Cii;
@@ -175,24 +175,36 @@ namespace EInvoiceViewer.OutlookClassic {
         }
         private static void AppendSkonto(StringBuilder h,string terms,string payableText,string currency,string issueDateText) {
             if(String.IsNullOrWhiteSpace(terms) || String.IsNullOrWhiteSpace(payableText)) return;
+            const decimal MaxSkontoAmount=1000000000000m;
             decimal payable;
-            if(!Decimal.TryParse(payableText,NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out payable)) return;
+            if(!Decimal.TryParse(payableText,NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out payable) ||
+               payable<=0m || payable>MaxSkontoAmount) return;
             DateTime issueDate;
             bool hasIssueDate=DateTime.TryParseExact(issueDateText,"dd.MM.yyyy",CultureInfo.InvariantCulture,DateTimeStyles.None,out issueDate);
             int shown=0;
             foreach(Match m in SkontoPattern.Matches(terms)) {
-                if(++shown>3) break;
+                if(shown>=3) break;
+                if(!m.Groups[3].Success && m.Index+m.Length<terms.Length &&
+                   String.Compare(terms,m.Index+m.Length,"BASISBETRAG=",0,12,StringComparison.OrdinalIgnoreCase)==0) continue;
                 int days;
                 decimal percent;
                 if(!Int32.TryParse(m.Groups[1].Value,NumberStyles.None,CultureInfo.InvariantCulture,out days) || days<0 || days>365) continue;
                 string pctText=m.Groups[2].Value.Replace(',','.');
                 if(!Decimal.TryParse(pctText,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out percent) || percent<=0m || percent>=100m) continue;
-                decimal discount=Math.Round(payable*percent/100m,2,MidpointRounding.AwayFromZero);
+                decimal basis=payable;
+                if(m.Groups[3].Success) {
+                    string basisText=m.Groups[3].Value.Replace(',','.');
+                    if(!Decimal.TryParse(basisText,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out basis) || basis<=0m || basis>MaxSkontoAmount) continue;
+                }
+                decimal discount=Math.Round(basis*percent/100m,2,MidpointRounding.AwayFromZero);
                 decimal reduced=payable-discount;
+                if(reduced<0m) continue;
                 string unit=currency.Length==0 ? "" : " "+currency;
-                string dueHint=hasIssueDate ? " (bis "+issueDate.AddDays(days).ToString("dd.MM.yyyy",CultureInfo.InvariantCulture)+")" : "";
+                string dueHint=hasIssueDate && issueDate<=DateTime.MaxValue.AddDays(-days)
+                    ? " (bis "+issueDate.AddDays(days).ToString("dd.MM.yyyy",CultureInfo.InvariantCulture)+")" : "";
                 Field(h,"Skonto (Rechenhilfe)",percent.ToString("0.##",CultureInfo.InvariantCulture)+" % bei Zahlung innerhalb von "+days+" Tagen"+dueHint+
                     ": -"+discount.ToString("0.00",CultureInfo.InvariantCulture)+unit+" → "+reduced.ToString("0.00",CultureInfo.InvariantCulture)+unit);
+                shown++;
             }
         }
         internal static string BuildPaymentSummary(XmlElement root) {
@@ -256,7 +268,7 @@ namespace EInvoiceViewer.OutlookClassic {
             string payment=Value(root,n,c ? sum+"ram:DuePayableAmount" : "cac:LegalMonetaryTotal/cbc:PayableAmount");
             string[] identity=ReadReportMetadata(root);
             h.Append("<header>");
-            if(screenBrand) h.Append("<p class=\"brand screen-brand\">").Append(ProductInfo.Title).Append("</p>");
+            if(screenBrand) h.Append("<p class=\"brand screen-brand\">").Append(E(ProductInfo.Title)).Append("</p>");
             h.Append(screenBrand ? "<p class=\"brand previous-brand\">" : "<p class=\"brand\">")
                 .Append("BEE-SCHMIEDE E-RECHNUNG</p><h1>").Append(E(title))
                 .Append("</h1><p>Strukturierte Rechnungsdaten – keine formale Validierung</p><dl class=\"quick\">");
@@ -342,8 +354,8 @@ namespace EInvoiceViewer.OutlookClassic {
                 Field(h,"BIC",Value(pay,n,c ? "ram:PayeeSpecifiedCreditorFinancialInstitution/ram:BICID" : "cac:PayeeFinancialAccount/cac:FinancialInstitutionBranch/cbc:ID"));
                 Field(h,"Zahlungsart",PaymentMeansLabel(Value(pay,n,c ? "ram:TypeCode" : "cbc:PaymentMeansCode")));
             }
-            Field(h,"Mandatsreferenz",Value(root,n,c ? s+"ram:DirectDebitMandateID" : "cac:PaymentMeans/cac:PaymentMandate/cbc:ID"));
-            Field(h,"Gläubiger-ID",Value(root,n,c ? s+"ram:CreditorReferenceID" : "cac:AccountingSupplierParty/cac:Party/cac:PartyIdentification/cbc:ID[@schemeID='SEPA']"));
+            Field(h,"Mandatsreferenz",Value(root,n,c ? s+"ram:SpecifiedTradePaymentTerms/ram:DirectDebitMandateID" : "cac:PaymentMeans/cac:PaymentMandate/cbc:ID"));
+            Field(h,"Gläubiger-ID",Value(root,n,c ? s+"ram:CreditorReferenceID" : "cac:AccountingSupplierParty/cac:Party/cac:PartyIdentification/cbc:ID[@schemeID='SEPA'] | cac:PayeeParty/cac:PartyIdentification/cbc:ID[@schemeID='SEPA']"));
             h.Append("</dl></section></main></body></html>");
             if(Encoding.UTF8.GetByteCount(h.ToString())>1400000) throw new InvalidDataException("Vorschau zu groß.");
             return h.ToString();

@@ -293,6 +293,9 @@ public final class HybridXmlCheck {
             out.append(c);
             prevSpace = false;
         }
+        if (out.length() > 0 && Character.isHighSurrogate(out.charAt(out.length() - 1))) {
+            out.setLength(out.length() - 1);
+        }
         return out.toString().trim();
     }
     private static String escapeXml(String raw) {
@@ -311,14 +314,30 @@ public final class HybridXmlCheck {
         return out.toString();
     }
     private static void write(Result result, Path destination) throws IOException {
-        // Bounded structured report; optional location/message values are control-stripped and XML-escaped.
+        // Bounded structured report; keep optional location/message only for the first 300 findings within 900 KiB UTF-8.
+        final int detailCountLimit = 300;
+        final int outputBudget = 900 * 1024;
         StringBuilder s = new StringBuilder("<hybridXmlResult status=\"").append(escapeXml(result.status))
             .append("\" profile=\"").append(escapeXml(result.profile)).append("\" detail=\"").append(escapeXml(result.detail)).append("\">");
-        for (Finding finding : result.findings) {
-            s.append("<finding rule=\"").append(escapeXml(finding.rule)).append("\" level=\"").append(escapeXml(finding.level)).append('"');
-            if (!finding.location.isEmpty()) s.append(" location=\"").append(escapeXml(finding.location)).append('"');
-            if (!finding.message.isEmpty()) s.append(" message=\"").append(escapeXml(finding.message)).append('"');
-            s.append("/>");
+        int usedBytes = s.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length + "</hybridXmlResult>".length();
+        for (int i = 0; i < result.findings.size(); i++) {
+            Finding finding = result.findings.get(i);
+            StringBuilder base = new StringBuilder("<finding rule=\"").append(escapeXml(finding.rule))
+                .append("\" level=\"").append(escapeXml(finding.level)).append('"');
+            int baseBytes = base.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length + 2;
+            if (i < detailCountLimit) {
+                StringBuilder extra = new StringBuilder();
+                if (!finding.location.isEmpty()) extra.append(" location=\"").append(escapeXml(finding.location)).append('"');
+                if (!finding.message.isEmpty()) extra.append(" message=\"").append(escapeXml(finding.message)).append('"');
+                int extraBytes = extra.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+                if (usedBytes + baseBytes + extraBytes <= outputBudget) {
+                    base.append(extra);
+                    baseBytes += extraBytes;
+                }
+            }
+            base.append("/>");
+            s.append(base);
+            usedBytes += baseBytes;
         }
         s.append("</hybridXmlResult>");
         Files.writeString(destination, s.toString(), java.nio.charset.StandardCharsets.UTF_8,

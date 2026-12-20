@@ -60,6 +60,16 @@ internal static class GermanInvoiceSmoke {
         string payText=GermanInvoice.BuildPaymentSummary(richDoc);
         Check(payText!=null && payText.Contains("DE89370400440532013000") && payText.Contains("COBADEFFXXX") &&
             payText.Contains("VZ-42") && payText.Contains("100.00 EUR"),"payment summary clipboard text");
-        Console.WriteLine("13 German XML smoke checks passed");
+        string skontoBasis=GermanInvoice.Render(Load(rich.Replace("#SKONTO#TAGE=14#PROZENT=2.00#","#SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=50.00#")));
+        Check(System.Net.WebUtility.HtmlDecode(skontoBasis).Contains("-1.00 EUR → 99.00 EUR"),"skonto BASISBETRAG respected");
+        string skontoBad=GermanInvoice.Render(Load(rich.Replace("#SKONTO#TAGE=14#PROZENT=2.00#","#SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=bad#")));
+        Check(!skontoBad.Contains("Skonto (Rechenhilfe)"),"malformed BASISBETRAG skipped");
+        string extreme=GermanInvoice.Render(Load(rich.Replace("2026-03-01","9999-12-31").Replace("<cbc:PayableAmount>100.00</cbc:PayableAmount>","<cbc:PayableAmount>79228162514264337593543950335</cbc:PayableAmount>")));
+        Check(extreme.Contains("RE-2026-42") && !extreme.Contains("Skonto (Rechenhilfe)"),"extreme date/amount does not crash rendering");
+        string negativePayable=GermanInvoice.Render(Load(rich.Replace("<cbc:PayableAmount>100.00</cbc:PayableAmount>","<cbc:PayableAmount>-100.00</cbc:PayableAmount>")));
+        Check(!negativePayable.Contains("Skonto (Rechenhilfe)"),"negative payable skips skonto");
+        string ciiMandate=GermanInvoice.Render(Load(cii.Replace("</ram:ApplicableHeaderTradeSettlement>","<ram:SpecifiedTradePaymentTerms><ram:DirectDebitMandateID>MANDAT-99</ram:DirectDebitMandateID></ram:SpecifiedTradePaymentTerms></ram:ApplicableHeaderTradeSettlement>")));
+        Check(ciiMandate.Contains("MANDAT-99"),"CII BT-89 mandate reference path");
+        Console.WriteLine("18 German XML smoke checks passed");
     }
 }

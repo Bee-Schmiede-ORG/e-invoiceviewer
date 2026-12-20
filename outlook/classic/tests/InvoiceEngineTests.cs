@@ -104,6 +104,12 @@ internal static class InvoiceEngineTests {
                 Check(InvoiceEngine.SuggestSeparateXml(natural,new[]{item,item})==-1,"natural fallback ambiguous");
                 Check(InvoiceEngine.SuggestSeparateXml(natural.Replace("12,50","12,51"),new[]{item})==-1,"natural fallback wrong amount");
                 Check(InvoiceEngine.SuggestSeparateXml(natural.Replace("Lieferant & Sohn GmbH","Andere AG"),new[]{item})==-1,"natural fallback wrong supplier");
+                string labeledPartial="Lieferant & Sohn GmbH\nRechnungsnummer: TEST/001\nDatum 14.07.2026\nEndbetrag 12,50 €";
+                Check(InvoiceEngine.SuggestSeparateXml(labeledPartial,new[]{item})==0,"natural fallback works with partial label");
+                Check(InvoiceEngine.SuggestSeparateXml(labeledPartial.Replace("12,50 €","12,50 USD"),new[]{item})==-1,"natural fallback rejects wrong currency");
+                string telekomSample=sample.Replace("Lieferant &amp; Sohn","Deutsche Telekom Technik GmbH");
+                Invoice telekom=InvoiceEngine.ReadInvoice(Bytes(telekomSample),"telekom.xml",false);
+                Check(InvoiceEngine.SuggestSeparateXml("Deutsche Bahn AG\nTEST/001\n14.07.2026\n12,50 EUR",new[]{telekom})==-1,"multi-word seller does not false-match single shared token");
             });
             Test("job overview preserves each row and binds identical-content hints",delegate {
                 Type preview=typeof(InvoiceEngine).Assembly.GetType("EInvoiceViewer.OutlookClassic.Preview",true);
@@ -212,10 +218,10 @@ internal static class InvoiceEngineTests {
                 var ublFiles=InvoiceEngine.Embedded(InvoiceEngine.ReadInvoice(Bytes(ublEmbed),"ubl.xml",false));
                 Check(ublFiles.Count==3 && ublFiles[0].Pdf && ublFiles[0].Name=="ls.pdf" && !ublFiles[1].Pdf && ublFiles[2].Name=="Zeiten.csv","UBL BG-24 attachments");
                 string ciiEmbed="<rsm:CrossIndustryInvoice xmlns:rsm='urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100' xmlns:ram='urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100'>"+
-                    "<rsm:ExchangedDocument><ram:ID>EMB-2</ram:ID></rsm:ExchangedDocument><rsm:SupplyChainTradeTransaction><ram:ApplicableHeaderTradeAgreement><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>D1</ram:IssuerAssignedID><ram:AttachmentBinaryObject mimeCode='application/pdf' filename='d1.pdf'>"+pdf+"</ram:AttachmentBinaryObject></ram:AdditionalReferencedDocument></ram:ApplicableHeaderTradeAgreement>"+
+                    "<rsm:ExchangedDocument><ram:ID>EMB-2</ram:ID></rsm:ExchangedDocument><rsm:SupplyChainTradeTransaction><ram:ApplicableHeaderTradeAgreement><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>BAD</ram:IssuerAssignedID><ram:AttachmentBinaryObject mimeCode='application/pdf' filename='bad.pdf'>!!!!!</ram:AttachmentBinaryObject></ram:AdditionalReferencedDocument><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>D1</ram:IssuerAssignedID><ram:AttachmentBinaryObject mimeCode='application/pdf' filename='d1.pdf'>"+pdf+"</ram:AttachmentBinaryObject></ram:AdditionalReferencedDocument></ram:ApplicableHeaderTradeAgreement>"+
                     "<ram:ApplicableHeaderTradeSettlement><ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:DuePayableAmount>1.00</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation></ram:ApplicableHeaderTradeSettlement></rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>";
                 var ciiFiles=InvoiceEngine.Embedded(InvoiceEngine.ReadInvoice(Bytes(ciiEmbed),"cii.xml",false));
-                Check(ciiFiles.Count==1 && ciiFiles[0].Pdf && ciiFiles[0].Name=="d1.pdf","CII BG-24 attachment");
+                Check(ciiFiles.Count==1 && ciiFiles[0].Pdf && ciiFiles[0].Name=="d1.pdf","CII BG-24 attachment survives corrupt sibling");
             });
             Test("process handoff validates paths, policy and cleanup",delegate {
                 string folder=JobProtocol.CreateFolder();

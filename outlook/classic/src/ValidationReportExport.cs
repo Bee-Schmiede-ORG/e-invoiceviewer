@@ -10,11 +10,9 @@ namespace EInvoiceViewer.OutlookClassic {
         private const int DefaultMaxBaseLength=100;
         private const int MaxWindowsPathLength=245;
 
-        private static readonly HashSet<string> ReservedDeviceNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
-            "CON","PRN","AUX","NUL",
-            "COM1","COM2","COM3","COM4","COM5","COM6","COM7","COM8","COM9",
-            "LPT1","LPT2","LPT3","LPT4","LPT5","LPT6","LPT7","LPT8","LPT9"
-        };
+        private static readonly System.Text.RegularExpressions.Regex ReservedDevicePattern=
+            new System.Text.RegularExpressions.Regex(@"^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]|CONIN\$|CONOUT\$)(?:\.|$)",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
         internal static string OriginalExtension(string invoiceName,bool isHybrid) {
             if(isHybrid || (!String.IsNullOrEmpty(invoiceName) && invoiceName.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase)))
@@ -206,23 +204,22 @@ namespace EInvoiceViewer.OutlookClassic {
 
         private static string ClampAndProtect(string stem,int maxLength) {
             if(stem.Length>maxLength) stem=stem.Substring(0,maxLength);
+            if(stem.Length>0 && Char.IsHighSurrogate(stem[stem.Length-1])) stem=stem.Substring(0,stem.Length-1);
             stem=stem.Trim(' ','.','_');
             if(stem.Length==0 || stem==".") stem="Rechnung";
 
             if(IsReservedWindowsName(stem)) {
                 string prefixed="_"+stem;
-                if(prefixed.Length>maxLength) prefixed=prefixed.Substring(0,maxLength).TrimEnd(' ','.','_');
+                if(prefixed.Length>maxLength) prefixed=prefixed.Substring(0,maxLength);
+                if(prefixed.Length>0 && Char.IsHighSurrogate(prefixed[prefixed.Length-1])) prefixed=prefixed.Substring(0,prefixed.Length-1);
+                prefixed=prefixed.TrimEnd(' ','.','_');
                 stem=prefixed.Length>0 && !IsReservedWindowsName(prefixed) ? prefixed : "Rechnung";
             }
             return stem;
         }
 
         private static bool IsReservedWindowsName(string name) {
-            if(String.IsNullOrEmpty(name)) return false;
-            if(ReservedDeviceNames.Contains(name)) return true;
-            int dot=name.IndexOf('.');
-            if(dot>0 && ReservedDeviceNames.Contains(name.Substring(0,dot))) return true;
-            return false;
+            return !String.IsNullOrEmpty(name) && ReservedDevicePattern.IsMatch(name);
         }
     }
 }

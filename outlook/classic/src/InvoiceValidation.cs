@@ -209,7 +209,7 @@ namespace EInvoiceViewer.OutlookClassic {
             if(original==null || original.Length==0 || original.Length>20*1024*1024)
                 return new CheckReport(CheckStatus.Technical,profile,"Originaldatei fehlt oder überschreitet das Größenlimit.");
             // Invoice documents are already parsed with DTD prohibited. Reject caller-supplied external hints as well.
-            if(invoice==null || invoice.SelectSingleNode("//processing-instruction('xml-stylesheet') | //@*[namespace-uri()='http://www.w3.org/2001/XMLSchema-instance' and (local-name()='schemaLocation' or local-name()='noNamespaceSchemaLocation')]")!=null)
+            if(invoice==null || invoice.SelectSingleNode("//processing-instruction('xml-stylesheet') | //@*[namespace-uri()='http://www.w3.org/2001/XMLSchema-instance' and (local-name()='schemaLocation' or local-name()='noNamespaceSchemaLocation')] | //@*[namespace-uri()='http://www.w3.org/XML/1998/namespace' and local-name()='base'] | //*[namespace-uri()='http://www.w3.org/2001/XInclude']")!=null)
                 return new CheckReport(CheckStatus.Technical,profile,"Das XML enthält externe Verarbeitungs- oder Schemahinweise. Diese werden nicht ausgeführt.");
             string tool=ToolDirectory;
             string java=ResolveJavaExecutable();

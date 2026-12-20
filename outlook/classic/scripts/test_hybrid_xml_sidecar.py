@@ -33,7 +33,10 @@ def run(java, worker, jar, rules, case, xml, work):
                "-Djavax.xml.accessExternalSchema=", "-Djavax.xml.accessExternalStylesheet=",
                "-cp", str(jar), str(worker), str(rules), str(input_xml), str(report_xml)]
     subprocess.run(command, cwd=work, timeout=35, check=True)
-    root = ET.fromstring(report_xml.read_bytes())
+    raw_report = report_xml.read_bytes()
+    if len(raw_report) >= 1024 * 1024:
+        raise ValueError(f"{case}: report exceeded 1 MiB budget ({len(raw_report)} bytes)")
+    root = ET.fromstring(raw_report)
     if root.tag != "hybridXmlResult" or set(root.attrib) != {"status", "profile", "detail"}:
         raise ValueError(f"{case}: worker protocol did not match contract")
     findings = [(x.get("rule"), x.get("level")) for x in root.findall("./finding")]

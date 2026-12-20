@@ -100,6 +100,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 layout.Controls.Add(Section(heading,statusFont),0,6);
                 if(hasFindings) {
                     bool isRestricted=isHybrid && HybridXmlResult.IsRestrictedReport(report);
+                    bool isHybridXRechnung=isHybrid && ValidationOverview.IsHybridXRechnung(report);
                     var detailHost=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Margin=Padding.Empty};
                     detailHost.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                     detailHost.RowStyles.Add(new RowStyle(SizeType.Percent,60));
@@ -113,9 +114,9 @@ namespace EInvoiceViewer.OutlookClassic {
                     var countLabel=new Label {AutoSize=true,Margin=new Padding(10,5,0,0)};
                     filterBar.Controls.AddRange(new Control[]{filterLabel,filter,countLabel});
 
-                    var findingsGrid=FindingsTable(report.Findings,isHybrid,isRestricted,"Alle",countLabel);
+                    var findingsGrid=FindingsTable(report.Findings,isHybrid,isRestricted,isHybridXRechnung,"Alle",countLabel);
                     filter.SelectedIndexChanged+=delegate {
-                        PopulateFindings(findingsGrid,report.Findings,isHybrid,isRestricted,filter.SelectedItem as string??"Alle",countLabel);
+                        PopulateFindings(findingsGrid,report.Findings,isHybrid,isRestricted,isHybridXRechnung,filter.SelectedItem as string??"Alle",countLabel);
                     };
 
                     var summaryBox=new TextBox {
@@ -262,7 +263,7 @@ namespace EInvoiceViewer.OutlookClassic {
             return grid;
         }
 
-        private static DataGridView FindingsTable(IList<ValidationFinding> findings,bool isHybrid,bool isRestricted,string filterLevel,Label countLabel) {
+        private static DataGridView FindingsTable(IList<ValidationFinding> findings,bool isHybrid,bool isRestricted,bool isHybridXRechnung,string filterLevel,Label countLabel) {
             var grid=new DataGridView {
                 AccessibleName="Detailbefunde",Dock=DockStyle.Fill,ReadOnly=true,RowHeadersVisible=false,
                 AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,
@@ -275,11 +276,11 @@ namespace EInvoiceViewer.OutlookClassic {
             grid.Columns.Add(new DataGridViewTextBoxColumn {HeaderText="Regel-ID",FillWeight=14,SortMode=DataGridViewColumnSortMode.NotSortable});
             grid.Columns.Add(new DataGridViewTextBoxColumn {HeaderText="Fundstelle / XML-Pfad",FillWeight=20,SortMode=DataGridViewColumnSortMode.NotSortable});
             grid.Columns.Add(new DataGridViewTextBoxColumn {HeaderText="Erläuterung / Meldung",FillWeight=32,SortMode=DataGridViewColumnSortMode.NotSortable});
-            PopulateFindings(grid,findings,isHybrid,isRestricted,filterLevel,countLabel);
+            PopulateFindings(grid,findings,isHybrid,isRestricted,isHybridXRechnung,filterLevel,countLabel);
             return grid;
         }
 
-        private static void PopulateFindings(DataGridView grid,IList<ValidationFinding> findings,bool isHybrid,bool isRestricted,string filterLevel,Label countLabel) {
+        private static void PopulateFindings(DataGridView grid,IList<ValidationFinding> findings,bool isHybrid,bool isRestricted,bool isHybridXRechnung,string filterLevel,Label countLabel) {
             grid.Rows.Clear();
             int shown=0;
             foreach(var f in findings) {
@@ -287,7 +288,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 if(filterLevel=="Fehler" && level!="Fehler") continue;
                 if(filterLevel=="Warnungen" && level!="Warnung") continue;
                 if(filterLevel=="Hinweise" && level!="Hinweis" && level!="Nicht ausgewiesen") continue;
-                string area=ValidationOverview.AreaForFinding(f,isHybrid,isRestricted);
+                string area=ValidationOverview.AreaForFinding(f,isHybrid,isRestricted,isHybridXRechnung);
                 string text=String.IsNullOrEmpty(f.Explanation) ? f.Message : f.Explanation+" — Original: "+f.Message;
                 string rule=String.IsNullOrWhiteSpace(f.Rule) ? "ohne Regelnummer" : f.Rule;
                 string loc=String.IsNullOrWhiteSpace(f.Location) ? "nicht ausgewiesen" : f.Location;
