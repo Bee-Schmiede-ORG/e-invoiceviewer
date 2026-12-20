@@ -22,9 +22,13 @@ internal static class HybridResultTests {
         Expect(Read("<hybridXmlResult status='valid' profile='MINIMUM'/>","EXTENDED"),CheckStatus.Technical);
         Expect(Read("<hybridXmlResult status='valid' profile='BASIC'><finding rule='BR-CO-16' level='error'/></hybridXmlResult>","BASIC"),CheckStatus.Technical);
         Expect(Read("<hybridXmlResult status='invalid' profile='BASIC'/>","BASIC"),CheckStatus.Technical);
-        var invalid=Read("<hybridXmlResult status='invalid' profile='BASIC'><finding rule='BR-CO-16' level='error'/></hybridXmlResult>","BASIC");
+        var invalid=Read("<hybridXmlResult status='invalid' profile='BASIC'><finding rule='BR-CO-16' level='error' location='/rsm:CrossIndustryInvoice[1]' message='Summe\u202E\t stimmt&#10;nicht'/></hybridXmlResult>","BASIC");
         Expect(invalid,CheckStatus.Invalid);
-        if(invalid.Findings.Count!=1 || invalid.Findings[0].Rule!="BR-CO-16") throw new Exception("Regelkennung fehlt.");
+        if(invalid.Findings.Count!=1 || invalid.Findings[0].Rule!="BR-CO-16" ||
+           invalid.Findings[0].Location!="/rsm:CrossIndustryInvoice[1]" ||
+           invalid.Findings[0].Message!="Summe stimmt nicht" ||
+           !invalid.Details.Contains("Original: Summe stimmt nicht"))
+            throw new Exception("Regelkennung, Fundstelle oder Originalmeldung fehlen/unsauber.");
         Expect(Read("<hybridXmlResult status='valid' profile='BASIC'><finding rule='BR-DE-19' level='warning'/></hybridXmlResult>","BASIC"),CheckStatus.Valid);
         Expect(Read("<hybridXmlResult status='technical' profile=''/>","BASIC"),CheckStatus.Technical);
         Expect(Read("<hybridXmlResult status='valid' profile='BASIC'><unexpected/></hybridXmlResult>","BASIC"),CheckStatus.Technical);

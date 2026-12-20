@@ -99,6 +99,11 @@ internal static class InvoiceEngineTests {
                 Check(InvoiceEngine.SuggestSeparateXml(text.Replace("Lieferant & Sohn","Andere GmbH"),new[]{item})==-1,"same invoice number but different supplier");
                 Check(InvoiceEngine.SuggestSeparateXml(text+"\nRechnungsnummer: TEST/999",new[]{item})==-1,"contradictory visible field");
                 Check(InvoiceEngine.SuggestSeparateXml("",new[]{item})==-1,"scan without text");
+                string natural="Rechnung\nMuster: Lieferant & Sohn GmbH\nNr. TEST/001 vom 14.07.2026\nEndbetrag EUR 12,50 inkl. USt.";
+                Check(InvoiceEngine.SuggestSeparateXml(natural,new[]{item})==0,"natural letterhead fallback");
+                Check(InvoiceEngine.SuggestSeparateXml(natural,new[]{item,item})==-1,"natural fallback ambiguous");
+                Check(InvoiceEngine.SuggestSeparateXml(natural.Replace("12,50","12,51"),new[]{item})==-1,"natural fallback wrong amount");
+                Check(InvoiceEngine.SuggestSeparateXml(natural.Replace("Lieferant & Sohn GmbH","Andere AG"),new[]{item})==-1,"natural fallback wrong supplier");
             });
             Test("job overview preserves each row and binds identical-content hints",delegate {
                 Type preview=typeof(InvoiceEngine).Assembly.GetType("EInvoiceViewer.OutlookClassic.Preview",true);
@@ -199,6 +204,18 @@ internal static class InvoiceEngineTests {
                 Check(InvoiceEngine.Embedded(invoice)[0].Pdf,"pdf");
                 value=value.Replace(pdf,Convert.ToBase64String(Bytes("<html>active</html>")));
                 Check(!InvoiceEngine.Embedded(InvoiceEngine.ReadInvoice(Bytes(value),"a.xml",false))[0].Pdf,"fake pdf");
+                string ublEmbed="<Invoice xmlns='urn:oasis:names:specification:ubl:schema:xsd:Invoice-2' xmlns:cbc='urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2' xmlns:cac='urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2'>"+
+                    "<cbc:ID>EMB-1</cbc:ID><cac:AdditionalDocumentReference><cbc:ID>Lieferschein</cbc:ID><cac:Attachment><cbc:EmbeddedDocumentBinaryObject mimeCode='application/pdf' filename='ls.pdf'>"+pdf+"</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference>"+
+                    "<cac:AdditionalDocumentReference><cbc:ID>Fake</cbc:ID><cac:Attachment><cbc:EmbeddedDocumentBinaryObject mimeCode='application/pdf' filename='fake.pdf'>"+Convert.ToBase64String(Bytes("<html>x</html>"))+"</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference>"+
+                    "<cac:AdditionalDocumentReference><cbc:ID>Zeiten</cbc:ID><cac:Attachment><cbc:EmbeddedDocumentBinaryObject mimeCode='text/csv'>"+Convert.ToBase64String(Bytes("a;b\n1;2"))+"</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference>"+
+                    "<cac:LegalMonetaryTotal><cbc:PayableAmount>1.00</cbc:PayableAmount></cac:LegalMonetaryTotal></Invoice>";
+                var ublFiles=InvoiceEngine.Embedded(InvoiceEngine.ReadInvoice(Bytes(ublEmbed),"ubl.xml",false));
+                Check(ublFiles.Count==3 && ublFiles[0].Pdf && ublFiles[0].Name=="ls.pdf" && !ublFiles[1].Pdf && ublFiles[2].Name=="Zeiten.csv","UBL BG-24 attachments");
+                string ciiEmbed="<rsm:CrossIndustryInvoice xmlns:rsm='urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100' xmlns:ram='urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100'>"+
+                    "<rsm:ExchangedDocument><ram:ID>EMB-2</ram:ID></rsm:ExchangedDocument><rsm:SupplyChainTradeTransaction><ram:ApplicableHeaderTradeAgreement><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>D1</ram:IssuerAssignedID><ram:AttachmentBinaryObject mimeCode='application/pdf' filename='d1.pdf'>"+pdf+"</ram:AttachmentBinaryObject></ram:AdditionalReferencedDocument></ram:ApplicableHeaderTradeAgreement>"+
+                    "<ram:ApplicableHeaderTradeSettlement><ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:DuePayableAmount>1.00</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation></ram:ApplicableHeaderTradeSettlement></rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>";
+                var ciiFiles=InvoiceEngine.Embedded(InvoiceEngine.ReadInvoice(Bytes(ciiEmbed),"cii.xml",false));
+                Check(ciiFiles.Count==1 && ciiFiles[0].Pdf && ciiFiles[0].Name=="d1.pdf","CII BG-24 attachment");
             });
             Test("process handoff validates paths, policy and cleanup",delegate {
                 string folder=JobProtocol.CreateFolder();
@@ -252,6 +269,8 @@ internal static class InvoiceEngineTests {
                     string[] actions={"OpenInvoice","CheckInvoice","SaveInvoiceNote","CopyInvoiceNote","ShowInvoiceHelp","ShowInvoiceInfo","CheckInvoiceUpdates"};
                     Check(buttons.Count==actions.Length,"ribbon buttons");
                     for(int i=0;i<actions.Length;i++) Check(((XmlElement)buttons[i]).GetAttribute("onAction")==actions[i],"ribbon command "+actions[i]);
+                    Check(((XmlElement)buttons[2]).GetAttribute("getEnabled")=="GetNoteEnabled" &&
+                          ((XmlElement)buttons[3]).GetAttribute("getEnabled")=="GetNoteEnabled","note buttons dynamic enable");
                     for(int i=0;i<2;i++) Check(((XmlElement)buttons[i]).GetAttribute("size")=="large" &&
                         ((XmlElement)buttons[i]).HasAttribute("image"),"large icon command "+actions[i]);
                     var labels=ribbon.GetElementsByTagName("labelControl",ui);

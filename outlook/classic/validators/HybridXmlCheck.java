@@ -35,7 +35,7 @@ public final class HybridXmlCheck {
     private static final String AGGREGATE = "_urn_un_unece_uncefact_data_standard_ReusableAggregateBusinessInformationEntity_100.xsd";
     private static final String UNQUALIFIED = "_urn_un_unece_uncefact_data_standard_UnqualifiedDataType_100.xsd";
     private record Profile(int index, String key, String label, String stylesheet, String guideline) {}
-    private record Finding(String rule, String level) {}
+    private record Finding(String rule, String level, String location, String message) {}
     private record Result(String status, String profile, String detail, List<Finding> findings) {}
     private static final List<Profile> PROFILES = List.of(
         new Profile(0, "MINIMUM", "MINIMUM", "MINIMUM", "urn:factur-x.eu:1p0:minimum"),
@@ -210,7 +210,11 @@ public final class HybridXmlCheck {
                     case "error", "fatal" -> "error";
                     default -> pass == 0 ? "error" : "info";
                 };
-                findings.add(new Finding(rule, level));
+                String location = boundText(entry.getAttribute("location"), 400);
+                String message = "";
+                NodeList texts = entry.getElementsByTagNameNS(SVRL, "text");
+                if (texts.getLength() > 0) message = boundText(texts.item(0).getTextContent(), 800);
+                findings.add(new Finding(rule, level, location, message));
             }
         }
         return findings;
@@ -266,15 +270,56 @@ public final class HybridXmlCheck {
             boolean valid = findings.stream().noneMatch(f -> "error".equals(f.level));
             return new Result(valid ? "valid" : "invalid", p.label, "schematron", findings);
         } catch (SchemaMismatch mismatch) {
-            return new Result("invalid", p.label, "xsd", List.of(new Finding("XSD", "error")));
+            return new Result("invalid", p.label, "xsd", List.of(new Finding("XSD", "error", "", "")));
         } catch (Exception problem) { return new Result("technical", p.label, "engine_error", List.of()); }
     }
+    private static String boundText(String raw, int limit) {
+        if (raw == null || raw.isEmpty()) return "";
+        StringBuilder out = new StringBuilder(Math.min(raw.length(), limit));
+        boolean prevSpace = true;
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            int type = Character.getType(c);
+            boolean ws = Character.isWhitespace(c) || Character.isISOControl(c) || type == Character.FORMAT;
+            if (ws) {
+                if (!prevSpace) {
+                    if (out.length() >= limit) break;
+                    out.append(' ');
+                    prevSpace = true;
+                }
+                continue;
+            }
+            if (out.length() >= limit) break;
+            out.append(c);
+            prevSpace = false;
+        }
+        return out.toString().trim();
+    }
+    private static String escapeXml(String raw) {
+        StringBuilder out = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            switch (c) {
+                case '&': out.append("&amp;"); break;
+                case '<': out.append("&lt;"); break;
+                case '>': out.append("&gt;"); break;
+                case '"': out.append("&quot;"); break;
+                case '\'': out.append("&apos;"); break;
+                default: out.append(c); break;
+            }
+        }
+        return out.toString();
+    }
     private static void write(Result result, Path destination) throws IOException {
-        // Report is ASCII plus a fixed space-bearing profile label; no raw user payload.
-        StringBuilder s = new StringBuilder("<hybridXmlResult status=\"").append(result.status)
-            .append("\" profile=\"").append(result.profile).append("\" detail=\"").append(result.detail).append("\">");
-        for (Finding finding : result.findings)
-            s.append("<finding rule=\"").append(finding.rule).append("\" level=\"").append(finding.level).append("\"/>");
+        // Bounded structured report; optional location/message values are control-stripped and XML-escaped.
+        StringBuilder s = new StringBuilder("<hybridXmlResult status=\"").append(escapeXml(result.status))
+            .append("\" profile=\"").append(escapeXml(result.profile)).append("\" detail=\"").append(escapeXml(result.detail)).append("\">");
+        for (Finding finding : result.findings) {
+            s.append("<finding rule=\"").append(escapeXml(finding.rule)).append("\" level=\"").append(escapeXml(finding.level)).append('"');
+            if (!finding.location.isEmpty()) s.append(" location=\"").append(escapeXml(finding.location)).append('"');
+            if (!finding.message.isEmpty()) s.append(" message=\"").append(escapeXml(finding.message)).append('"');
+            s.append("/>");
+        }
         s.append("</hybridXmlResult>");
         Files.writeString(destination, s.toString(), java.nio.charset.StandardCharsets.UTF_8,
             StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);

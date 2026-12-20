@@ -59,10 +59,7 @@ namespace EInvoiceViewer.OutlookClassic {
                         if(picker.ShowDialog()!=DialogResult.OK) return 0;
                         input=picker.FileName;
                     }
-                    if(new FileInfo(input).Length>InvoiceEngine.MaxMessage) throw new InvalidDataException("Die Datei ist zu groß.");
-                    byte[] bytes=File.ReadAllBytes(input);
-                    invoices=input.EndsWith(".eml",StringComparison.OrdinalIgnoreCase) ?
-                        InvoiceEngine.ReadEml(bytes,true,false,true) : new List<Invoice>{ReadNamedInvoice(bytes,Path.GetFileName(input),false)};
+                    invoices=LoadLocalFiles(new[]{input});
                 }
                 if(invoices.Count==0) throw new InvalidDataException("Keine unterstützte Rechnung gefunden.");
                 string xsl=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"shared","assets","assofattura.xsl");
@@ -86,6 +83,31 @@ namespace EInvoiceViewer.OutlookClassic {
                 MessageBox.Show(error is InvalidDataException ? error.Message : "Die Datei konnte nicht gelesen werden. Bitte eine gültige Rechnungsdatei auswählen.",ProductInfo.Title);
                 return 1;
             }
+        }
+        internal static IList<Invoice> LoadLocalFiles(IEnumerable<string> paths) {
+            var invoices=new List<Invoice>();
+            long remaining=64L*1024*1024;
+            foreach(string path in paths) {
+                if(invoices.Count>=200) break;
+                if(String.IsNullOrWhiteSpace(path)) continue;
+                var info=new FileInfo(path);
+                if(!info.Exists) continue;
+                bool isEml=path.EndsWith(".eml",StringComparison.OrdinalIgnoreCase);
+                long limit=Math.Min(remaining,isEml ? InvoiceEngine.MaxMessage : InvoiceEngine.MaxFile);
+                if(info.Length>limit) throw new InvalidDataException("Die Datei ist zu groß.");
+                byte[] bytes=File.ReadAllBytes(path);
+                remaining-=bytes.Length;
+                if(isEml) {
+                    foreach(var part in InvoiceEngine.ReadEml(bytes,true,false,true)) {
+                        if(invoices.Count>=200) break;
+                        invoices.Add(part);
+                    }
+                } else {
+                    invoices.Add(ReadNamedInvoice(bytes,Path.GetFileName(path),false));
+                }
+            }
+            MarkDuplicates(invoices);
+            return invoices;
         }
         private static Invoice ReadNamedInvoice(byte[] bytes,string name,bool senderMatches) {
             try {

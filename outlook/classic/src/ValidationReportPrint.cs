@@ -26,7 +26,7 @@ namespace EInvoiceViewer.OutlookClassic {
             PrintPdf(owner,body,null);
         }
 
-        internal static void SavePdfFile(Form owner,string body,string defaultName="Prüfbericht.pdf") {
+        internal static void SavePdfFile(Form owner,string body,string defaultName="Prüfbericht.pdf",string initialDirectory=null) {
             try {
                 if(!IsPdfPrinterAvailable()) {
                     MessageBox.Show(owner,"Microsoft Print to PDF ist nicht verfügbar. Sie können den Prüfbericht stattdessen als Textdatei speichern.",
@@ -35,6 +35,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
                 using(var chooser=new SaveFileDialog {
                     Title="Prüfbericht als PDF speichern (keine Überschreibung)",FileName=defaultName,
+                    InitialDirectory=String.IsNullOrEmpty(initialDirectory)?Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments):initialDirectory,
                     Filter="PDF-Datei|*.pdf",OverwritePrompt=false,RestoreDirectory=true
                 }) {
                     if(chooser.ShowDialog(owner)!=DialogResult.OK) return;

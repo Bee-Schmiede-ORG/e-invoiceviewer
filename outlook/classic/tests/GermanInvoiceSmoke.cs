@@ -38,6 +38,28 @@ internal static class GermanInvoiceSmoke {
         string multiHtml=GermanInvoice.Render(Load(multi));
         Check(multiHtml.Contains("1.91") && !multiHtml.Contains("999"),"VAT currency");
         Check(multiHtml.Contains("<th>Preisbasis</th>") && multiHtml.Contains("<td>100</td>"),"price base");
-        Console.WriteLine("11 German XML smoke checks passed");
+        string rich="<Invoice xmlns='urn:oasis:names:specification:ubl:schema:xsd:Invoice-2' xmlns:cbc='urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2' xmlns:cac='urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2'>"+
+            "<cbc:ID>RE-2026-42</cbc:ID><cbc:IssueDate>2026-03-01</cbc:IssueDate><cbc:InvoiceTypeCode>384</cbc:InvoiceTypeCode>"+
+            "<cbc:Note>Synthetischer Hinweis</cbc:Note><cbc:BuyerReference>991-12345-67</cbc:BuyerReference><cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>"+
+            "<cac:InvoicePeriod><cbc:StartDate>2026-02-01</cbc:StartDate><cbc:EndDate>2026-02-28</cbc:EndDate></cac:InvoicePeriod>"+
+            "<cac:OrderReference><cbc:ID>BEST-10</cbc:ID></cac:OrderReference><cac:ContractDocumentReference><cbc:ID>VER-20</cbc:ID></cac:ContractDocumentReference>"+
+            "<cac:AccountingSupplierParty><cac:Party><cac:PartyTaxScheme><cbc:CompanyID>DE123456789</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme><cac:PartyLegalEntity><cbc:RegistrationName>Muster GmbH</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>"+
+            "<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Rabatt</cbc:AllowanceChargeReason><cbc:Amount>10.00</cbc:Amount></cac:AllowanceCharge>"+
+            "<cac:PaymentMeans><cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cbc:PaymentID>VZ-42</cbc:PaymentID><cac:PayeeFinancialAccount><cbc:ID>DE89370400440532013000</cbc:ID><cac:FinancialInstitutionBranch><cbc:ID>COBADEFFXXX</cbc:ID></cac:FinancialInstitutionBranch></cac:PayeeFinancialAccount></cac:PaymentMeans>"+
+            "<cac:PaymentTerms><cbc:Note>#SKONTO#TAGE=14#PROZENT=2.00#</cbc:Note></cac:PaymentTerms>"+
+            "<cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount>100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount>119.00</cbc:TaxInclusiveAmount><cbc:PrepaidAmount>19.00</cbc:PrepaidAmount><cbc:PayableAmount>100.00</cbc:PayableAmount></cac:LegalMonetaryTotal>"+
+            "<cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode='C62'>2</cbc:InvoicedQuantity><cbc:LineExtensionAmount>100.00</cbc:LineExtensionAmount><cac:Item><cbc:Description>Monatspauschale</cbc:Description><cbc:Name>Beratung</cbc:Name></cac:Item></cac:InvoiceLine></Invoice>";
+        var richDoc=Load(rich);
+        string richHtml=GermanInvoice.Render(richDoc);
+        string richDecoded=System.Net.WebUtility.HtmlDecode(richHtml);
+        Check(!richHtml.Contains("<script>") && richDecoded.Contains("Korrekturrechnung") && richDecoded.Contains("DE123456789") && richDecoded.Contains("991-12345-67") &&
+            richDecoded.Contains("BEST-10") && richDecoded.Contains("VER-20") && richDecoded.Contains("01.02.2026 – 28.02.2026") &&
+            richDecoded.Contains("2 Stk.") && richDecoded.Contains("Monatspauschale") && richDecoded.Contains("Abschlag (-) 10.00") &&
+            richDecoded.Contains("19.00") && richDecoded.Contains("SEPA-Überweisung (58)") && richDecoded.Contains("COBADEFFXXX") &&
+            richDecoded.Contains("Skonto (Rechenhilfe)") && richDecoded.Contains("15.03.2026") && richDecoded.Contains("98.00 EUR"),"extended EN 16931 fields and skonto");
+        string payText=GermanInvoice.BuildPaymentSummary(richDoc);
+        Check(payText!=null && payText.Contains("DE89370400440532013000") && payText.Contains("COBADEFFXXX") &&
+            payText.Contains("VZ-42") && payText.Contains("100.00 EUR"),"payment summary clipboard text");
+        Console.WriteLine("13 German XML smoke checks passed");
     }
 }

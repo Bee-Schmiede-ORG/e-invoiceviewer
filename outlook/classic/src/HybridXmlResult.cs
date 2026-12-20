@@ -40,8 +40,10 @@ namespace EInvoiceViewer.OutlookClassic {
                 return Technical("Das Ergebnis der XML-Prüfung ist nicht eindeutig.");
 
             const int limit=300;
+            const int detailLimit=20000;
             int errorCount=0, warningCount=0, infoCount=0;
             var details=new StringBuilder("XML: offizielles XSD und Schematron nach "+Edition+" · "+expectedProfile+".");
+            bool detailsTruncated=false;
             var list=new List<ValidationFinding>();
             foreach(XmlNode child in root.ChildNodes) {
                 var node=child as XmlElement;
@@ -55,19 +57,42 @@ namespace EInvoiceViewer.OutlookClassic {
                 if(level=="warning") warningCount++;
                 if(level=="info") infoCount++;
                 if(list.Count>=limit) continue;
-                var f=new ValidationFinding(id,level,"Meldung des offiziellen "+expectedProfile+"-Prüfprofils.",null,"ZUGFeRD-XML");
+                string location=CleanAttribute(node.GetAttribute("location"),512);
+                string message=CleanAttribute(node.GetAttribute("message"),1500);
+                string text=message.Length>0 ? message : "Meldung des offiziellen "+expectedProfile+"-Prüfprofils.";
+                var f=new ValidationFinding(id,level,text,location,"ZUGFeRD-XML");
                 list.Add(f);
-                details.Append("\r\n").Append(f.GermanLevel).Append(": ").Append(id);
-                if(f.Explanation.Length!=0) details.Append(" · ").Append(f.Explanation);
+                if(details.Length<detailLimit) {
+                    var line=new StringBuilder("\r\n").Append(f.GermanLevel).Append(": ").Append(id);
+                    if(f.Explanation.Length!=0) line.Append(" · ").Append(f.Explanation);
+                    if(message.Length!=0) line.Append(f.Explanation.Length!=0 ? " — Original: " : " · ").Append(message);
+                    if(details.Length+line.Length<=detailLimit) details.Append(line);
+                    else detailsTruncated=true;
+                } else detailsTruncated=true;
             }
             if((outcome=="valid" && errorCount!=0) || (outcome=="invalid" && errorCount==0))
                 return Technical("Gesamtergebnis und ausgewiesene XML-Befunde widersprechen einander.");
             bool truncated=errorCount+warningCount+infoCount>list.Count;
-            if(truncated) details.Append("\r\n[Weitere Befunde gekürzt.]");
+            if(truncated || detailsTruncated) details.Append("\r\n[Weitere Befunde gekürzt.]");
             string counts="Meldungen der XML-Prüfung: "+errorCount+" Fehler · "+warningCount+" Warnungen · "+infoCount+" Hinweise";
             return new CheckReport(outcome=="valid"?CheckStatus.Valid:CheckStatus.Invalid,
                 Edition+" · "+expectedProfile,details.ToString(),counts,list,truncated)
                 .WithCounts(errorCount,warningCount,infoCount);
+        }
+
+        private static string CleanAttribute(string raw,int maxLength) {
+            if(String.IsNullOrEmpty(raw)) return "";
+            var sb=new StringBuilder(Math.Min(raw.Length,maxLength));
+            bool prevSpace=true;
+            foreach(char c in raw) {
+                if(Char.IsControl(c) || Char.GetUnicodeCategory(c)==System.Globalization.UnicodeCategory.Format || Char.IsWhiteSpace(c)) {
+                    if(!prevSpace && sb.Length<maxLength) {sb.Append(' ');prevSpace=true;}
+                    continue;
+                }
+                if(sb.Length>=maxLength) break;
+                sb.Append(c);prevSpace=false;
+            }
+            return sb.ToString().Trim();
         }
     }
 }

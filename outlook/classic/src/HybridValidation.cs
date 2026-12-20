@@ -8,7 +8,7 @@ namespace EInvoiceViewer.OutlookClassic {
         internal const string RuleZipName="ZUGFeRD-2.5.2-rules.zip";
         internal const string RuleZipSha="6c5497c93c4f5f9c137644ca132544b849a1aff3fe23020408ef7365c88cfb46";
         // Digest of the source shipped by this viewer, not a local program from user settings.
-        private const string HelperSha="b883e3a09c386ff42080542c83bb57ea1b711dd02d86752847afc0ecb396f248";
+        private const string HelperSha="cf7f81ffe04927649bb540c54453da3d65fc1844817dc8f8e571d1c6b01505f7";
         private const string HelperFile="HybridXmlCheck.java";
         private const int XmlLimit=2*1024*1024;
 
@@ -22,6 +22,26 @@ namespace EInvoiceViewer.OutlookClassic {
                     return new CheckReport(scope,Profile,"Hybridcontainer: "+container.Details+"\r\nXML-Regelprüfung nicht als Gesamturteil übernommen.")
                         .WithContainerStatus(container.Status)
                         .WithRawReport("verapdf-report.xml",container.VeraReportXml);
+                }
+                if(container.Profile=="XRECHNUNG") {
+                    if(container.Xml==null || container.Xml.Length==0 || container.Xml.Length>XmlLimit || String.IsNullOrEmpty(container.Flavour))
+                        return HybridXmlResult.Technical("Der Hybridcontainer lieferte kein eindeutiges XRECHNUNG-XML.")
+                            .WithContainerStatus(container.Status)
+                            .WithRawReport("verapdf-report.xml",container.VeraReportXml);
+                    System.Xml.XmlDocument xrechnungDoc;
+                    using(var xmlStream=new MemoryStream(container.Xml))
+                        xrechnungDoc=InvoiceValidation.ReadSafe(xmlStream);
+                    var kosit=InvoiceValidation.Run(container.Xml,false,xrechnungDoc,BoundedPdfWorker.RunJava);
+                    var xrCombined=new CheckReport(kosit.Status,
+                        Profile+" · XRECHNUNG ("+kosit.Profile+")",
+                        "Container: PDF/A "+container.Flavour+" und unterstützte Hybrid-Metadaten/Zuordnung geprüft.\r\n"+
+                        kosit.Details+"\r\nKeine inhaltliche Gleichheitsprüfung zwischen sichtbarem PDF und XML.",
+                        kosit.Counts,kosit.Findings,kosit.FindingsTruncated)
+                        .WithCounts(kosit.ErrorCount,kosit.WarningCount,kosit.HintCount)
+                        .WithContainerStatus(container.Status)
+                        .WithRawReport("verapdf-report.xml",container.VeraReportXml);
+                    foreach(var raw in kosit.RawReports) xrCombined=xrCombined.WithRawReport(raw.Key,raw.Value);
+                    return xrCombined;
                 }
                 string canonical=container.Profile=="EN 16931" ? "EN16931" : container.Profile;
                 if(!HybridXmlResult.KnownProfile(canonical) || container.Xml==null ||

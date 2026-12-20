@@ -99,9 +99,9 @@
       "name": "Mustangproject",
       "kind": "github-release",
       "upstream": "ZUGFeRD/mustangproject",
-      "observed": "2.26.0",
+      "observed": "2.27.0",
       "tag_prefix": "core-",
-      "artifact_policy": "Blocked in Viewer; observation only"
+      "artifact_policy": "Blocked in Viewer; observation only (2.27.0 reviewed under #73: not required in runtime, native veraPDF + HybridXmlCheck worker retained)"
     }
   ]
 }

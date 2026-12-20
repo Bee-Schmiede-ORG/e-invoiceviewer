@@ -22,6 +22,7 @@ namespace EInvoiceViewer.OutlookClassic {
         public string AttachmentNotice;
         internal string EmbeddedXmlFingerprint;
         internal string ValidationSummary;
+        internal CheckReport LastReport;
         public override string ToString() {
             return String.IsNullOrEmpty(AttachmentKind) ? Name : Name+"  |  "+AttachmentKind;
         }
@@ -124,34 +125,94 @@ namespace EInvoiceViewer.OutlookClassic {
                 RegexOptions.Multiline|RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
             return values.Count==1 ? values[0].Groups["value"].Value.Trim() : null;
         }
+        private static bool HasStrictLabel(string text,string allowedLabels) {
+            return Regex.IsMatch(text,@"^[ \t]*(?:"+allowedLabels+@")[ \t]*:",
+                RegexOptions.Multiline|RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        }
+        private static readonly HashSet<string> SellerStopWords=new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+            "gmbh","mbh","ag","kg","ohg","ug","gbr","ev","inc","ltd","corp","llc","se","co","und","der","die","das","van","von","rechnung","lieferant","firma"
+        };
+        private static bool MatchesSeller(string text,string seller) {
+            if(String.IsNullOrWhiteSpace(seller)) return false;
+            if(text.IndexOf(seller.Trim(),StringComparison.OrdinalIgnoreCase)>=0) return true;
+            foreach(Match word in Regex.Matches(seller,@"[\p{L}0-9]{4,}")) {
+                if(SellerStopWords.Contains(word.Value)) continue;
+                return Regex.IsMatch(text,@"(?<![\p{L}0-9])"+Regex.Escape(word.Value)+@"(?![\p{L}0-9])",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+            }
+            return false;
+        }
+        private static bool MatchesAmount(string text,decimal value) {
+            string dePlain=value.ToString("0.00",CultureInfo.InvariantCulture).Replace('.',',');
+            string deGrouped=value.ToString("#,##0.00",CultureInfo.InvariantCulture).Replace(',','\u0001').Replace('.',',').Replace('\u0001','.');
+            string enPlain=value.ToString("0.00",CultureInfo.InvariantCulture);
+            string enGrouped=value.ToString("#,##0.00",CultureInfo.InvariantCulture);
+            string prefix=value>=0m ? @"(?<![0-9.,\-])" : @"(?<![0-9.,])";
+            foreach(string variant in new[]{dePlain,deGrouped,enPlain,enGrouped}) {
+                if(Regex.IsMatch(text,prefix+Regex.Escape(variant)+@"(?![0-9])",RegexOptions.CultureInvariant))
+                    return true;
+            }
+            return false;
+        }
         public static int SuggestSeparateXml(string text,IList<Invoice> attachments) {
-            if(String.IsNullOrWhiteSpace(text) || text.Length>32*1024) return -1;
+            if(String.IsNullOrWhiteSpace(text) || text.Length>32*1024 || attachments==null) return -1;
             text=text.Replace("\r\n","\n").Replace('\r','\n');
-            string seller=UniquePdfField(text,"Lieferant|Rechnungssteller");
-            string number=UniquePdfField(text,@"Rechnungsnummer|Rechnungs[- ]?Nr\.");
-            string date=UniquePdfField(text,"Rechnungsdatum");
-            string gross=UniquePdfField(text,"Bruttobetrag|Brutto gesamt");
-            if(seller==null || number==null || date==null || gross==null) return -1;
-            DateTime pdfDate;
-            if(!DateTime.TryParseExact(date,new[]{"dd.MM.yyyy","yyyy-MM-dd"},CultureInfo.InvariantCulture,DateTimeStyles.None,out pdfDate)) return -1;
-            Match money=Regex.Match(gross,@"^(?<value>-?[0-9]{1,13}[,.][0-9]{2})[ \t]+(?<currency>[A-Z]{3})$");
-            decimal pdfAmount;
-            if(!money.Success || !Decimal.TryParse(money.Groups["value"].Value.Replace(',','.'),NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out pdfAmount)) return -1;
-            int candidate=-1;
+            const string sellerLabels="Lieferant|Rechnungssteller";
+            const string numberLabels=@"Rechnungsnummer|Rechnungs[- ]?Nr\.";
+            const string dateLabels="Rechnungsdatum";
+            const string grossLabels="Bruttobetrag|Brutto gesamt";
+            bool anyStrictLabel=HasStrictLabel(text,sellerLabels) || HasStrictLabel(text,numberLabels) ||
+                HasStrictLabel(text,dateLabels) || HasStrictLabel(text,grossLabels);
+            if(anyStrictLabel) {
+                string seller=UniquePdfField(text,sellerLabels);
+                string number=UniquePdfField(text,numberLabels);
+                string date=UniquePdfField(text,dateLabels);
+                string gross=UniquePdfField(text,grossLabels);
+                if(seller==null || number==null || date==null || gross==null) return -1;
+                DateTime pdfDate;
+                if(!DateTime.TryParseExact(date,new[]{"dd.MM.yyyy","yyyy-MM-dd"},CultureInfo.InvariantCulture,DateTimeStyles.None,out pdfDate)) return -1;
+                Match money=Regex.Match(gross,@"^(?<value>-?[0-9]{1,13}[,.][0-9]{2})[ \t]+(?<currency>[A-Z]{3})$");
+                decimal pdfAmount;
+                if(!money.Success || !Decimal.TryParse(money.Groups["value"].Value.Replace(',','.'),NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out pdfAmount)) return -1;
+                int candidate=-1;
+                for(int i=0;i<attachments.Count;i++) {
+                    var invoice=attachments[i];
+                    if(invoice.Document==null || invoice.OriginalPdf!=null || !invoice.Name.EndsWith(".xml",StringComparison.OrdinalIgnoreCase)) continue;
+                    var meta=GermanInvoice.ReadReportMetadata(invoice.Document.DocumentElement);
+                    var amount=GermanInvoice.ReadReportGross(invoice.Document.DocumentElement);
+                    decimal total;
+                    if(String.Equals(seller,meta[0],StringComparison.OrdinalIgnoreCase) && number==meta[1] &&
+                        pdfDate.ToString("dd.MM.yyyy",CultureInfo.InvariantCulture)==meta[2] && money.Groups["currency"].Value==amount[1] &&
+                        Decimal.TryParse(amount[0],NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out total) && total==pdfAmount) {
+                        if(candidate>=0) return -1;
+                        candidate=i;
+                    }
+                }
+                return candidate;
+            }
+            // Fallback for natural PDF letterheads without rigid "Label: Value" rows.
+            // Still requires all four independent invoice characteristics and a single unambiguous candidate.
+            int fallback=-1;
             for(int i=0;i<attachments.Count;i++) {
                 var invoice=attachments[i];
                 if(invoice.Document==null || invoice.OriginalPdf!=null || !invoice.Name.EndsWith(".xml",StringComparison.OrdinalIgnoreCase)) continue;
                 var meta=GermanInvoice.ReadReportMetadata(invoice.Document.DocumentElement);
                 var amount=GermanInvoice.ReadReportGross(invoice.Document.DocumentElement);
+                string seller=meta[0], number=meta[1], dateDe=meta[2];
                 decimal total;
-                if(String.Equals(seller,meta[0],StringComparison.OrdinalIgnoreCase) && number==meta[1] &&
-                    pdfDate.ToString("dd.MM.yyyy",CultureInfo.InvariantCulture)==meta[2] && money.Groups["currency"].Value==amount[1] &&
-                    Decimal.TryParse(amount[0],NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out total) && total==pdfAmount) {
-                    if(candidate>=0) return -1;
-                    candidate=i;
+                DateTime parsedDate;
+                if(String.IsNullOrWhiteSpace(seller) || String.IsNullOrWhiteSpace(number) || number.Trim().Length<3 ||
+                    !DateTime.TryParseExact(dateDe,"dd.MM.yyyy",CultureInfo.InvariantCulture,DateTimeStyles.None,out parsedDate) ||
+                    !Decimal.TryParse(amount[0],NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out total))
+                    continue;
+                string dateIso=parsedDate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+                bool hasNumber=Regex.IsMatch(text,@"(?<![A-Za-z0-9\-/])"+Regex.Escape(number.Trim())+@"(?![A-Za-z0-9\-/])",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+                bool hasDate=text.IndexOf(dateDe,StringComparison.Ordinal)>=0 || text.IndexOf(dateIso,StringComparison.Ordinal)>=0;
+                if(hasNumber && hasDate && MatchesSeller(text,seller) && MatchesAmount(text,total)) {
+                    if(fallback>=0) return -1;
+                    fallback=i;
                 }
             }
-            return candidate;
+            return fallback;
         }
         // Export the received bytes, not a reconstruction of the XML or PDF.
         public static void SaveOriginal(Invoice invoice, string destination) {
@@ -202,6 +263,36 @@ namespace EInvoiceViewer.OutlookClassic {
             if (Encoding.UTF8.GetByteCount(html) > 1900000) throw new InvalidDataException("Vorschau zu groß.");
             return html;
         }
+        private static bool IsVerifiedPdf(byte[] data,string name,string formatOrMime) {
+            bool hint=(name!=null && name.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase)) ||
+                String.Equals(formatOrMime,"PDF",StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(formatOrMime,"application/pdf",StringComparison.OrdinalIgnoreCase);
+            return hint && data.Length>=8 && Encoding.ASCII.GetString(data,0,5)=="%PDF-" &&
+                Regex.IsMatch(Latin1.GetString(data,Math.Max(0,data.Length-1024),Math.Min(1024,data.Length)),@"%%EOF\s*$");
+        }
+        private static string MimeExtension(string mime) {
+            if(String.IsNullOrWhiteSpace(mime)) return "";
+            switch(mime.Trim().ToLowerInvariant()) {
+                case "application/pdf": return ".pdf";
+                case "text/csv": return ".csv";
+                case "image/png": return ".png";
+                case "image/jpeg": return ".jpg";
+                case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": return ".xlsx";
+                default: return "";
+            }
+        }
+        private static void AddEmbeddedBinary(List<EmbeddedFile> result,string base64,string fileName,string mimeCode) {
+            if(result.Count>=200) throw new InvalidDataException("Zu viele Anlagen.");
+            if(base64==null || base64.Length>((MaxEmbedded+2)/3)*4+1024*1024) throw new InvalidDataException("Anlage größer als 10 MiB.");
+            byte[] data=Convert.FromBase64String(base64);
+            if(data.Length==0 || data.Length>MaxEmbedded) throw new InvalidDataException("Anlage größer als 10 MiB.");
+            string name=SafeName(fileName);
+            if(Path.GetExtension(name).Length==0) {
+                string ext=MimeExtension(mimeCode);
+                if(ext.Length!=0) name=SafeName(name+ext);
+            }
+            result.Add(new EmbeddedFile {Name=name,Bytes=data,Pdf=IsVerifiedPdf(data,name,mimeCode)});
+        }
         public static IList<EmbeddedFile> Embedded(Invoice invoice) {
             List<EmbeddedFile> result = new List<EmbeddedFile>();
             if (invoice.OriginalPdf != null) result.Add(new EmbeddedFile { Name=SafeName(invoice.Name),Bytes=invoice.OriginalPdf,Pdf=true });
@@ -216,11 +307,31 @@ namespace EInvoiceViewer.OutlookClassic {
                 byte[] data = Convert.FromBase64String(content);
                 if (data.Length > MaxEmbedded) throw new InvalidDataException("Anlage größer als 10 MiB.");
                 string name = SafeName(text("NomeAttachment"));
-                bool pdf = String.IsNullOrEmpty(text("AlgoritmoCompressione")) &&
-                    (name.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase) || text("FormatoAttachment").Equals("PDF",StringComparison.OrdinalIgnoreCase)) &&
-                    data.Length >= 8 && Encoding.ASCII.GetString(data,0,5) == "%PDF-" &&
-                    Regex.IsMatch(Latin1.GetString(data,Math.Max(0,data.Length-1024),Math.Min(1024,data.Length)),@"%%EOF\s*$");
+                bool pdf = String.IsNullOrEmpty(text("AlgoritmoCompressione")) && IsVerifiedPdf(data,name,text("FormatoAttachment"));
                 result.Add(new EmbeddedFile {Name=name,Bytes=data,Pdf=pdf});
+            }
+            XmlElement root=invoice.Document.DocumentElement;
+            if(GermanInvoice.IsSupported(root)) {
+                var n=new XmlNamespaceManager(invoice.Document.NameTable);
+                n.AddNamespace("cac","urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2");
+                n.AddNamespace("cbc","urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2");
+                n.AddNamespace("rsm","urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100");
+                n.AddNamespace("ram","urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100");
+                if(GermanInvoice.IsCii(root)) {
+                    foreach(XmlNode bin in root.SelectNodes("rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeAgreement/ram:AdditionalReferencedDocument/ram:AttachmentBinaryObject",n)) {
+                        string file=bin.Attributes?["filename"]?.Value?.Trim();
+                        if(String.IsNullOrEmpty(file)) file=bin.ParentNode?.SelectSingleNode("ram:IssuerAssignedID",n)?.InnerText?.Trim();
+                        string mime=bin.Attributes?["mimeCode"]?.Value?.Trim();
+                        AddEmbeddedBinary(result,bin.InnerText.Trim(),file,mime);
+                    }
+                } else {
+                    foreach(XmlNode bin in root.SelectNodes("cac:AdditionalDocumentReference/cac:Attachment/cbc:EmbeddedDocumentBinaryObject",n)) {
+                        string file=bin.Attributes?["filename"]?.Value?.Trim();
+                        if(String.IsNullOrEmpty(file)) file=bin.ParentNode?.ParentNode?.SelectSingleNode("cbc:ID",n)?.InnerText?.Trim();
+                        string mime=bin.Attributes?["mimeCode"]?.Value?.Trim();
+                        AddEmbeddedBinary(result,bin.InnerText.Trim(),file,mime);
+                    }
+                }
             }
             return result;
         }

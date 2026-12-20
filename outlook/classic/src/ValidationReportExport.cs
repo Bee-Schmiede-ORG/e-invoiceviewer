@@ -25,15 +25,20 @@ namespace EInvoiceViewer.OutlookClassic {
         }
 
         internal static string BuildBaseFileName(string[] metadata,string fallbackName,int maxLength=DefaultMaxBaseLength) {
-            if(maxLength<8) maxLength=8;
-            string seller=metadata!=null && metadata.Length>0 ? SanitizeSegment(metadata[0]) : "";
-            string number=metadata!=null && metadata.Length>1 ? SanitizeSegment(metadata[1]) : "";
-            string date=metadata!=null && metadata.Length>2 ? FormatDateSegment(metadata[2]) : "";
+            return BuildBaseFileNameForPattern(metadata,fallbackName,0,maxLength);
+        }
 
+        internal static string BuildBaseFileNameForPattern(string[] metadata,string fallbackName,int pattern,int maxLength=DefaultMaxBaseLength) {
+            if(maxLength<8) maxLength=8;
             var parts=new List<string>(3);
-            if(date.Length>0) parts.Add(date);
-            if(seller.Length>0) parts.Add(seller);
-            if(number.Length>0) parts.Add(number);
+            if(pattern!=2) {
+                string seller=metadata!=null && metadata.Length>0 ? SanitizeSegment(metadata[0]) : "";
+                string number=metadata!=null && metadata.Length>1 ? SanitizeSegment(metadata[1]) : "";
+                string date=metadata!=null && metadata.Length>2 ? FormatDateSegment(metadata[2]) : "";
+                if(pattern==0 && date.Length>0) parts.Add(date);
+                if(seller.Length>0) parts.Add(seller);
+                if(number.Length>0) parts.Add(number);
+            }
 
             string stem=parts.Count>0 ? String.Join("_",parts.ToArray()) : SanitizeFallback(fallbackName);
             if(stem.Length==0) stem="Rechnung";
@@ -55,6 +60,40 @@ namespace EInvoiceViewer.OutlookClassic {
             string safeBase=ClampAndProtect(baseName,Math.Min(DefaultMaxBaseLength,maxBaseForFolder));
             originalPath=Path.Combine(folder,safeBase+ext);
             reportPath=Path.Combine(folder,safeBase+ReportPdfSuffix);
+        }
+
+        internal static void AvailableTargetPaths(string folder,string baseName,string originalExtension,out string originalPath,out string reportPath) {
+            BuildTargetPaths(folder,baseName,originalExtension,out originalPath,out reportPath);
+            if(!PathOccupied(originalPath) && !PathOccupied(reportPath)) return;
+
+            string ext=String.IsNullOrWhiteSpace(originalExtension) ? ".xml" :
+                (originalExtension.StartsWith(".",StringComparison.Ordinal) ? originalExtension : "."+originalExtension);
+            int longerSuffix=Math.Max(ext.Length,ReportPdfSuffix.Length);
+            int maxBaseForFolder=Math.Min(DefaultMaxBaseLength,
+                MaxWindowsPathLength-folder.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar).Length-1-longerSuffix);
+            string safeBase=ClampAndProtect(String.IsNullOrWhiteSpace(baseName)?"Rechnung":baseName,maxBaseForFolder);
+            for(int i=2;i<=1000;i++) {
+                string suffix=" ("+i.ToString(CultureInfo.InvariantCulture)+")";
+                int stemLimit=maxBaseForFolder-suffix.Length;
+                if(stemLimit<1) break;
+                string stem=ClampAndProtect(safeBase,stemLimit);
+                string candidateOriginal=Path.Combine(folder,stem+suffix+ext);
+                string candidateReport=Path.Combine(folder,stem+suffix+ReportPdfSuffix);
+                if(!PathOccupied(candidateOriginal) && !PathOccupied(candidateReport)) {
+                    originalPath=candidateOriginal;
+                    reportPath=candidateReport;
+                    return;
+                }
+            }
+            string fallbackSuffix="-"+Guid.NewGuid().ToString("N").Substring(0,8);
+            int fallbackLimit=Math.Max(1,maxBaseForFolder-fallbackSuffix.Length);
+            string fallbackStem=ClampAndProtect(safeBase,fallbackLimit);
+            originalPath=Path.Combine(folder,fallbackStem+fallbackSuffix+ext);
+            reportPath=Path.Combine(folder,fallbackStem+fallbackSuffix+ReportPdfSuffix);
+        }
+
+        private static bool PathOccupied(string path) {
+            return File.Exists(path) || Directory.Exists(path);
         }
 
         internal static void SavePair(string originalPath,string reportPath,byte[] originalBytes,Action<string> writeReportPdf) {

@@ -10,6 +10,10 @@ using System.Windows.Forms;
 namespace EInvoiceViewer.OutlookClassic {
     internal static class ValidationReportDialog {
         internal static void Show(Form owner,CheckReport report,Invoice invoice) {
+            using(var dialog=BuildDialog(owner,report,invoice)) dialog.ShowDialog(owner);
+        }
+
+        internal static Form BuildDialog(Form owner,CheckReport report,Invoice invoice) {
             var timestamp=DateTime.Now;
             bool isHybrid=invoice.OriginalPdf!=null;
             bool cii=GermanInvoice.IsCii(invoice.Document.DocumentElement);
@@ -44,15 +48,17 @@ namespace EInvoiceViewer.OutlookClassic {
             string displayDetails=report.Details+(String.IsNullOrEmpty(report.NextStep)?"":"\r\n\r\nNächster Schritt: "+report.NextStep);
 
             Rectangle screen=owner==null ? Screen.FromPoint(Cursor.Position).WorkingArea : Screen.FromControl(owner).WorkingArea;
-            using(var titleFont=new Font(SystemFonts.MessageBoxFont.FontFamily,15,FontStyle.Bold))
-            using(var statusFont=new Font(SystemFonts.MessageBoxFont,FontStyle.Bold))
-            using(var dialog=new Form {
+            var titleFont=new Font(SystemFonts.MessageBoxFont.FontFamily,15,FontStyle.Bold);
+            var statusFont=new Font(SystemFonts.MessageBoxFont,FontStyle.Bold);
+            var dialog=new Form {
                 Text="Validierungsbericht · "+ProductInfo.Title,
                 ClientSize=new Size(Math.Min(900,screen.Width-24),Math.Min(780,screen.Height-54)),
                 MinimumSize=new Size(470,350),
                 StartPosition=FormStartPosition.CenterParent,MinimizeBox=false,ShowInTaskbar=false,
                 AutoScaleMode=AutoScaleMode.Dpi,Font=SystemFonts.MessageBoxFont
-            }) {
+            };
+            dialog.Disposed+=delegate {titleFont.Dispose();statusFont.Dispose();};
+            try {
                 WindowBranding.Apply(dialog);
                 bool hasFindings=report.Findings.Count>0;
                 const int rows=9;
@@ -140,6 +146,7 @@ namespace EInvoiceViewer.OutlookClassic {
                     WrapContents=true,BackColor=WindowBranding.Surface
                 };
                 var close=new Button {Text="Schließen",AutoSize=true,DialogResult=DialogResult.Cancel};
+                close.Click+=delegate {if(!dialog.Modal) dialog.Close();};
                 var save=new Button {Text="Prüfbericht speichern …",AutoSize=true};
                 var savePdf=new Button {Text="Als PDF speichern …",AutoSize=true};
                 var pdf=new Button {Text="Als PDF drucken …",AutoSize=true};
@@ -147,11 +154,20 @@ namespace EInvoiceViewer.OutlookClassic {
                 var csv=new Button {Text="Befunde als CSV …",AutoSize=true};
                 var saveBundle=new Button {Text="Rechnung & Prüfbericht speichern …",AutoSize=true};
                 saveBundle.Click+=delegate {SaveInvoiceAndReport(dialog,invoice,identity,isHybrid,printBody);};
-                savePdf.Click+=delegate {ValidationReportPrint.SavePdfFile(dialog,printBody);};
+                savePdf.Click+=delegate {
+                    string baseName=ValidationReportExport.BuildBaseFileNameForPattern(identity,invoice.Name,ViewerForm.ReadStoragePattern());
+                    ValidationReportPrint.SavePdfFile(dialog,printBody,baseName+ValidationReportExport.ReportPdfSuffix,TryConfiguredFolder());
+                };
                 pdf.Click+=delegate {ValidationReportPrint.SavePdf(dialog,printBody);};
-                save.Click+=delegate {Save(dialog,export,false);};
+                save.Click+=delegate {
+                    string baseName=ValidationReportExport.BuildBaseFileNameForPattern(identity,invoice.Name,ViewerForm.ReadStoragePattern());
+                    Save(dialog,export,false,baseName+"_Pruefbericht.txt",TryConfiguredFolder());
+                };
                 xml.Click+=delegate {SaveRawReports(dialog,report.RawReports);};
-                csv.Click+=delegate {Save(dialog,ValidationCsv.Write(report,metadata),true);};
+                csv.Click+=delegate {
+                    string baseName=ValidationReportExport.BuildBaseFileNameForPattern(identity,invoice.Name,ViewerForm.ReadStoragePattern());
+                    Save(dialog,ValidationCsv.Write(report,metadata),true,baseName+"_Pruefbefunde.csv",TryConfiguredFolder());
+                };
                 foreach(var button in new[]{close,saveBundle,save,savePdf,pdf,xml,csv}) WindowBranding.StyleButton(button,button==close);
                 buttons.Controls.Add(close);
                 buttons.Controls.Add(saveBundle);
@@ -166,7 +182,10 @@ namespace EInvoiceViewer.OutlookClassic {
                     close.Focus();
                     body.AutoScrollPosition=Point.Empty;
                 };
-                dialog.ShowDialog(owner);
+                return dialog;
+            } catch {
+                dialog.Dispose();
+                throw;
             }
         }
 
@@ -279,6 +298,15 @@ namespace EInvoiceViewer.OutlookClassic {
             grid.ClearSelection();
         }
 
+        private static string TryConfiguredFolder() {
+            try {
+                string folder=ViewerForm.ReadStorageFolder();
+                return String.IsNullOrWhiteSpace(folder) ? null : JobProtocol.LocalDirectory(folder);
+            } catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is ArgumentException || error is System.Security.SecurityException) {
+                return null;
+            }
+        }
+
         private static void SaveInvoiceAndReport(Form dialog,Invoice invoice,string[] identity,bool isHybrid,string printBody) {
             const string title="Rechnung & Prüfbericht speichern";
             byte[] originalBytes=invoice!=null ? (invoice.OriginalBytes??invoice.OriginalPdf) : null;
@@ -293,9 +321,11 @@ namespace EInvoiceViewer.OutlookClassic {
                         title,MessageBoxButtons.OK,MessageBoxIcon.Information);
                     return;
                 }
+                string configured=TryConfiguredFolder();
                 using(var folderDialog=new FolderBrowserDialog {
                     Description="Zielordner für Originalrechnung und PDF-Prüfbericht wählen",
-                    ShowNewFolderButton=true
+                    ShowNewFolderButton=true,
+                    SelectedPath=configured??""
                 }) {
                     if(folderDialog.ShowDialog(dialog)!=DialogResult.OK) return;
                     if(String.IsNullOrWhiteSpace(folderDialog.SelectedPath) || !Directory.Exists(folderDialog.SelectedPath)) {
@@ -303,17 +333,11 @@ namespace EInvoiceViewer.OutlookClassic {
                             title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
                         return;
                     }
-                    string baseName=ValidationReportExport.BuildBaseFileName(identity,invoice.Name);
+                    string targetFolder=JobProtocol.LocalDirectory(folderDialog.SelectedPath);
+                    string baseName=ValidationReportExport.BuildBaseFileNameForPattern(identity,invoice.Name,ViewerForm.ReadStoragePattern());
                     string ext=ValidationReportExport.OriginalExtension(invoice.Name,isHybrid);
                     string originalPath, reportPath;
-                    ValidationReportExport.BuildTargetPaths(folderDialog.SelectedPath,baseName,ext,out originalPath,out reportPath);
-                    if(File.Exists(originalPath) || File.Exists(reportPath)) {
-                        MessageBox.Show(dialog,"Mindestens eine der Zieldateien existiert im gewählten Ordner bereits:\r\n\r\n"+
-                            Path.GetFileName(originalPath)+"\r\n"+Path.GetFileName(reportPath)+
-                            "\r\n\r\nEs wurde nichts überschrieben. Bitte einen anderen Ordner wählen oder vorhandene Dateien umbenennen.",
-                            title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
-                        return;
-                    }
+                    ValidationReportExport.AvailableTargetPaths(targetFolder,baseName,ext,out originalPath,out reportPath);
                     ValidationReportExport.SavePair(originalPath,reportPath,originalBytes,target=>ValidationReportPrint.PrintToPdfFile(printBody,target));
                     MessageBox.Show(dialog,"Originalrechnung und Prüfbericht wurden gespeichert:\r\n\r\n"+
                         Path.GetFileName(originalPath)+"\r\n"+Path.GetFileName(reportPath),
@@ -350,10 +374,12 @@ namespace EInvoiceViewer.OutlookClassic {
             }
         }
 
-        private static void Save(Form dialog,string contents,bool csv) {
+        private static void Save(Form dialog,string contents,bool csv,string defaultName=null,string initialDirectory=null) {
             try {
                 using(var chooser=new SaveFileDialog {
-                    Title="Prüfbericht speichern (keine Überschreibung)",FileName=csv?"Prüfbefunde.csv":"Prüfbericht.txt",
+                    Title="Prüfbericht speichern (keine Überschreibung)",
+                    FileName=String.IsNullOrEmpty(defaultName)?(csv?"Prüfbefunde.csv":"Prüfbericht.txt"):defaultName,
+                    InitialDirectory=String.IsNullOrEmpty(initialDirectory)?Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments):initialDirectory,
                     Filter=csv?"CSV-Datei|*.csv":"Textdatei|*.txt",OverwritePrompt=false,RestoreDirectory=true
                 }) {
                     if(chooser.ShowDialog(dialog)!=DialogResult.OK) return;

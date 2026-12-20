@@ -12,7 +12,7 @@ E-Rechnungen direkt in Outlook anzeigen, verstehen und validieren. Belegvisier i
 
 ## Belegvisier 1.5.1
 
-Neuer Name und neues Produkticon. Installation, Einstellungen, Outlook-IDs und Updatekanal bleiben dieselben. Die [Abnahme und Upgrade-Checkliste](docs/VIEWER-150-ABNAHME.md#belegvisier-151-unveröffentlicht) trennt lokale Tests von noch offenen Outlook- und Freigabeprüfungen.
+Neuer Name und neues Produkticon. Installation, Einstellungen, Outlook-IDs und Updatekanal bleiben dieselben. Die [Paket- und Lizenzdokumentation](docs/FERD-71-PAKETLIZENZ.md) sowie die [Abnahme und Upgrade-Checkliste](docs/VIEWER-150-ABNAHME.md#belegvisier-151-früherer-entwurf) trennen lokale Tests von noch offenen Outlook- und Freigabeprüfungen.
 
 Der [bereinigte Installer](docs/FERD-71-PAKETLIZENZ.md) erhält alle fünf ZUGFeRD-2.5.2-Profile und enthält nur die benötigten Regeldateien mit Lizenzhinweisen. Belegvisier ist im Wartungsmodus. Die Outlook-Praxisabnahme steht aus.
 

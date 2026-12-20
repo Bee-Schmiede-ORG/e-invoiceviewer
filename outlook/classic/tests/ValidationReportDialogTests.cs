@@ -49,7 +49,9 @@ internal static class ValidationReportDialogTests {
             "<cac:AccountingSupplierParty><cac:Party><cac:PartyLegalEntity><cbc:RegistrationName>Testlieferant</cbc:RegistrationName>"+
             "</cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty></Invoice>");
         var invoice=new Invoice {Name=file,Document=doc,OriginalBytes=Encoding.UTF8.GetBytes("<Invoice/>")};
-        MethodInfo show=viewer.GetType(ns+"ValidationReportDialog",true).GetMethod("Show",BindingFlags.Static|BindingFlags.NonPublic);
+        Type dialogType=viewer.GetType(ns+"ValidationReportDialog",true);
+        MethodInfo show=dialogType.GetMethod("Show",BindingFlags.Static|BindingFlags.NonPublic);
+        MethodInfo build=dialogType.GetMethod("BuildDialog",BindingFlags.Static|BindingFlags.NonPublic);
 
         Exception problem=null;
         using(var timer=new Timer {Interval=100}) {
@@ -115,7 +117,8 @@ internal static class ValidationReportDialogTests {
                 } catch(Exception error) {problem=error;dialog.Close();}
             };
             timer.Start();
-            show.Invoke(null,new object[]{null,report,invoice});
+            if(Environment.UserInteractive) show.Invoke(null,new object[]{null,report,invoice});
+            else using(var form=(Form)build.Invoke(null,new object[]{null,report,invoice})) Application.Run(form);
         }
         if(problem!=null) throw problem;
     }

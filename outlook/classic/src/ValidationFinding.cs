@@ -27,12 +27,49 @@ namespace EInvoiceViewer.OutlookClassic {
         internal string Explanation {
             get {
                 switch(Rule) {
-                    case "BR-DE-15": return "Die Käuferreferenz (BT-10) fehlt. Bitte die vom Empfänger angegebene Referenz eintragen.";
-                    case "BR-DE-19": return "Die angegebene IBAN besteht die formale Prüfung nicht. Bitte IBAN prüfen; das sagt nichts über den Kontoinhaber aus.";
+                    case "BR-01": return "Die Geschäftsprozess-Kennung (BT-24 / Spezifikationskennung) fehlt.";
+                    case "BR-02": return "Die Rechnungsnummer (BT-1) fehlt.";
+                    case "BR-03": return "Das Rechnungsdatum (BT-2) fehlt.";
+                    case "BR-04": return "Die Rechnung muss eine Dokumenttyp-Kennung (BT-3) besitzen.";
+                    case "BR-05": return "Die Rechnungswährung (BT-5) fehlt.";
+                    case "BR-06": return "Der Name des Verkäufers (BT-27) fehlt.";
+                    case "BR-07": return "Der Name des Käufers (BT-44) fehlt.";
+                    case "BR-08": return "Die Postanschrift des Verkäufers (BG-5) fehlt.";
+                    case "BR-09": return "Der Ländercode in der Verkäuferanschrift (BT-40) fehlt.";
+                    case "BR-10": return "Die Postanschrift des Käufers (BG-8) fehlt.";
+                    case "BR-11": return "Der Ländercode in der Käuferanschrift (BT-55) fehlt.";
+                    case "BR-12": return "Der Nettobetrag aller Positionen (BT-106) fehlt.";
+                    case "BR-13": return "Der Netto-Gesamtbetrag (BT-109) fehlt.";
+                    case "BR-14": return "Der Brutto-Gesamtbetrag (BT-112) fehlt.";
+                    case "BR-15": return "Der offene Zahlbetrag (BT-115) fehlt.";
+                    case "BR-16": return "Die Rechnung muss mindestens eine Position (BG-25) enthalten.";
                     case "BR-CL-04": return "Der Währungscode der Rechnung steht nicht in der vorgesehenen Codeliste. Bitte den dreistelligen Währungscode prüfen.";
-                    case "BR-DEC-18": return "Der offene Zahlbetrag hat mehr als zwei Nachkommastellen.";
+                    case "BR-CL-14": return "Der Ländercode steht nicht in der ISO-3166-1-Codeliste.";
+                    case "BR-CL-23": return "Die Mengeneinheit steht nicht in der zulässigen UN/ECE-Codeliste.";
+                    case "BR-CO-10": return "Der Nettobetrag der Positionen (BT-106) entspricht nicht der Summe aller Positions-Nettobeträge.";
+                    case "BR-CO-11": return "Die Summe der Abschläge auf Dokumentebene (BT-107) stimmt nicht mit den Einzelabschlägen überein.";
+                    case "BR-CO-12": return "Die Summe der Zuschläge auf Dokumentebene (BT-108) stimmt nicht mit den Einzelzuschlägen überein.";
+                    case "BR-CO-13": return "Der Netto-Gesamtbetrag (BT-109) passt nicht zu Positionssumme, Abschlägen und Zuschlägen.";
+                    case "BR-CO-14": return "Der Gesamtsteuerbetrag (BT-110) entspricht nicht der Summe der Steueraufschlüsselungen.";
+                    case "BR-CO-15": return "Der Brutto-Gesamtbetrag (BT-112) passt nicht zu Netto-Gesamtbetrag plus Gesamtsteuerbetrag.";
                     case "BR-CO-16": return "Der Zahlbetrag passt nicht zu Bruttosumme, Vorauszahlungen und Rundungsbetrag.";
                     case "BR-CO-17": return "Der Umsatzsteuerbetrag dieser Kategorie passt nicht zu Bemessungsgrundlage und Steuersatz.";
+                    case "BR-CO-18": return "Die Rechnung muss mindestens eine Steueraufschlüsselung (BG-23) enthalten.";
+                    case "BR-CO-25": return "Bei positivem Zahlbetrag fehlt entweder das Fälligkeitsdatum (BT-9) oder eine Zahlungsbedingung (BT-20).";
+                    case "BR-DEC-18": return "Der offene Zahlbetrag hat mehr als zwei Nachkommastellen.";
+                    case "BR-DE-1": return "Angaben zu Zahlungsbedingungen oder Zahlungsanweisungen fehlen (XRechnung).";
+                    case "BR-DE-2": return "Kontaktangaben des Verkäufers (Name, Telefon, E-Mail) fehlen oder sind unvollständig (BG-6).";
+                    case "BR-DE-15": return "Die Käuferreferenz (BT-10) fehlt. Bitte die vom Empfänger angegebene Referenz eintragen.";
+                    case "BR-DE-17": return "Der Dokumenttyp-Code ist für XRechnung nicht zulässig.";
+                    case "BR-DE-19": return "Die angegebene IBAN besteht die formale Prüfung nicht. Bitte IBAN prüfen; das sagt nichts über den Kontoinhaber aus.";
+                    case "BR-DE-21": return "Bei XRechnung muss eine zulässige Spezifikationskennung angegeben sein.";
+                    case "BR-DE-23": return "Angaben zur Zahlungsart (z. B. Überweisung, Lastschrift) fehlen oder passen nicht zu den Kontodaten.";
+                    case "BR-S-08": return "Die Steuerbemessungsgrundlage zum Normalsatz (S) stimmt nicht mit der Summe der betroffenen Positionen/Zu-/Abschläge überein.";
+                    case "BR-S-09": return "Der Steuerbetrag zum Normalsatz (S) passt nicht zur Bemessungsgrundlage und dem Steuersatz.";
+                    case "BR-Z-08": return "Die Bemessungsgrundlage für den Nullsatz (Z) stimmt nicht mit den Positionen überein.";
+                    case "BR-E-08": return "Die Bemessungsgrundlage für steuerbefreite Umsätze (E) stimmt nicht mit den Positionen überein.";
+                    case "BR-AE-08": return "Die Bemessungsgrundlage für Reverse-Charge-Umsätze (AE) stimmt nicht mit den Positionen überein.";
+                    case "BR-IC-08": return "Die Bemessungsgrundlage für innergemeinschaftliche Lieferungen (K/IC) stimmt nicht mit den Positionen überein.";
                     default: return "";
                 }
             }

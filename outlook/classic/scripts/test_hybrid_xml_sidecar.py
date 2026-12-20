@@ -37,8 +37,9 @@ def run(java, worker, jar, rules, case, xml, work):
     if root.tag != "hybridXmlResult" or set(root.attrib) != {"status", "profile", "detail"}:
         raise ValueError(f"{case}: worker protocol did not match contract")
     findings = [(x.get("rule"), x.get("level")) for x in root.findall("./finding")]
+    details = [(x.get("rule"), x.get("level"), x.get("location", ""), x.get("message", "")) for x in root.findall("./finding")]
     print(f"{case}: {root.get('status')}, {root.get('profile')}, {root.get('detail')}, {findings}", flush=True)
-    return root.get("status"), root.get("profile"), root.get("detail"), findings
+    return root.get("status"), root.get("profile"), root.get("detail"), findings, details
 
 
 def require(result, status, profile, detail, finding=None):
@@ -82,6 +83,7 @@ def main():
             raw = ET.tostring(root, encoding="utf-8", xml_declaration=True)
             result = run(java, worker, jar, rules, name, raw, work)
             require(result, status, profile, detail, finding)
+            return result
 
         def amount(root):
             node = root.find(f".//{{{RAM}}}SpecifiedTradeSettlementHeaderMonetarySummation/{{{RAM}}}DuePayableAmount")
@@ -94,7 +96,9 @@ def main():
         def other_profile(root):
             root.find(f"{{{XML_NS}}}ExchangedDocumentContext/{{{RAM}}}GuidelineSpecifiedDocumentContextParameter/{{{RAM}}}ID").text = "urn:example:unsupported"
 
-        mutated("wrong-total", amount, "invalid", "EN16931", "schematron", ("BR-CO-16", "error"))
+        wrong = mutated("wrong-total", amount, "invalid", "EN16931", "schematron", ("BR-CO-16", "error"))
+        if not any(r == "BR-CO-16" and loc and msg for r, _, loc, msg in wrong[4]):
+            raise ValueError(f"Expected location and message for BR-CO-16: {wrong[4]}")
         mutated("missing-required-field", missing, "invalid", "EN16931", "xsd", ("XSD", "error"))
         mutated("unknown-profile", other_profile, "technical", "", "unknown_profile")
         mutated("unapproved-hint", lambda r: r.set(f"{{{XSI}}}schemaLocation", "urn:example:unused urn:example:local"),

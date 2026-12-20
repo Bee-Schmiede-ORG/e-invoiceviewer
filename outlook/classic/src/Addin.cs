@@ -39,6 +39,7 @@ namespace EInvoiceViewer.OutlookClassic {
         [DispId(111)] void ShowInvoiceInfo([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(112)] void CheckInvoiceUpdates([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(108)] void CopyInvoiceNote([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(113)] [return:MarshalAs(UnmanagedType.VariantBool)] bool GetNoteEnabled([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(104)] [return:MarshalAs(UnmanagedType.IDispatch)] object LoadRibbonImage([In,MarshalAs(UnmanagedType.BStr)] string imageId);
         [DispId(101)] void OpenInvoice([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(102)] [return:MarshalAs(UnmanagedType.VariantBool)] bool GetAnySender([In,MarshalAs(UnmanagedType.IDispatch)] object control);
@@ -102,9 +103,9 @@ namespace EInvoiceViewer.OutlookClassic {
                 "screentip=\"Rechnung prüfen\" supertip=\"Startet die lokale formale Prüfung. Bei mehreren Anhängen wählen Sie die Rechnung im Viewer.\"/>"+
                 "</group><group id=\"beeInvoiceResult\" label=\"Prüfstatus und Vermerk\">"+
                 "<labelControl id=\"beeInvoiceStatus\" getLabel=\"GetInvoiceStatus\"/>"+
-                "<button id=\"beeSaveInvoiceNote\" label=\"Vermerk in E-Mail schreiben\" onAction=\"SaveInvoiceNote\" "+
+                "<button id=\"beeSaveInvoiceNote\" label=\"Vermerk in E-Mail schreiben\" onAction=\"SaveInvoiceNote\" getEnabled=\"GetNoteEnabled\" "+
                 "screentip=\"Vermerk in E-Mail schreiben\" supertip=\"Ändert nach Bestätigung nur eine bearbeitbare, ungeschützte Nur-Text-Mail.\"/>"+
-                "<button id=\"beeCopyInvoiceNote\" label=\"Vermerk kopieren\" onAction=\"CopyInvoiceNote\"/>"+
+                "<button id=\"beeCopyInvoiceNote\" label=\"Vermerk kopieren\" onAction=\"CopyInvoiceNote\" getEnabled=\"GetNoteEnabled\"/>"+
                 "</group><group id=\"beeInvoiceHelp\" label=\"Hilfe\">"+
                 "<button id=\"beeInvoiceGuide\" label=\"Kurzanleitung\" onAction=\"ShowInvoiceHelp\"/>"+
                 "<button id=\"beeInvoiceAbout\" label=\"Info\" onAction=\"ShowInvoiceInfo\"/>"+
@@ -275,8 +276,12 @@ namespace EInvoiceViewer.OutlookClassic {
             refreshingStatus=true;
             try {
                 foreach(object ribbon in statusRibbons.ToArray()) {
-                    try {((dynamic)ribbon).InvalidateControl("beeInvoiceStatus");}
-                    catch {statusRibbons.Remove(ribbon);}
+                    try {
+                        dynamic r=ribbon;
+                        r.InvalidateControl("beeInvoiceStatus");
+                        r.InvalidateControl("beeSaveInvoiceNote");
+                        r.InvalidateControl("beeCopyInvoiceNote");
+                    } catch {statusRibbons.Remove(ribbon);}
                 }
             } finally {refreshingStatus=false;}
         }
@@ -401,6 +406,20 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
                 return true;
             } catch {return false;} finally {Release(attachments);Release(props);}
+        }
+        public bool GetNoteEnabled(object control) {
+            object context=null,item=null;
+            try {
+                context=((dynamic)control).Context;
+                bool explorer;
+                item=RibbonItem(context,out explorer);
+                string key=MailVersion(item);
+                StatusTicket ticket;
+                return key!=null && knownChecks.TryGetValue(key,out ticket) &&
+                    ticket.Results.Count==1 && ticket.Fingerprints.Count==1 &&
+                    OutlookCheckStatus.Note(OutlookCheckStatus.Aggregate(ticket.Results.Values))!=null;
+            } catch {return false;}
+            finally {Release(item);Release(context);}
         }
         public void CopyInvoiceNote(object control) {InvoiceNote(control,false);}
         public void SaveInvoiceNote(object control) {InvoiceNote(control,true);}

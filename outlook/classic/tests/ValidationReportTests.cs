@@ -132,6 +132,9 @@ internal static class ValidationReportTests {
         string basic=ValidationReportExport.BuildBaseFileName(new[]{"Musterlieferant","RE-001","10.12.2026"},"raw.xml");
         if(basic!="2026-12-10_Musterlieferant_RE-001")
             throw new Exception("Unexpected base filename: "+basic);
+        if(ValidationReportExport.BuildBaseFileNameForPattern(new[]{"Musterlieferant","RE-001","10.12.2026"},"raw.xml",1)!="Musterlieferant_RE-001" ||
+           ValidationReportExport.BuildBaseFileNameForPattern(new[]{"Musterlieferant","RE-001","10.12.2026"},"raw.xml",2)!="raw")
+            throw new Exception("Unexpected pattern-based base filename.");
         if(ValidationReportExport.OriginalExtension("rechnung.pdf",true)!=".pdf" ||
            ValidationReportExport.OriginalExtension("rechnung.xml.p7m",false)!=".p7m" ||
            ValidationReportExport.OriginalExtension("rechnung.xml",false)!=".xml")
@@ -228,6 +231,13 @@ internal static class ValidationReportTests {
                 if(written[i]!=payload[i]) throw new Exception("Original bytes were altered.");
             if(!File.Exists(pdfPath) || new FileInfo(pdfPath).Length==0)
                 throw new Exception("Report PDF missing after successful SavePair.");
+
+            string nextOrig, nextPdf;
+            ValidationReportExport.AvailableTargetPaths(root,basic,".xml",out nextOrig,out nextPdf);
+            if(Path.GetFileName(nextOrig)!=basic+" (2).xml" || Path.GetFileName(nextPdf)!=basic+" (2)"+ValidationReportExport.ReportPdfSuffix)
+                throw new Exception("AvailableTargetPaths did not pick collision suffix (2): "+nextOrig);
+            if(File.ReadAllBytes(origPath).Length!=payload.Length)
+                throw new Exception("Original collision target modified.");
         } finally { Directory.Delete(root,true); }
 
         Console.WriteLine("6 bundle export checks passed (naming, sanitization, reserved names, fallback, collision, integrity/cleanup).");

@@ -13,16 +13,24 @@ namespace EInvoiceViewer.OutlookClassic {
     public sealed class ViewerForm : Form {
         private readonly WebView2 web = new WebView2();
         private readonly SplitContainer comparePane=new SplitContainer {Dock=DockStyle.Fill};
+        private readonly Panel pdfScroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true,BackColor=Color.WhiteSmoke};
         private readonly PictureBox pdfImage=new PictureBox {Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,BackColor=Color.WhiteSmoke,TabStop=false,AccessibleName="Original-PDF als Bild"};
         private readonly Label pdfPageInfo=new Label {AutoSize=true,Margin=new Padding(8,7,8,0)};
         private readonly Button pdfPrevious=new Button {Text="Zurück",AutoSize=true,Enabled=false};
         private readonly Button pdfNext=new Button {Text="Weiter",AutoSize=true,Enabled=false};
+        private readonly Button zoomFit=new Button {Text="Einpassen",AutoSize=true,Enabled=false};
+        private readonly Button zoomOut=new Button {Text="−",AutoSize=true,Enabled=false,AccessibleName="Verkleinern"};
+        private readonly Button zoomIn=new Button {Text="+",AutoSize=true,Enabled=false,AccessibleName="Vergrößern"};
+        private readonly Label zoomInfo=new Label {AutoSize=true,Text="Einpassen",Margin=new Padding(6,7,6,0)};
+        private static readonly int[] ZoomLevels={75,100,125,150,200};
+        private int zoomIndex=-1;
         private readonly Button compare=new Button {Text="Original-PDF gegenüberstellen",AutoSize=true,Enabled=false};
         private int comparisonGeneration,pdfPage,pdfPages;
         private bool pdfBusy,pdfClosePending,pdfComparisonRequested;
         private bool validationRunning;
         private readonly Button validate=new Button {Text="Rechnung prüfen",AutoSize=true};
-        private readonly Label validationState=new Label {Text="Validierung: nicht geprüft",AutoSize=true};
+        private readonly Button showReport=new Button {Text="Prüfbericht",AutoSize=true,Enabled=false};
+        private readonly Label validationState=new Label {Text="Validierung: nicht geprüft",AutoSize=true,Margin=new Padding(0,0,16,0)};
         private readonly ComboBox invoices = new ComboBox();
         private readonly Button previousInvoice=new Button {Text="Zurück",AutoSize=true,Enabled=false};
         private readonly Button nextInvoice=new Button {Text="Weiter",AutoSize=true,Enabled=false};
@@ -31,9 +39,16 @@ namespace EInvoiceViewer.OutlookClassic {
         private readonly Button saveOriginal = new Button { Text="Original speichern", AutoSize=true, Enabled=false };
         private const string StorageKey=@"Software\BEE-SCHMIEDE\E-Rechnung\Ablage";
         private readonly Button attachmentList=new Button {Text="Anhangsübersicht",AutoSize=true};
-        private readonly Button storageSettings=new Button {Text="Ablage einstellen",AutoSize=true};
+        private readonly Button openFile=new Button {Text="Datei öffnen …",AutoSize=true};
+        private readonly Button more=new Button {Text="Mehr ▾",AutoSize=true};
+        private readonly ContextMenuStrip moreMenu=new ContextMenuStrip();
+        private readonly ToolStripMenuItem copyPaymentItem=new ToolStripMenuItem("Zahlungsdaten kopieren");
+        private readonly ToolStripMenuItem storageItem=new ToolStripMenuItem("Ablage einstellen");
+        private readonly ToolStripMenuItem updateItem=new ToolStripMenuItem("Nach Updates suchen");
+        private readonly ToolStripMenuItem helpItem=new ToolStripMenuItem("Hilfe");
         private readonly Button open = new Button { Text="PDF öffnen / Anhang speichern", AutoSize=true, Enabled=false };
         private readonly Label status = new Label {AutoSize=true, MaximumSize=new Size(1000,0)};
+        private IList<Invoice> currentData;
         private readonly string stylesheet;
         private readonly string session = Path.Combine(Path.GetTempPath(),"e-invoiceviewer-outlook",Guid.NewGuid().ToString("N"));
         private ulong navigationId;
@@ -48,36 +63,81 @@ namespace EInvoiceViewer.OutlookClassic {
         internal bool PromptForValidationSelection {get;set;}
         private DateTime lastFetch;
         private ReleaseItem cached;
-        private readonly Button update=new Button {Text="Nach Updates suchen",AutoSize=true};
 
         public ViewerForm(IList<Invoice> data,string xsl) {
             stylesheet=xsl;
+            currentData=data;
             Text=ProductInfo.Title+" "+ProductInfo.Version;
             WindowBranding.Apply(this);
             Width=1060; Height=850;
             Font=new Font("Segoe UI",9);
-            FlowLayoutPanel toolbar=new FlowLayoutPanel {Dock=DockStyle.Top,AutoSize=true,Padding=new Padding(8),WrapContents=true,BackColor=WindowBranding.Surface};
+            AllowDrop=true;
+            FlowLayoutPanel toolbar=new FlowLayoutPanel {Dock=DockStyle.Top,AutoSize=true,Padding=new Padding(8,6,8,6),WrapContents=true,BackColor=WindowBranding.Surface};
             invoices.DropDownStyle=ComboBoxStyle.DropDownList; invoices.Width=245;
             files.DropDownStyle=ComboBoxStyle.DropDownList; files.Width=170;
             files.Visible=false; open.Visible=false;
-            var help=new Button {Text="Hilfe",AutoSize=true};
-            help.Click+=delegate {ShowHelp();};
-            toolbar.Controls.AddRange(new Control[]{attachmentList,previousInvoice,invoices,nextInvoice,print,saveOriginal,storageSettings,files,open,compare,validate,validationState,update,help,status});
+            moreMenu.Items.AddRange(new ToolStripItem[]{copyPaymentItem,storageItem,updateItem,new ToolStripSeparator(),helpItem});
+            copyPaymentItem.Click+=delegate {CopySelectedPayment();};
+            storageItem.Click+=delegate {ShowStorageSettings();};
+            updateItem.Click+=async delegate {await CheckUpdates();};
+            helpItem.Click+=delegate {ShowHelp();};
+            more.Click+=delegate {moreMenu.Show(more,new Point(0,more.Height));};
+            openFile.Click+=delegate {OpenLocalDialog();};
+            showReport.Click+=delegate {
+                var selected=invoices.SelectedItem as Invoice;
+                if(selected?.LastReport!=null) ValidationReportDialog.Show(this,selected.LastReport,selected);
+            };
+            toolbar.Controls.AddRange(new Control[]{attachmentList,previousInvoice,invoices,nextInvoice,validate,showReport,saveOriginal,print,compare,openFile,files,open,more});
             foreach(Control item in toolbar.Controls) {
                 var button=item as Button;
                 if(button!=null) WindowBranding.StyleButton(button,ReferenceEquals(button,validate));
             }
-            attachmentList.Click+=delegate {ShowAttachmentList(data);};
-            storageSettings.Click+=delegate {ShowStorageSettings();};
-            update.Click+=async delegate {await CheckUpdates();};
+            var statusBorder=new Panel {Dock=DockStyle.Top,Height=1,BackColor=WindowBranding.Line};
+            var statusFlow=new FlowLayoutPanel {Dock=DockStyle.Fill,AutoSize=true,WrapContents=true,Padding=new Padding(10,5,10,5),BackColor=WindowBranding.Surface};
+            statusFlow.Controls.AddRange(new Control[]{validationState,status});
+            var statusBar=new Panel {Dock=DockStyle.Bottom,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,BackColor=WindowBranding.Surface};
+            statusBar.Controls.Add(statusFlow);
+            statusBar.Controls.Add(statusBorder);
+            statusBar.SizeChanged+=delegate {
+                int w=Math.Max(200,statusBar.ClientSize.Width-24);
+                status.MaximumSize=new Size(w,0);
+            };
+            attachmentList.Click+=delegate {ShowAttachmentList(currentData);};
+            DragEnter+=(s,e)=> {
+                if(e.Data.GetDataPresent(DataFormats.FileDrop)) {
+                    var dropped=e.Data.GetData(DataFormats.FileDrop) as string[];
+                    if(dropped!=null && Array.Exists(dropped,IsSupportedLocalFile)) {e.Effect=DragDropEffects.Copy;return;}
+                }
+                e.Effect=DragDropEffects.None;
+            };
+            DragDrop+=(s,e)=> {
+                var dropped=e.Data.GetData(DataFormats.FileDrop) as string[];
+                if(dropped!=null) LoadReplacementFiles(dropped);
+            };
             web.Dock=DockStyle.Fill;
             web.CreationProperties=new CoreWebView2CreationProperties {
                 UserDataFolder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"e-InvoiceViewer","Outlook","WebView2"),
                 IsInPrivateModeEnabled=true
             };
             var pdfToolbar=new FlowLayoutPanel {Dock=DockStyle.Bottom,AutoSize=true,WrapContents=true};
-            pdfToolbar.Controls.AddRange(new Control[]{pdfPrevious,pdfNext,pdfPageInfo});
-            comparePane.Panel1.Controls.Add(pdfImage);
+            pdfToolbar.Controls.AddRange(new Control[]{pdfPrevious,pdfNext,pdfPageInfo,zoomFit,zoomOut,zoomInfo,zoomIn});
+            foreach(Control item in pdfToolbar.Controls) {
+                var button=item as Button;
+                if(button!=null) WindowBranding.StyleButton(button);
+            }
+            zoomFit.Click+=delegate {zoomIndex=-1;ApplyPdfZoom();};
+            zoomOut.Click+=delegate {
+                if(zoomIndex<0) zoomIndex=1;
+                else if(zoomIndex>0) zoomIndex--;
+                ApplyPdfZoom();
+            };
+            zoomIn.Click+=delegate {
+                if(zoomIndex<0) zoomIndex=1;
+                else if(zoomIndex<ZoomLevels.Length-1) zoomIndex++;
+                ApplyPdfZoom();
+            };
+            pdfScroll.Controls.Add(pdfImage);
+            comparePane.Panel1.Controls.Add(pdfScroll);
             comparePane.Panel1.Controls.Add(pdfToolbar);
             comparePane.Panel1.Controls.Add(new Label {Text="Original-PDF (Bildvorschau, kein automatischer Abgleich)",
                 AutoSize=false,Dock=DockStyle.Top,Height=36});
@@ -86,7 +146,7 @@ namespace EInvoiceViewer.OutlookClassic {
             comparePane.Panel2.Controls.Add(structuredLabel);
             comparePane.Panel1.VisibleChanged+=delegate {structuredLabel.Visible=!comparePane.Panel1Collapsed;};
             comparePane.Panel1Collapsed=true;
-            Controls.Add(comparePane); Controls.Add(toolbar);
+            Controls.Add(comparePane); Controls.Add(toolbar); Controls.Add(statusBar);
             invoices.DataSource=data;
             UpdateOriginalButton();
             invoices.SelectedIndexChanged+=async delegate {
@@ -158,6 +218,7 @@ namespace EInvoiceViewer.OutlookClassic {
             FormClosed+=delegate {
                 SetPdfImage(null);
                 validInvoice=false;
+                moreMenu.Dispose();
                 web.Dispose();
                 // Delete only files created in this exact session; do not recurse.
                 try { if(Directory.Exists(session)) {foreach(string file in Directory.GetFiles(session)) File.Delete(file); Directory.Delete(session);} }
@@ -166,7 +227,7 @@ namespace EInvoiceViewer.OutlookClassic {
         }
         private async System.Threading.Tasks.Task CheckUpdates() {
             if(checking) return;
-            checking=true;update.Enabled=false;
+            checking=true;updateItem.Enabled=false;
             try {
                 if(!checkedThisSession || lastFetch.AddMinutes(5)<=DateTime.UtcNow) {
                     cached=await ReleaseUpdates.Check();
@@ -200,7 +261,7 @@ namespace EInvoiceViewer.OutlookClassic {
             } catch(Exception error) {
                 Diagnostics.Write("update check failed",error);
                 if(!IsDisposed) MessageBox.Show(this,"Updateprüfung oder Download nicht möglich: "+error.Message,"Updates · "+ProductInfo.Title);
-            } finally {checking=false;if(!IsDisposed) update.Enabled=true;}
+            } finally {checking=false;if(!IsDisposed) updateItem.Enabled=true;}
         }
         internal static int RunStandaloneUpdateCheck() {
             try {
@@ -308,13 +369,93 @@ namespace EInvoiceViewer.OutlookClassic {
             previousInvoice.Enabled=invoices.SelectedIndex>0;
             nextInvoice.Enabled=invoices.SelectedIndex>=0 && invoices.SelectedIndex+1<invoices.Items.Count;
         }
+        private static bool IsSupportedLocalFile(string path) {
+            if(String.IsNullOrWhiteSpace(path) || !File.Exists(path)) return false;
+            return path.EndsWith(".xml",StringComparison.OrdinalIgnoreCase) ||
+                path.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase) ||
+                path.EndsWith(".p7m",StringComparison.OrdinalIgnoreCase) ||
+                path.EndsWith(".eml",StringComparison.OrdinalIgnoreCase);
+        }
+        private void OpenLocalDialog() {
+            using(var picker=new OpenFileDialog {
+                Filter="Rechnungen und Nachrichten|*.xml;*.p7m;*.pdf;*.eml",
+                Title="Rechnung öffnen",Multiselect=true
+            }) {
+                if(picker.ShowDialog(this)==DialogResult.OK) LoadReplacementFiles(picker.FileNames);
+            }
+        }
+        private void LoadReplacementFiles(IEnumerable<string> paths) {
+            if(validationRunning || pdfBusy) {
+                status.Text="Bitte laufende Prüfung oder PDF-Vorschau abwarten.";
+                return;
+            }
+            var supported=new List<string>();
+            foreach(string path in paths) if(IsSupportedLocalFile(path)) supported.Add(path);
+            if(supported.Count==0) {
+                status.Text="Keine unterstützte Datei ausgewählt (.xml, .pdf, .p7m, .eml).";
+                return;
+            }
+            try {
+                var loaded=Preview.LoadLocalFiles(supported);
+                if(loaded.Count==0) {
+                    MessageBox.Show(this,"Keine unterstützte Rechnung gefunden.",ProductInfo.Title);
+                    return;
+                }
+                // Never publish status from manually opened files to a previously linked Outlook message.
+                OutlookStatusToken=null;
+                pdfComparisonRequested=false;
+                currentData=loaded;
+                invoices.DataSource=currentData;
+                UpdateOriginalButton();
+                ResetComparison();
+                UpdateInvoiceNavigation();
+                if(ready) ShowInvoice();
+            } catch(Exception error) {
+                Diagnostics.Write("local file load failed",error);
+                MessageBox.Show(this,error is InvalidDataException ? error.Message : "Die Datei konnte nicht gelesen werden.",ProductInfo.Title);
+            }
+        }
+        private void CopySelectedPayment() {
+            var selected=invoices.SelectedItem as Invoice;
+            string summary=selected?.Document==null ? null : GermanInvoice.BuildPaymentSummary(selected.Document.DocumentElement);
+            if(String.IsNullOrEmpty(summary)) {
+                status.Text="Keine Zahlungsdaten für diese Rechnung verfügbar.";
+                return;
+            }
+            try {
+                Clipboard.SetText(summary);
+                status.Text="Zahlungsdaten in die Zwischenablage kopiert.";
+            } catch(Exception error) {
+                Diagnostics.Write("copy payment failed",error);
+                status.Text="Zwischenablage derzeit nicht verfügbar.";
+            }
+        }
+        private void ApplyPdfZoom() {
+            bool hasImage=pdfImage.Image!=null;
+            zoomFit.Enabled=zoomOut.Enabled=zoomIn.Enabled=hasImage;
+            zoomInfo.Text=zoomIndex<0 ? "Einpassen" : ZoomLevels[zoomIndex]+" %";
+            if(!hasImage) return;
+            if(zoomIndex<0) {
+                pdfImage.Dock=DockStyle.Fill;
+                pdfImage.SizeMode=PictureBoxSizeMode.Zoom;
+            } else {
+                double scale=ZoomLevels[zoomIndex]/100.0;
+                pdfImage.Dock=DockStyle.None;
+                pdfImage.SizeMode=PictureBoxSizeMode.StretchImage;
+                pdfImage.Location=Point.Empty;
+                pdfImage.Size=new Size(Math.Max(1,(int)Math.Round(pdfImage.Image.Width*scale)),
+                    Math.Max(1,(int)Math.Round(pdfImage.Image.Height*scale)));
+            }
+        }
         private void SetPdfImage(Image image) {
             Image old=pdfImage.Image;
             pdfImage.Image=image;
             if(old!=null) old.Dispose();
+            ApplyPdfZoom();
         }
         private void ResetComparison() {
             comparisonGeneration++;
+            zoomIndex=-1;
             comparePane.Panel1Collapsed=true;
             SetPdfImage(null);
             pdfPage=0;pdfPages=0;pdfPageInfo.Text="";
@@ -387,6 +528,7 @@ namespace EInvoiceViewer.OutlookClassic {
                     ? HybridValidation.Check(invoice.OriginalPdf)
                     : InvoiceValidation.Run(invoice.OriginalBytes,false,invoice.Document,BoundedPdfWorker.RunJava));
                 if(IsDisposed) return;
+                invoice.LastReport=report;
                 invoice.ValidationSummary=report.WarningCount>0 ? report.SummaryWithCounts : report.Summary;
                 OutlookCheckStatus.Publish(OutlookStatusToken, report.Status==CheckStatus.Valid ? (HybridXmlResult.IsRestrictedReport(report) ? OutlookCheckStatus.Restricted : OutlookCheckStatus.Valid) :
                     report.Status==CheckStatus.Invalid ? OutlookCheckStatus.Invalid :
@@ -469,12 +611,14 @@ namespace EInvoiceViewer.OutlookClassic {
             Invoice selected = invoices.SelectedItem as Invoice;
             saveOriginal.Enabled=selected?.OriginalBytes!=null;
             validate.Enabled=!validationRunning && selected?.Document!=null;
+            showReport.Enabled=selected?.LastReport!=null;
+            copyPaymentItem.Enabled=selected?.Document!=null && GermanInvoice.IsSupported(selected.Document.DocumentElement);
             validationState.Text="Validierung: "+(selected?.ValidationSummary??(selected?.Document==null?"nicht formal prüfbar":"nicht geprüft"));
         }
-        private static string ReadFolder() {
+        internal static string ReadStorageFolder() {
             return Registry.GetValue(@"HKEY_CURRENT_USER\"+StorageKey,"Ordner","") as string;
         }
-        private static int ReadPattern() {
+        internal static int ReadStoragePattern() {
             object stored=Registry.GetValue(@"HKEY_CURRENT_USER\"+StorageKey,"Namensschema",0);
             return stored is int && (int)stored>=0 && (int)stored<=2 ? (int)stored : 0;
         }
@@ -483,10 +627,10 @@ namespace EInvoiceViewer.OutlookClassic {
                 using(var dialog=new Form {Text="Ablage einstellen",Width=620,Height=260,StartPosition=FormStartPosition.CenterParent}) {
                     WindowBranding.Apply(dialog);
                     var layout=new FlowLayoutPanel {Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(12)};
-                    var folder=new TextBox {Width=535,Text=ReadFolder()??""};
+                    var folder=new TextBox {Width=535,Text=ReadStorageFolder()??""};
                     var pattern=new ComboBox {Width=535,DropDownStyle=ComboBoxStyle.DropDownList};
                     pattern.Items.AddRange(new object[]{"Rechnungsdatum_Lieferant_Rechnungsnummer","Lieferant_Rechnungsnummer","Originalname"});
-                    pattern.SelectedIndex=ReadPattern();
+                    pattern.SelectedIndex=ReadStoragePattern();
                     var browse=new Button {Text="Ordner wählen …",AutoSize=true};
                     var reset=new Button {Text="Zurücksetzen",AutoSize=true};
                     var apply=new Button {Text="Speichern",AutoSize=true};
@@ -524,7 +668,7 @@ namespace EInvoiceViewer.OutlookClassic {
             Invoice selected = invoices.SelectedItem as Invoice;
             if (selected == null || selected.OriginalBytes == null) return;
             try {
-                string folder=ReadFolder();
+                string folder=ReadStorageFolder();
                 if(!String.IsNullOrEmpty(folder)) {
                     try {folder=JobProtocol.LocalDirectory(folder);}
                     catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is ArgumentException || error is System.Security.SecurityException) {
@@ -532,7 +676,7 @@ namespace EInvoiceViewer.OutlookClassic {
                         folder=null;
                     }
                 }
-                string defaultName=InvoiceEngine.AvailableOriginalName(selected,ReadPattern(),folder);
+                string defaultName=InvoiceEngine.AvailableOriginalName(selected,ReadStoragePattern(),folder);
                 using (SaveFileDialog dialog = new SaveFileDialog {
                     Title="Original speichern (keine Überschreibung)",
                     InitialDirectory=folder??Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),

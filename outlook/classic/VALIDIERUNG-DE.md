@@ -4,15 +4,15 @@ Die Rechnungsanzeige benötigt weder Java noch Validatoren. **„Rechnung prüfe
 
 ---
 
-## Gebündelte Offline-Prüfumgebung (seit Version 1.3.0 / 1.4.0)
+## Gebündelte Offline-Prüfumgebung (seit Version 1.3.0)
 
-Der Einzelinstaller **`viewer-1.4.0-setup.exe`** liefert eine **private Java-21-Laufzeit** (per `jlink` aus Eclipse Temurin erzeugt, ohne Änderungen an `JAVA_HOME` oder `PATH`) sowie alle geprüften Validatoren und Regelpakete direkt unter `%LOCALAPPDATA%\BeeSchmiede\EInvoiceViewer\Validation` mit:
+Der Offline-Einzelinstaller **`viewer-<Version>-setup.exe`** liefert eine **private Java-21-Laufzeit** (per `jlink` aus Eclipse Temurin erzeugt, ohne Änderungen an `JAVA_HOME` oder `PATH`) sowie alle geprüften Validatoren und Regelpakete direkt unter `%LOCALAPPDATA%\BeeSchmiede\EInvoiceViewer\Validation-<Version>` mit:
 
 - **KoSIT Validator 1.6.3** (`validator-1.6.3-standalone.jar`, Apache-2.0, enthält Saxon-HE 12.9 unter MPL-2.0) und das komplette **[XRechnung-Regelwerk 2026-08-31](https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31)** (XRechnung 3.0.2 / EN 16931; ZIP-SHA-256: `2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8`).
 - **veraPDF 1.30.4** (`cli-1.30.4.jar`, MPL-2.0; SHA-256: `61f833f6766ca277784fe70b2048161b2ca65ee0de2f3ba092b822ba883c63ac`) für die PDF/A- und Hybrid-Container-Prüfung.
 - **FeRD ZUGFeRD 2.5.2 / Factur-X 1.09.2** (`Validation\Factur-X\ZUGFeRD-2.5.2-rules.zip`, SHA-256: `6c5497c93c4f5f9c137644ca132544b849a1aff3fe23020408ef7365c88cfb46`) für alle fünf offiziellen Profile. Ab Belegvisier 1.5.1 enthält das Paket nur die 30 Laufzeitdateien sowie Lizenz- und Herkunftshinweise. [Lizenzbewertung](../../docs/FERD-71-PAKETLIZENZ.md).
 
-Ab 1.5.0 verwendet die Laufzeit den Ordner `%LOCALAPPDATA%\BeeSchmiede\EInvoiceViewer\Validation-1.5.0`. Die Werkzeuge des Vorgängers werden nicht überschrieben; ein Rückfall kann weiterhin seinen eigenen Regelstand verwenden.
+Ab 1.5.0 verwendet die Laufzeit einen versionsspezifischen Ordner `%LOCALAPPDATA%\BeeSchmiede\EInvoiceViewer\Validation-<Version>` (z. B. `Validation-1.5.2`). Die Werkzeuge des Vorgängers werden nicht überschrieben; ein Rückfall kann weiterhin seinen eigenen Regelstand verwenden.
 
 **Herkunft:** Belegvisier ist eine Anwendung der EN-16931-Veröffentlichung. Die Wiedergabe der technischen Inhalte erfolgt mit Erlaubnis von CEN und DIN als Inhabern der Urheberrechte an der Norm nach den veröffentlichten FeRD-Bedingungen. Dies bedeutet keine Produktbilligung. Lizenztext und Hinweise befinden sich im Regelpaket und in THIRD_PARTY_NOTICES.md.
 
@@ -25,12 +25,13 @@ Ab 1.5.0 verwendet die Laufzeit den Ordner `%LOCALAPPDATA%\BeeSchmiede\EInvoiceV
 
 ## ZUGFeRD / Factur-X (manuelle Hybridprüfung)
 
-Unterstützte Prüfprofile von **ZUGFeRD 2.5.2 / Factur-X 1.09.2**: **MINIMUM**, **BASIC WL**, **BASIC**, **EN16931** und **EXTENDED**.
+Unterstützte Prüfprofile von **ZUGFeRD 2.5.2 / Factur-X 1.09.2**: **MINIMUM**, **BASIC WL**, **BASIC**, **EN16931**, **EXTENDED** sowie **XRECHNUNG** (die eingebettete `xrechnung.xml` wird nach bestandener `veraPDF`-Containerprüfung direkt mit KoSIT geprüft).
 
 - Ein Befund **„Bestanden“ / „Gültig“** setzt ein erkanntes Profil, genau die zugeordnete XML-Datei im Container, bestandene PDF/A-Prüfung durch veraPDF sowie bestandene XSD- und Schematron-Regeln voraus.
 - Bei **MINIMUM** und **BASIC WL** wird ausdrücklich nur das jeweilige eingeschränkte Profil ausgewiesen, kein EN-16931-Vollprofil.
 - Nicht unterstützte Beziehungen, fehlende/beschädigte Werkzeuge, Zeitüberschreitungen oder widersprüchliche Metadaten erhalten **kein** grünes Gesamturteil, sondern werden klar als *„Fehlgeschlagen“* oder *„Nicht geprüft / technisch unvollständig“* getrennt ausgewiesen.
-- Der Viewer prüft **keine visuelle Gleichheit** zwischen PDF-Darstellung und XML-Daten. **Mustang 2.26.0 bleibt dauerhaft deaktiviert.**
+- Schematron-Originalmeldungen (`svrl:text`) und XML-Pfade (`@location`) werden vom FeRD-XML-Worker begrenzt und bereinigt an den Prüfbericht durchgereicht.
+- Der Viewer prüft **keine visuelle Gleichheit** zwischen PDF-Darstellung und XML-Daten. **Mustangproject (inkl. 2.27.0, #73) bleibt im Viewer dauerhaft deaktiviert.**
 - Hintergrund und Referenzläufe: [VALIDIERUNG-HYBRID-NACHWEIS.md](../../docs/VALIDIERUNG-HYBRID-NACHWEIS.md) und [VALIDIERUNG-HYBRID-FERD-252.md](../../docs/VALIDIERUNG-HYBRID-FERD-252.md).
 
 ---
