@@ -17,6 +17,8 @@ namespace EInvoiceViewer.OutlookClassic {
             internal Package(string profile,string flavour,byte[] xml) {Profile=profile;Flavour=flavour;Xml=xml;}
         }
         private const string Fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#";
+        private const string Zf1="urn:ferd:pdfa:CrossIndustryDocument:invoice:1p0#";
+        private const string Zugferd10Message="ZUGFeRD 1.0 erkannt. Dieses veraltete Profil wird von den aktuellen EN-16931-/FeRD-Regeln nicht geprüft; Anzeige und Original bleiben verfügbar.";
         private const string PdfA="http://www.aiim.org/pdfa/ns/id/";
         private const string Rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#";
         private const int XmlLimit=2*1024*1024;
@@ -33,21 +35,35 @@ namespace EInvoiceViewer.OutlookClassic {
                 throw new NotSupportedException("PDF fehlt oder überschreitet das Größenlimit.");
             using(var doc=PdfDocument.Open(pdf,new ParsingOptions {UseLenientParsing=false,MaxStackDepth=128})) {
                 if(doc.IsEncrypted) throw new NotSupportedException("Geschützte PDF-Datei nicht prüfbar.");
-                if(!doc.TryGetXmpMetadata(out var metadata)) throw Rejected("XMP-Metadaten fehlen.");
+                if(!doc.TryGetXmpMetadata(out var metadata)) {
+                    if(HasZugferd10Attachment(doc.Structure)) throw new NotSupportedException(Zugferd10Message);
+                    throw Rejected("XMP-Metadaten fehlen.");
+                }
                 byte[] xmp=metadata.GetXmlMemory().ToArray();
                 if(xmp.Length>1024*1024) throw new NotSupportedException("XMP-Metadaten sind zu groß.");
                 var data=ReadXml(xmp);
+                var declarations=data.GetElementsByTagName("namespaceURI","http://www.aiim.org/pdfa/ns/schema#");
+                int namespaces=0;
+                bool hasZf1=false;
+                foreach(XmlNode entry in declarations) {
+                    if(entry.InnerText==Fx) namespaces++;
+                    else if(entry.InnerText==Zf1) hasZf1=true;
+                }
+                // RDF permits simple properties as attributes too. veraPDF checks extension-schema structure itself.
+                foreach(XmlNode entry in data.SelectNodes("//*[@*[namespace-uri()='http://www.aiim.org/pdfa/ns/schema#' and local-name()='namespaceURI']]"))
+                    foreach(XmlAttribute attr in entry.Attributes)
+                        if(attr.NamespaceURI=="http://www.aiim.org/pdfa/ns/schema#" && attr.LocalName=="namespaceURI") {
+                            if(attr.Value==Fx) namespaces++;
+                            else if(attr.Value==Zf1) hasZf1=true;
+                        }
+                if(!hasZf1 && (data.GetElementsByTagName("*",Zf1).Count>0 || data.SelectNodes("//@*[namespace-uri()='"+Zf1+"']").Count>0))
+                    hasZf1=true;
+                if(namespaces==0 && (hasZf1 || HasZugferd10Attachment(doc.Structure)))
+                    throw new NotSupportedException(Zugferd10Message);
                 if(Meta(data,PdfA,"part",true)!="3") throw Rejected("Kein PDF/A-3 im Dokument deklariert.");
                 string conformance=Meta(data,PdfA,"conformance",true);
                 if(conformance!="A" && conformance!="B" && conformance!="U")
                     throw Rejected("Keine gültige PDF/A-3-Konformitätsstufe deklariert.");
-                var declarations=data.GetElementsByTagName("namespaceURI","http://www.aiim.org/pdfa/ns/schema#");
-                int namespaces=0;
-                foreach(XmlNode entry in declarations) if(entry.InnerText==Fx) namespaces++;
-                // RDF permits simple properties as attributes too. veraPDF checks extension-schema structure itself.
-                foreach(XmlNode entry in data.SelectNodes("//*[@*[namespace-uri()='http://www.aiim.org/pdfa/ns/schema#' and local-name()='namespaceURI']]"))
-                    foreach(XmlAttribute attr in entry.Attributes)
-                        if(attr.NamespaceURI=="http://www.aiim.org/pdfa/ns/schema#" && attr.LocalName=="namespaceURI" && attr.Value==Fx) namespaces++;
                 if(namespaces!=1) throw Rejected("Das Factur-X-XMP-Erweiterungsschema fehlt oder ist nicht eindeutig.");
                 if(Meta(data,Fx,"DocumentType")!="INVOICE") throw Rejected("XMP-Dokumenttyp ist nicht INVOICE.");
                 string profile=Meta(data,Fx,"ConformanceLevel");
@@ -123,6 +139,22 @@ namespace EInvoiceViewer.OutlookClassic {
                     }
                 }
                 return new Package(profile,"3"+conformance.ToLowerInvariant(),xml);
+            }
+        }
+
+        private static bool HasZugferd10Attachment(Structure structure) {
+            try {
+                var catalog=structure?.Catalog?.CatalogDictionary;
+                var names=Ref<DictionaryToken>(structure,Get(catalog,"Names"));
+                var tree=Ref<DictionaryToken>(structure,Get(names,"EmbeddedFiles"));
+                if(tree==null) return false;
+                var embedded=new Dictionary<string,IToken>(StringComparer.OrdinalIgnoreCase);
+                VisitTree(structure,tree,embedded,0);
+                return embedded.ContainsKey("zugferd-invoice.xml");
+            } catch(InvalidDataException) {
+                return false;
+            } catch(NotSupportedException) {
+                return false;
             }
         }
 
