@@ -1076,6 +1076,7 @@ namespace EInvoiceViewer.OutlookClassic {
             Settings.Criteria.EnsureDefaults();
 
             Settings.DefaultStorage.FolderPath = _defaultFolderText.Text.Trim();
+            Settings.DefaultStorage.Enabled = !String.IsNullOrWhiteSpace(Settings.DefaultStorage.FolderPath);
             Settings.DefaultStorage.SubFolderPattern = _defaultPlaceholders.SubFolderPattern.Trim();
             Settings.DefaultStorage.FileNamePattern = _defaultPlaceholders.FileNamePattern.Trim();
             Settings.DefaultStorage.SaveValidationReportPdf = _defaultSaveReportCheck.Checked;
@@ -1254,6 +1255,17 @@ namespace EInvoiceViewer.OutlookClassic {
 
         private bool SaveSettings() {
             PullGeneralControlsIntoSettings();
+            if (!_defaultPlaceholders.IsPreviewValid) {
+                ShowPage(PageGeneral);
+                MessageBox.Show(
+                    this,
+                    "Die Standard-Ablage enthält ein ungültiges Muster oder einen nicht zulässigen Ordner:\r\n" + _defaultPlaceholders.PreviewError,
+                    Text,
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                SetStatus("Speichern abgebrochen: ungültige Standard-Ablage.");
+                return false;
+            }
             try {
                 WorkflowConfigStore.Save(Settings);
                 _savedOnce = true;
