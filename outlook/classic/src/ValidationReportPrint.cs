@@ -53,6 +53,51 @@ namespace EInvoiceViewer.OutlookClassic {
             }
         }
 
+        internal static void SaveHtmlPdfOrFallback(Form owner,string html,string plainBodyFallback,string defaultName,string initialDirectory) {
+            try {
+                string fileName=String.IsNullOrWhiteSpace(defaultName) ? "Prüfbericht.pdf" : defaultName;
+                string startDir=String.IsNullOrEmpty(initialDirectory) ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) : initialDirectory;
+                using(var chooser=new SaveFileDialog {
+                    Title="Als PDF speichern (keine Überschreibung)",FileName=fileName,
+                    InitialDirectory=startDir,Filter="PDF-Datei|*.pdf",OverwritePrompt=false,RestoreDirectory=true
+                }) {
+                    if(chooser.ShowDialog(owner)!=DialogResult.OK) return;
+                    if(File.Exists(chooser.FileName) || Directory.Exists(chooser.FileName)) {
+                        MessageBox.Show(owner,"Die gewählte Datei existiert bereits. Bitte einen neuen Dateinamen wählen.",
+                            "Als PDF speichern",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                        return;
+                    }
+                    string htmlError=null;
+                    if(!String.IsNullOrWhiteSpace(html) && HtmlPdfExporter.TryRenderHtmlToPdf(html,chooser.FileName,out htmlError))
+                        return;
+
+                    if(!String.IsNullOrEmpty(htmlError))
+                        Diagnostics.Write("HTML PDF export fell back: "+htmlError);
+
+                    if(!String.IsNullOrEmpty(plainBodyFallback) && IsPdfPrinterAvailable()) {
+                        if(File.Exists(chooser.FileName) || Directory.Exists(chooser.FileName)) {
+                            MessageBox.Show(owner,"Die gewählte Datei existiert bereits. Bitte einen neuen Dateinamen wählen.",
+                                "Als PDF speichern",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                            return;
+                        }
+                        ValidationReportExport.SavePdfWithoutOverwrite(chooser.FileName,target=>PrintToPdfFile(plainBodyFallback,target));
+                        MessageBox.Show(owner,"Die PDF-Datei wurde über den Fallback 'Microsoft Print to PDF' gespeichert, da der WebView2-PDF-Export nicht verfügbar war.",
+                            "Als PDF speichern",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                        return;
+                    }
+
+                    string message=String.IsNullOrEmpty(htmlError)
+                        ? "Weder der WebView2-PDF-Export noch Microsoft Print to PDF sind verfügbar. Sie können den Bericht stattdessen als Textdatei speichern."
+                        : htmlError;
+                    MessageBox.Show(owner,message,"Als PDF speichern",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                }
+            } catch(Exception error) {
+                Diagnostics.Write("validation report HTML PDF save failed",error);
+                MessageBox.Show(owner,"Die PDF-Datei konnte nicht gespeichert werden. Sie können den Bericht stattdessen als Textdatei speichern.",
+                    "Als PDF speichern",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }
+        }
+
         private static void PrintPdf(Form owner,string body,string targetPath) {
             try {
                 if(!IsPdfPrinterAvailable()) {
