@@ -75,7 +75,7 @@ with zipfile.ZipFile(package) as archive:
         (folder / "WebView2Loader.dll").write_bytes(archive.read("runtimes/win-" + arch + "/native/WebView2Loader.dll"))
         compile_file(folder / "EInvoiceViewer.Outlook.dll", [
             "Addin.cs", "BridgeSupport.cs", "OutlookCheckStatus.cs", "ProductInfo.cs", "WindowBranding.cs",
-            "WorkflowConfig.cs", "InvoicePlaceholders.cs", "ProcessingLog.cs",
+            "WorkflowConfig.cs", "InvoicePlaceholders.cs", "ProcessingLog.cs", "SampleInvoices.cs",
             "OutlookFormRegion.cs", "OutlookMailActions.cs",
             "PlaceholderEditorControl.cs", "SettingsHubForm.cs", "SetupWizardForm.cs", "InboxWatcher.cs"
         ], "library", "anycpu", viewer=False)

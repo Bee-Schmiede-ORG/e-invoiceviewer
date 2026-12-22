@@ -1,5 +1,21 @@
 # Änderungen an Belegvisier
 
+## Belegvisier 1.6.0 · 22.12.2026 (veröffentlicht)
+
+Nach Betreiberfreigabe als vollständige Open-Source-Workflow-Suite veröffentlicht (`viewer-v1.6.0`, 100 % Open Source, keine kommerziellen DLLs, keine neuen NuGet-Abhängigkeiten, keine Telemetrie):
+
+- **EN-16931-Anzeige & Validierungsdiagnostik:** Erweiterte Rechnungsdarstellung (`GermanInvoice.cs`), offizielle deutsche Codelisten (`InvoiceCodeLists.cs`), **178 deutsche Regelerklärungen** (`ValidationFinding.cs`) sowie ZUGFeRD-1.0-Strukturdiagnose (`HybridStructure.cs`).
+- **WebView2-HTML→PDF- & Bündel-Export:** Lokale HTML→PDF-Ausgabe für Prüfbericht, Rechnungsvisualisierung und Mail-PDF (`HtmlPdfExporter.cs`) sowie Bündel-Export (`ValidationReportExport.cs`, `ValidationReportPrint.cs`, überarbeiteter `ValidationReportDialog.cs`).
+- **Einstellungen, Einrichtung & Musterdaten:** BEE-SCHMIEDE-Settings-Hub (`SettingsHubForm.cs`), 5-Schritt-Einrichtungsassistent (`SetupWizardForm.cs`), **29 gehärtete Platzhalter** inkl. Unterordner-Schemas und Editor (`InvoicePlaceholders.cs`, `PlaceholderEditorControl.cs`), begrenztes Verarbeitungsprotokoll mit bis zu **500 Einträgen** (`ProcessingLog.cs`) sowie zwei synthetische Beispielrechnungen (`SampleInvoices.cs`).
+- **Outlook-Classic-Integration & Workflow:** Natives COM-`_FormRegionStartup` mit passiver Lesebereichsleiste (`OutlookFormRegion.cs`, ohne automatische Verarbeitung beim Öffnen/Auswählen), 3-Wege-Mailaktionen (`OutlookMailActions.cs`, Weiterleitung standardmäßig zur Anzeige statt stillem Versand), manuelle Stapelverarbeitung und opt-in `InboxWatcher` (**standardmäßig deaktiviert**, `AutomaticMonitoring = false`).
+- **Lokale Prüfnachweise & Artefakte (`22.12.2026`):**
+  - `viewer-1.6.0-setup.exe` (66.402.966 Bytes, NSIS 3.13): SHA-256 `773e2af3721028cf6be066d7490c26faa75ed7f3737280c843a5143ccd031425`
+  - `viewer-1.6.0-windows.zip` (76.150.084 Bytes): SHA-256 `220a9860c53d40afdcc83fabde31e7a9fac595b78844191a7042a9b958885aa9`
+  - `PortableTests.csproj` (`.NET 8.0.428` + echtes `PdfPig`), `build.py` (x86/x64, `0 Warnungen, 0 Fehler`, 19/19 native Tests, 6× Produktmetadaten `Belegvisier / BEE-SCHMIEDE / 1.6.0.0`), `test_handoff.py` (14/14), `test_hybrid_xml_sidecar.py` (12/12, 30 Laufzeitregeln bytegleich, alle 5 FeRD-Profile) und `tools/test_validation_maintenance.py` (7/7): bestanden.
+  - Microsoft Defender (`1.1.26110.10`, Signaturen `1.467.118.0`, Echtzeitschutz aktiv): `installer`, `setup-extracted` (342 Dateien) und `native-payload` ohne Befund.
+- **Weiterhin offen (getrennt ausgewiesen):**
+  - Praktische Outlook-Classic-Abnahme [W1–W7](docs/VIEWER-150-ABNAHME.md) (inkl. neuer Lesebereichsleiste, Assistent, Einstellungs-Zentrale und Stapelverarbeitung), Authenticode-Signatur, vollständiger DPMA-/EUIPO-Markenabgleich sowie **ZUGFeRD 2.6** (ab 04.01.2027, manueller FeRD-Download).
+
 ## Belegvisier 1.5.2 (Draft-Kandidat, unveröffentlicht)
 
 - **Ablage & Export (#64):** „Rechnung & Prüfbericht speichern“ sowie TXT-, CSV- und PDF-Berichtsexporte übernehmen den konfigurierten Standard-Ablageordner, das gewählte Namensschema und die sichere Kollisionsnummerierung `(2)` ohne stilles Überschreiben. Erweiterte Prüfung reservierter Windows-Gerätenamen und UTF-16-Surrogat-Schutz.

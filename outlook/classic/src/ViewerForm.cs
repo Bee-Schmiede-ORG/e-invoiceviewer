@@ -49,6 +49,7 @@ namespace EInvoiceViewer.OutlookClassic {
         private readonly ToolStripMenuItem settingsWorkflowItem=new ToolStripMenuItem("Einstellungen / Workflow …");
         private readonly ToolStripMenuItem storageItem=new ToolStripMenuItem("Ablage einstellen");
         private readonly ToolStripMenuItem updateItem=new ToolStripMenuItem("Nach Updates suchen");
+        private readonly ToolStripMenuItem openSampleItem=new ToolStripMenuItem("Beispielrechnung öffnen");
         private readonly ToolStripMenuItem helpItem=new ToolStripMenuItem("Hilfe");
         private readonly Button open = new Button { Text="PDF öffnen / Anhang speichern", AutoSize=true, Enabled=false };
         private readonly Label status = new Label {AutoSize=true, MaximumSize=new Size(1000,0)};
@@ -92,6 +93,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 storageItem,
                 updateItem,
                 new ToolStripSeparator(),
+                openSampleItem,
                 helpItem
             });
             copyPaymentItem.Click+=delegate {CopySelectedPayment();};
@@ -103,6 +105,7 @@ namespace EInvoiceViewer.OutlookClassic {
             };
             storageItem.Click+=delegate {ShowStorageSettings();};
             updateItem.Click+=async delegate {await CheckUpdates();};
+            openSampleItem.Click+=delegate {LoadSampleInvoices();};
             helpItem.Click+=delegate {ShowHelp();};
             more.Click+=delegate {moreMenu.Show(more,new Point(0,more.Height));};
             openFile.Click+=delegate {OpenLocalDialog();};
@@ -439,6 +442,44 @@ namespace EInvoiceViewer.OutlookClassic {
             } catch(Exception error) {
                 Diagnostics.Write("local file load failed",error);
                 MessageBox.Show(this,error is InvalidDataException ? error.Message : "Die Datei konnte nicht gelesen werden.",ProductInfo.Title);
+            }
+        }
+        private void LoadSampleInvoices() {
+            if(validationRunning || pdfBusy) {
+                status.Text="Bitte laufende Prüfung oder PDF-Vorschau abwarten.";
+                return;
+            }
+            try {
+                var loaded=new List<Invoice>();
+                loaded.Add(InvoiceEngine.ReadInvoice(Encoding.UTF8.GetBytes(SampleInvoices.SampleUblXml),SampleInvoices.UblFileName,false));
+                loaded.Add(InvoiceEngine.ReadInvoice(Encoding.UTF8.GetBytes(SampleInvoices.SampleCiiXml),SampleInvoices.CiiFileName,false));
+                loaded[0].AttachmentKind="XRechnung UBL 3.0 (Beispiel)";
+                loaded[1].AttachmentKind="ZUGFeRD / CII EN 16931 (Beispiel)";
+                foreach(var sample in loaded)
+                    sample.AttachmentNotice="Synthetische Beispielrechnung (keine echten Daten).";
+                OutlookStatusToken=null;
+                pdfComparisonRequested=false;
+                currentData=loaded;
+                reloadingData=true;
+                try {invoices.DataSource=currentData;}
+                finally {reloadingData=false;}
+                UpdateOriginalButton();
+                ResetComparison();
+                UpdateInvoiceNavigation();
+                const string sampleNotice="Synthetische Beispielrechnungen geladen (keine echten Daten).";
+                if(ready) {
+                    ShowInvoice();
+                    if(validInvoice) {
+                        invoiceStatus=sampleNotice;
+                        status.Text=sampleNotice;
+                    }
+                } else {
+                    invoiceStatus=sampleNotice;
+                    status.Text=sampleNotice;
+                }
+            } catch(Exception error) {
+                Diagnostics.Write("sample invoice load failed",error);
+                MessageBox.Show(this,"Die Beispielrechnungen konnten nicht geladen werden: "+error.Message,ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
             }
         }
         private void CopySelectedPayment() {

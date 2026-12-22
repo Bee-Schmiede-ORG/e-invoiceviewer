@@ -270,9 +270,9 @@ internal static class InvoiceEngineTests {
                           ((XmlElement)tabs[0]).GetAttribute("label")=="Belegvisier" &&
                           !((XmlElement)tabs[0]).HasAttribute("idMso"),"own invoice tab, not a group in the standard tab");
                     var groups=ribbon.GetElementsByTagName("group",ui);
-                    Check(groups.Count==3,"commands, status, help");
+                    Check(groups.Count==4,"commands, status, workflow, help");
                     var buttons=ribbon.GetElementsByTagName("button",ui);
-                    string[] actions={"OpenInvoice","CheckInvoice","SaveInvoiceNote","CopyInvoiceNote","ShowInvoiceHelp","ShowInvoiceInfo","CheckInvoiceUpdates"};
+                    string[] actions={"OpenInvoice","CheckInvoice","SaveInvoiceNote","CopyInvoiceNote","ProcessSelectedBatch","ForwardToDatev","AssignStatusCategory","OpenWorkflowSettings","RunSetupWizard","ShowInvoiceHelp","ShowInvoiceInfo","CheckInvoiceUpdates"};
                     Check(buttons.Count==actions.Length,"ribbon buttons");
                     for(int i=0;i<actions.Length;i++) Check(((XmlElement)buttons[i]).GetAttribute("onAction")==actions[i],"ribbon command "+actions[i]);
                     Check(((XmlElement)buttons[2]).GetAttribute("getEnabled")=="GetNoteEnabled" &&

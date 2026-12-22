@@ -1,6 +1,6 @@
 namespace EInvoiceViewer.OutlookClassic {
     internal static class ProductInfo {
-        public const string Version="1.5.2";
+        public const string Version="1.6.0";
         internal const string ValidationFolderName="Validation-"+Version;
         public const string Title="Belegvisier";
         public const string Publisher="BEE-SCHMIEDE";

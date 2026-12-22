@@ -949,6 +949,34 @@ namespace EInvoiceViewer.OutlookClassic {
                 "Verarbeitungsprotokoll: " + ProcessingLogStore.DefaultLogPath + "\r\n\r\n" +
                 "Das Protokoll behält die letzten " + ProcessingLogStore.MaxEntries + " Einträge als lokale JSON-Datei."), 0, 3);
 
+            Panel samplesBox = CreateSectionBox("Beispielrechnungen");
+            var samplesLayout = new TableLayoutPanel();
+            samplesLayout.ColumnCount = 1;
+            samplesLayout.Dock = DockStyle.Top;
+            samplesLayout.AutoSize = true;
+            samplesLayout.Margin = new Padding(0);
+
+            var samplesHint = new Label();
+            samplesHint.Text = "Speichert zwei 100 % synthetische, fiktive Musterrechnungen (XRechnung UBL 3.0 und ZUGFeRD/CII EN 16931, keine echten Daten) ohne Überschreibung vorhandener Dateien in einen lokalen Ordner.";
+            samplesHint.AutoSize = true;
+            samplesHint.MaximumSize = new Size(710, 0);
+            samplesHint.Margin = new Padding(0, 0, 0, 10);
+            samplesHint.ForeColor = WindowBranding.Ink;
+
+            var saveSamplesBtn = new Button();
+            saveSamplesBtn.Text = "Beispielrechnungen speichern …";
+            saveSamplesBtn.AutoSize = true;
+            saveSamplesBtn.MinimumSize = new Size(210, 31);
+            saveSamplesBtn.Margin = new Padding(0);
+            saveSamplesBtn.Click += OnSaveSampleInvoicesClick;
+            WindowBranding.StyleButton(saveSamplesBtn, false);
+
+            samplesLayout.Controls.Add(samplesHint, 0, 0);
+            samplesLayout.Controls.Add(saveSamplesBtn, 0, 1);
+            samplesBox.Controls.Add(samplesLayout);
+            samplesBox.Controls.SetChildIndex(samplesLayout, 0);
+            stack.Controls.Add(samplesBox, 0, 4);
+
             page.Controls.Add(stack);
             return page;
         }
@@ -1517,6 +1545,35 @@ namespace EInvoiceViewer.OutlookClassic {
                 SetStatus("Verarbeitungsprotokoll geleert.");
             } catch (Exception ex) {
                 MessageBox.Show(this, "Das Protokoll konnte nicht geleert werden:\r\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void OnSaveSampleInvoicesClick(object sender, EventArgs e) {
+            using (var dialog = new FolderBrowserDialog()) {
+                dialog.Description = "Lokalen Zielordner für Beispielrechnungen wählen";
+                dialog.ShowNewFolderButton = true;
+                if (dialog.ShowDialog(this) != DialogResult.OK || String.IsNullOrWhiteSpace(dialog.SelectedPath)) return;
+                try {
+                    string[] savedPaths = SampleInvoices.SaveSamplesToFolder(dialog.SelectedPath);
+                    var names = new List<string>(savedPaths.Length);
+                    for (int i = 0; i < savedPaths.Length; i++) {
+                        names.Add(Path.GetFileName(savedPaths[i]));
+                    }
+                    SetStatus("Beispielrechnungen gespeichert: " + String.Join(", ", names.ToArray()));
+                    MessageBox.Show(
+                        this,
+                        "Synthetische Beispielrechnungen gespeichert (keine Überschreibung):\r\n\r\n• " + String.Join("\r\n• ", names.ToArray()),
+                        "Beispielrechnungen",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                } catch (Exception ex) {
+                    MessageBox.Show(
+                        this,
+                        "Die Beispielrechnungen konnten nicht gespeichert werden:\r\n" + ex.Message,
+                        "Beispielrechnungen",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                }
             }
         }
 
