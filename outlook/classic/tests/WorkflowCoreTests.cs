@@ -196,6 +196,12 @@ internal static class WorkflowCoreTests {
         unsupStrict.TreatUnsupportedAsErrors = true;
         Assert(ValidationDecisionEvaluator.Evaluate(unsupReport, unsupStrict).Kind == WorkflowDecisionKind.Invalid, "unsupported strict -> Invalid");
 
+        // Valid report mentioning "nicht unterstützt" in Details must NOT flip to Invalid
+        var validWithText = new CheckReport(CheckStatus.Valid, "KoSIT 1.6.3 · XRechnung 3.0.2", "Hinweis: Option XYZ wird nicht unterstützt.");
+        WorkflowDecision dValidText = ValidationDecisionEvaluator.Evaluate(validWithText, unsupStrict);
+        Assert(dValidText.Kind == WorkflowDecisionKind.Valid && !dValidText.IsUnsupportedProfile,
+            "Valid report details containing 'nicht unterstützt' must not trigger unsupported override");
+
         // Container failure stays Invalid even if no XML error finding exists
         var containerFail = new CheckReport(CheckStatus.Invalid, "ZUGFeRD / Factur-X", "Container ungültig.")
             .WithContainerStatus(CheckStatus.Invalid);
@@ -232,16 +238,32 @@ internal static class WorkflowCoreTests {
         Assert(stem.StartsWith("2026-12-04_", StringComparison.Ordinal) && !stem.Contains(":") && !stem.Contains("*") && !stem.Contains("?"),
             "file stem sanitized and date normalized");
 
-        // Reserved Windows device names neutralized
-        string[] reservedNames = new string[] { "CON", "prn", "AUX", "nul", "COM1", "com9", "LPT1", "lpt9", "NUL.txt" };
+        // Reserved Windows device names neutralized (including space before dot and COM0/LPT0)
+        string[] reservedNames = new string[] { "CON", "prn", "AUX", "nul", "COM0", "COM1", "com9", "LPT0", "LPT1", "lpt9", "NUL.txt", "CON .test", "NUL   " };
         for (int i = 0; i < reservedNames.Length; i++) {
             var rCtx = new PlaceholderContext();
             rCtx.SellerName = reservedNames[i];
             string rStem = InvoicePlaceholders.ResolveFileStem("{Lieferant}", rCtx, "fallback.xml");
-            Assert(!rStem.Equals(reservedNames[i], StringComparison.OrdinalIgnoreCase) &&
-                   !rStem.StartsWith(reservedNames[i] + ".", StringComparison.OrdinalIgnoreCase),
+            string rawTrim = reservedNames[i].Trim();
+            Assert(!rStem.Equals(rawTrim, StringComparison.OrdinalIgnoreCase) &&
+                   !rStem.StartsWith(rawTrim + ".", StringComparison.OrdinalIgnoreCase),
                 "reserved name neutralized: " + reservedNames[i] + " -> " + rStem);
+            if (reservedNames[i] == "CON .test") {
+                Assert(rStem.StartsWith("_", StringComparison.Ordinal), "CON .test must be prefixed: " + rStem);
+            }
         }
+
+        // Drive root baseFolder preserves trailing backslash (never becomes drive-relative C:2026)
+        string rootTarget = InvoicePlaceholders.BuildPreview(@"C:\", "{Jahr}", "{Rechnungsnummer}", ".xml", ctx);
+        Assert(rootTarget == @"C:\2026\RE-2026-0042.xml", "drive root target must stay rooted: " + rootTarget);
+        string rootFlatTarget = InvoicePlaceholders.BuildPreview(@"C:\", "", "{Rechnungsnummer}", ".xml", ctx);
+        Assert(rootFlatTarget == @"C:\RE-2026-0042.xml", "drive root flat target must stay rooted: " + rootFlatTarget);
+        AssertThrows<ArgumentException>(delegate {
+            InvoicePlaceholders.BuildPreview("C:relative", "{Jahr}", "{Rechnungsnummer}", ".xml", ctx);
+        }, "block drive-relative baseFolder");
+        AssertThrows<ArgumentException>(delegate {
+            InvoicePlaceholders.BuildPreview(@"\rootrelative", "{Jahr}", "{Rechnungsnummer}", ".xml", ctx);
+        }, "block root-relative baseFolder");
 
         // Block traversal, rooted, UNC, depth > 6
         AssertThrows<ArgumentException>(delegate {
@@ -301,7 +323,38 @@ internal static class WorkflowCoreTests {
             InvoicePlaceholders.ResolveSubFolderSegments("bad\uD800seg", ctx);
         }, "block lone surrogate in pattern");
 
-        Console.WriteLine("InvoicePlaceholders checks passed (catalog, sanitization, reserved names, traversal/UNC/depth/length, collisions, preview).");
+        // Reparse point (junction) blocked in ResolveTargetPath when targeting disk
+        if (Environment.OSVersion.Platform == PlatformID.Win32NT) {
+            string rpRoot = Path.Combine(Path.GetTempPath(), "belegvisier-wf-rp-" + Guid.NewGuid().ToString("N"));
+            string realTarget = Path.Combine(rpRoot, "real");
+            string junction = Path.Combine(rpRoot, "link");
+            Directory.CreateDirectory(realTarget);
+            try {
+                var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c mklink /J \"" + junction + "\" \"" + realTarget + "\"");
+                psi.CreateNoWindow = true;
+                psi.UseShellExecute = false;
+                using (var proc = System.Diagnostics.Process.Start(psi)) {
+                    proc.WaitForExit(5000);
+                    if (proc.ExitCode == 0 && Directory.Exists(junction)) {
+                        AssertThrows<IOException>(delegate {
+                            InvoicePlaceholders.ResolveTargetPath(junction, "", "{Rechnungsnummer}", ".xml", ctx, "a.xml");
+                        }, "block reparse point baseFolder");
+                        AssertThrows<IOException>(delegate {
+                            InvoicePlaceholders.ResolveTargetPath(rpRoot, "link", "{Rechnungsnummer}", ".xml", ctx, "a.xml");
+                        }, "block reparse point subfolder");
+                    }
+                }
+            } finally {
+                if (Directory.Exists(junction)) {
+                    try { Directory.Delete(junction, false); } catch (IOException) { }
+                }
+                if (Directory.Exists(rpRoot)) {
+                    try { Directory.Delete(rpRoot, true); } catch (IOException) { }
+                }
+            }
+        }
+
+        Console.WriteLine("InvoicePlaceholders checks passed (catalog, sanitization, reserved names, traversal/UNC/depth/length, drive root, reparse, collisions, preview).");
     }
 
     private static void TestProcessingLog() {

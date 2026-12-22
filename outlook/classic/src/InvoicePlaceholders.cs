@@ -90,8 +90,11 @@ namespace EInvoiceViewer.OutlookClassic {
             new Regex(@"^[A-Za-z]:", RegexOptions.CultureInvariant);
 
         private static readonly Regex ReservedDevicePattern =
-            new Regex(@"^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]|CONIN\$|CONOUT\$)(?:\.|$)",
+            new Regex(@"^(CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³]|CONIN\$|CONOUT\$)(?:\s*\.|\s*$)",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private static readonly Regex LocalDriveRootPattern =
+            new Regex(@"^[A-Za-z]:[\\/]", RegexOptions.CultureInvariant);
 
         private static readonly string[] DateFormats = new string[] {
             "yyyy-MM-dd",
@@ -269,10 +272,16 @@ namespace EInvoiceViewer.OutlookClassic {
             for (int i = 0; i < segments.Length; i++) {
                 targetDir = Path.Combine(targetDir, segments[i]);
             }
-            string fullTargetDir = Path.GetFullPath(targetDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string fullTargetDir = NormalizeDirectoryPath(Path.GetFullPath(targetDir));
             EnsureInsideOrEqual(normalizedBase, fullTargetDir);
 
-            int maxStemForPath = MaxWindowsPathLength - fullTargetDir.Length - 1 - ext.Length;
+            bool checkDisk = (existsPredicate == DefaultPathExists);
+            if (checkDisk) {
+                WorkflowConfigStore.EnsureDirectoryChainSafe(fullTargetDir, false);
+            }
+
+            int sepLen = fullTargetDir.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal) ? 0 : 1;
+            int maxStemForPath = MaxWindowsPathLength - fullTargetDir.Length - sepLen - ext.Length;
             if (maxStemForPath < 8) {
                 throw new PathTooLongException("Der Zielpfad überschreitet die zulässige Pfadlänge von " + MaxWindowsPathLength + " Zeichen.");
             }
@@ -342,17 +351,40 @@ namespace EInvoiceViewer.OutlookClassic {
                 trimmed.StartsWith("//", StringComparison.Ordinal)) {
                 throw new ArgumentException("UNC-Pfade sind als Basisordner nicht zulässig.", "baseFolder");
             }
-            if (!Path.IsPathRooted(trimmed)) {
+            if (!LocalDriveRootPattern.IsMatch(trimmed)) {
                 throw new ArgumentException("Der Basisordner muss ein absoluter lokaler Pfad sein.", "baseFolder");
             }
             if (ContainsLoneSurrogate(trimmed)) {
                 throw new ArgumentException("Der Basisordner enthält ungültige Unicode-Zeichen.", "baseFolder");
             }
             string full = Path.GetFullPath(trimmed);
-            if (full.StartsWith(@"\\", StringComparison.Ordinal)) {
-                throw new ArgumentException("UNC-Pfade sind als Basisordner nicht zulässig.", "baseFolder");
+            if (full.StartsWith(@"\\", StringComparison.Ordinal) || !LocalDriveRootPattern.IsMatch(full)) {
+                throw new ArgumentException("UNC-Pfade oder relative Laufwerkspfade sind als Basisordner nicht zulässig.", "baseFolder");
             }
-            return full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return NormalizeDirectoryPath(full);
+        }
+
+        private static string NormalizeDirectoryPath(string fullPath) {
+            string root = Path.GetPathRoot(fullPath);
+            if (!String.IsNullOrEmpty(root)) {
+                string normalizedRoot = root.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+                if (!normalizedRoot.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)) {
+                    normalizedRoot = normalizedRoot + Path.DirectorySeparatorChar;
+                }
+                string candidate = fullPath.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+                string trimmed = candidate.TrimEnd(Path.DirectorySeparatorChar);
+                string rootTrimmed = normalizedRoot.TrimEnd(Path.DirectorySeparatorChar);
+                if (String.Equals(trimmed, rootTrimmed, StringComparison.OrdinalIgnoreCase)) {
+                    return normalizedRoot;
+                }
+                return trimmed;
+            }
+            return fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+
+        private static string EnsureTrailingSeparator(string directory) {
+            string sep = Path.DirectorySeparatorChar.ToString();
+            return directory.EndsWith(sep, StringComparison.Ordinal) ? directory : directory + sep;
         }
 
         private static string NormalizeExtension(string extension) {
@@ -370,19 +402,19 @@ namespace EInvoiceViewer.OutlookClassic {
         }
 
         private static void EnsureInsideOrEqual(string baseFolder, string candidate) {
-            string fullBase = Path.GetFullPath(baseFolder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            string fullCandidate = Path.GetFullPath(candidate).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string fullBase = NormalizeDirectoryPath(Path.GetFullPath(baseFolder));
+            string fullCandidate = NormalizeDirectoryPath(Path.GetFullPath(candidate));
             if (String.Equals(fullBase, fullCandidate, StringComparison.OrdinalIgnoreCase)) return;
-            string prefix = fullBase + Path.DirectorySeparatorChar;
+            string prefix = EnsureTrailingSeparator(fullBase);
             if (!fullCandidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) {
                 throw new ArgumentException("Der aufgelöste Zielpfad liegt außerhalb des Basisordners.");
             }
         }
 
         private static void EnsureStrictlyInside(string baseFolder, string candidate) {
-            string fullBase = Path.GetFullPath(baseFolder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string fullBase = NormalizeDirectoryPath(Path.GetFullPath(baseFolder));
             string fullCandidate = Path.GetFullPath(candidate);
-            string prefix = fullBase + Path.DirectorySeparatorChar;
+            string prefix = EnsureTrailingSeparator(fullBase);
             if (!fullCandidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) {
                 throw new ArgumentException("Der aufgelöste Zielpfad liegt außerhalb des Basisordners.");
             }

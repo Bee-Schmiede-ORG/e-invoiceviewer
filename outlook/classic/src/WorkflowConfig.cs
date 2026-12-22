@@ -658,6 +658,7 @@ namespace EInvoiceViewer.OutlookClassic {
         NoInvoice
     }
 
+#if !OUTLOOK_ADDIN
     internal sealed class WorkflowDecision {
         internal readonly WorkflowDecisionKind Kind;
         internal readonly CheckStatus? OriginalStatus;
@@ -727,7 +728,7 @@ namespace EInvoiceViewer.OutlookClassic {
             string profile = report.Profile ?? "";
             string details = report.Details ?? "";
             bool isBasicProfile = HybridXmlResult.IsRestrictedReport(report) || BasicProfileRegex.IsMatch(profile);
-            bool isUnsupportedProfile = IsUnsupportedProfileText(profile, details);
+            bool isUnsupportedProfile = IsUnsupportedProfileText(profile, details, report.Status);
 
             int totalFindingErrors = 0;
             int totalFindingWarnings = 0;
@@ -863,7 +864,7 @@ namespace EInvoiceViewer.OutlookClassic {
             return set;
         }
 
-        private static bool IsUnsupportedProfileText(string profile, string details) {
+        private static bool IsUnsupportedProfileText(string profile, string details, CheckStatus status) {
             string[] markers = new string[] {
                 "nicht unterstützt",
                 "unsupported profile",
@@ -871,13 +872,17 @@ namespace EInvoiceViewer.OutlookClassic {
                 "veraltete profil",
                 "veraltetes profil"
             };
+            bool scanDetails = (status == CheckStatus.Technical || status == CheckStatus.NotChecked);
             for (int i = 0; i < markers.Length; i++) {
-                if (profile.IndexOf(markers[i], StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    details.IndexOf(markers[i], StringComparison.OrdinalIgnoreCase) >= 0) {
+                if (profile.IndexOf(markers[i], StringComparison.OrdinalIgnoreCase) >= 0) {
+                    return true;
+                }
+                if (scanDetails && details.IndexOf(markers[i], StringComparison.OrdinalIgnoreCase) >= 0) {
                     return true;
                 }
             }
             return false;
         }
     }
+#endif
 }
