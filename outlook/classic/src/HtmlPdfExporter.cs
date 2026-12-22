@@ -555,37 +555,48 @@ namespace EInvoiceViewer.OutlookClassic {
                 return false;
             }
             Exception captured=null;
-            using(var done=new ManualResetEventSlim(false)) {
-                var thread=new Thread((ThreadStart)delegate {
-                    ApplicationContext context=null;
-                    try {
-                        var sync=new WindowsFormsSynchronizationContext();
-                        SynchronizationContext.SetSynchronizationContext(sync);
-                        context=new ApplicationContext();
-                        Task work=RenderHtmlToPdfAsync(html,targetPath,DefaultTimeoutMs);
-                        work.ContinueWith(delegate(Task t) {
-                            if(t.IsFaulted && t.Exception!=null)
-                                captured=t.Exception.InnerExceptions.Count==1 ? t.Exception.InnerExceptions[0] : t.Exception;
-                            else if(t.IsCanceled)
-                                captured=new TimeoutException("Der WebView2-PDF-Export wurde abgebrochen.");
-                            try { context.ExitThread(); } catch(InvalidOperationException) {}
-                        },TaskScheduler.FromCurrentSynchronizationContext());
-                        Application.Run(context);
-                    } catch(Exception ex) {
-                        captured=ex;
-                    } finally {
-                        if(context!=null) context.Dispose();
-                        done.Set();
-                    }
-                });
-                thread.SetApartmentState(ApartmentState.STA);
-                thread.IsBackground=true;
-                thread.Start();
-                if(!done.Wait(DefaultTimeoutMs+5000)) {
-                    error="Der WebView2-PDF-Export hat das Zeitlimit überschritten. Als Alternative kann 'Microsoft Print to PDF' oder der Textexport verwendet werden.";
-                    Diagnostics.Write("html pdf export outer timeout");
-                    return false;
+            var done=new ManualResetEventSlim(false);
+            int refs=2;
+            var thread=new Thread((ThreadStart)delegate {
+                ApplicationContext context=null;
+                try {
+                    var sync=new WindowsFormsSynchronizationContext();
+                    SynchronizationContext.SetSynchronizationContext(sync);
+                    context=new ApplicationContext();
+                    Task work=RenderHtmlToPdfAsync(html,targetPath,DefaultTimeoutMs);
+                    work.ContinueWith(delegate(Task t) {
+                        if(t.IsFaulted && t.Exception!=null)
+                            captured=t.Exception.InnerExceptions.Count==1 ? t.Exception.InnerExceptions[0] : t.Exception;
+                        else if(t.IsCanceled)
+                            captured=new TimeoutException("Der WebView2-PDF-Export wurde abgebrochen.");
+                        try { context.ExitThread(); } catch(InvalidOperationException) {}
+                    },TaskScheduler.FromCurrentSynchronizationContext());
+                    Application.Run(context);
+                } catch(Exception ex) {
+                    captured=ex;
+                } finally {
+                    if(context!=null) context.Dispose();
+                    try { done.Set(); } catch(ObjectDisposedException) {}
+                    if(Interlocked.Decrement(ref refs)==0) done.Dispose();
                 }
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.IsBackground=true;
+            bool signaled;
+            try {
+                thread.Start();
+                signaled=done.Wait(DefaultTimeoutMs+5000);
+            } catch(Exception startError) {
+                done.Dispose();
+                Diagnostics.Write("html pdf export thread start failed",startError);
+                error="WebView2-PDF-Export konnte nicht gestartet werden ("+startError.Message+"). Fallback auf 'Microsoft Print to PDF' oder Textexport möglich.";
+                return false;
+            }
+            if(Interlocked.Decrement(ref refs)==0) done.Dispose();
+            if(!signaled) {
+                error="Der WebView2-PDF-Export hat das Zeitlimit überschritten. Als Alternative kann 'Microsoft Print to PDF' oder der Textexport verwendet werden.";
+                Diagnostics.Write("html pdf export outer timeout");
+                return false;
             }
             if(captured!=null) {
                 Diagnostics.Write("html pdf export failed",captured);
@@ -609,6 +620,7 @@ namespace EInvoiceViewer.OutlookClassic {
             string targetFolder=Path.GetDirectoryName(fullTarget);
             if(String.IsNullOrEmpty(targetFolder) || !Directory.Exists(targetFolder))
                 throw new DirectoryNotFoundException("Der Zielordner für die PDF-Datei existiert nicht.");
+            EnsureDirectoryChainSafe(targetFolder);
 
             byte[] htmlBytes=Encoding.UTF8.GetBytes(html);
             string dataUri="data:text/html;charset=utf-8;base64,"+Convert.ToBase64String(htmlBytes);
@@ -655,10 +667,11 @@ namespace EInvoiceViewer.OutlookClassic {
                 core.Settings.AreDefaultContextMenusEnabled=false;
                 core.Settings.AreDevToolsEnabled=false;
 
-                core.AddWebResourceRequestedFilter("http://*",CoreWebView2WebResourceContext.All);
-                core.AddWebResourceRequestedFilter("https://*",CoreWebView2WebResourceContext.All);
-                core.AddWebResourceRequestedFilter("file://*",CoreWebView2WebResourceContext.All);
+                core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
                 core.WebResourceRequested+=(s,e)=>{
+                    string uri=e.Request!=null ? e.Request.Uri : null;
+                    if(String.Equals(uri,dataUri,StringComparison.Ordinal) || String.Equals(uri,"about:blank",StringComparison.Ordinal))
+                        return;
                     e.Response=core.Environment.CreateWebResourceResponse(Stream.Null,403,"Blocked","Content-Type: text/plain");
                 };
                 core.NewWindowRequested+=(s,e)=>{e.Handled=true;};
@@ -749,6 +762,15 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
                 cts.Cancel();
                 return await task;
+            }
+        }
+
+        private static void EnsureDirectoryChainSafe(string folder) {
+            string full=Path.GetFullPath(folder);
+            for(DirectoryInfo current=new DirectoryInfo(full);current!=null;current=current.Parent) {
+                FileAttributes attrs=File.GetAttributes(current.FullName);
+                if((attrs&FileAttributes.ReparsePoint)!=0 || (attrs&FileAttributes.Directory)==0)
+                    throw new IOException("Der gewählte Zielordner ist umgeleitet oder nicht verfügbar.");
             }
         }
 
