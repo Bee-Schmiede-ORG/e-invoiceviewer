@@ -5,7 +5,9 @@ using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Text;
 using System.Text.RegularExpressions;
+#if !NETCOREAPP
 using Microsoft.Win32;
+#endif
 
 namespace EInvoiceViewer.OutlookClassic {
     [DataContract]
@@ -494,6 +496,7 @@ namespace EInvoiceViewer.OutlookClassic {
         }
 
         private static void TryMigrateLegacyRegistry(WorkflowSettings settings) {
+#if !NETCOREAPP
             if (Environment.OSVersion.Platform != PlatformID.Win32NT) return;
             try {
                 object rawFolder = Registry.GetValue(@"HKEY_CURRENT_USER\" + LegacyRegistryKey, "Ordner", "");
@@ -511,6 +514,7 @@ namespace EInvoiceViewer.OutlookClassic {
                     throw;
                 }
             }
+#endif
         }
 
         private static WorkflowSettings ReadFromValidatedPath(string fullPath) {
@@ -617,9 +621,18 @@ namespace EInvoiceViewer.OutlookClassic {
                     return serializer.ReadObject(ms) as T;
                 } catch (SerializationException ex) {
                     throw new InvalidDataException("Die JSON-Datei konnte nicht gelesen werden.", ex);
+#if OUTLOOK_ADDIN
+                } catch (Exception ex) {
+                    if (String.Equals(ex.GetType().FullName, "System.Xml.XmlException", StringComparison.Ordinal)) {
+                        throw new InvalidDataException("Die JSON-Datei ist beschädigt.", ex);
+                    }
+                    throw;
+                }
+#else
                 } catch (System.Xml.XmlException ex) {
                     throw new InvalidDataException("Die JSON-Datei ist beschädigt.", ex);
                 }
+#endif
             }
         }
 
@@ -632,15 +645,27 @@ namespace EInvoiceViewer.OutlookClassic {
                     stream.Write(payload, 0, payload.Length);
                     stream.Flush(true);
                 }
-                if (File.Exists(fullPath)) {
-                    EnsureNotReparsePoint(fullPath);
+                const int maxAttempts = 6;
+                for (int attempt = 1; attempt <= maxAttempts; attempt++) {
                     try {
-                        File.Replace(tempPath, fullPath, null);
-                    } catch (FileNotFoundException) {
-                        File.Move(tempPath, fullPath);
+                        if (File.Exists(fullPath)) {
+                            EnsureNotReparsePoint(fullPath);
+                            try {
+                                File.Replace(tempPath, fullPath, null);
+                            } catch (FileNotFoundException) {
+                                File.Move(tempPath, fullPath);
+                            }
+                        } else {
+                            File.Move(tempPath, fullPath);
+                        }
+                        break;
+                    } catch (IOException) {
+                        if (attempt == maxAttempts) throw;
+                        System.Threading.Thread.Sleep(25 * attempt);
+                    } catch (UnauthorizedAccessException) {
+                        if (attempt == maxAttempts) throw;
+                        System.Threading.Thread.Sleep(25 * attempt);
                     }
-                } else {
-                    File.Move(tempPath, fullPath);
                 }
             } finally {
                 if (File.Exists(tempPath)) {

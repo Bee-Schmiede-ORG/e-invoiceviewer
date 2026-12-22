@@ -71,6 +71,7 @@ internal static class PortableTests {
         HybridResultTests.Run();
         GermanInvoiceSmoke.Run();
         HybridSmoke.Run();
+        WorkflowCoreTests.Run();
         var installed=new Version("1.2.0");
         var best=ReleaseUpdates.Best(new[]{Row("viewer-v1.9.9"),Row("viewer-v1.10.0"),Row("archiv-v99.0.0"),Row("viewer-v2.0.0",true),
             Row("viewer-v3.0.0",false,true),Row("viewer-v8.0.0",false,false,null),Row("viewer-v99.0.0-beta"),Row("viewer-v22.0.0\nblah"),

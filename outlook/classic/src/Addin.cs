@@ -44,6 +44,11 @@ namespace EInvoiceViewer.OutlookClassic {
         [DispId(101)] void OpenInvoice([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(102)] [return:MarshalAs(UnmanagedType.VariantBool)] bool GetAnySender([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(103)] void SetAnySender([In,MarshalAs(UnmanagedType.IDispatch)] object control,[In,MarshalAs(UnmanagedType.VariantBool)] bool pressed);
+        [DispId(114)] void OpenWorkflowSettings([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(115)] void RunSetupWizard([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(116)] void ProcessSelectedBatch([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(117)] void ForwardToDatev([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(118)] void AssignStatusCategory([In,MarshalAs(UnmanagedType.IDispatch)] object control);
     }
     [ComVisible(true), Guid("000C0396-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
     public interface IRibbonExtensibility {
@@ -51,7 +56,7 @@ namespace EInvoiceViewer.OutlookClassic {
     }
     [ComVisible(true), Guid(ProductInfo.Clsid),
      ProgId(ProductInfo.ProgId), ClassInterface(ClassInterfaceType.None), ComDefaultInterface(typeof(IRibbonCallbacks))]
-    public sealed class Addin : IDTExtensibility2, IRibbonExtensibility, IRibbonCallbacks {
+    public sealed class Addin : IDTExtensibility2, IRibbonExtensibility, IRibbonCallbacks, _FormRegionStartup {
         private sealed class RibbonPicture : AxHost {
             private RibbonPicture() : base(Guid.Empty.ToString()) {}
             public static object FromImage(Image image) {return GetIPictureDispFromPicture(image);}
@@ -60,6 +65,15 @@ namespace EInvoiceViewer.OutlookClassic {
         private object application;
         private bool busy;
         private Timer statusTimer;
+        private InboxWatcher inboxWatcher;
+        private static readonly Guid FormRegionEvents=new Guid("0006305B-0000-0000-C000-000000000046");
+        private sealed class FormRegionHost {
+            internal object FormRegion;
+            internal ReadingPaneBar Bar;
+            internal Action CloseHandler;
+            internal bool Subscribed;
+        }
+        private readonly List<FormRegionHost> formRegions=new List<FormRegionHost>();
         private const string ChangeKeyProperty="http://schemas.microsoft.com/mapi/proptag/0x65E20102";
         private const string AccessProperty="http://schemas.microsoft.com/mapi/proptag/0x0FF40003";
         private sealed class StatusTicket : IDisposable {
@@ -84,10 +98,195 @@ namespace EInvoiceViewer.OutlookClassic {
             try {application=app;} catch(Exception error) {Diagnostics.Write("OnConnection failed",error);}
             Diagnostics.Write("OnConnection exit");
         }
-        public void OnDisconnection(DisconnectMode mode,ref Array custom) {Diagnostics.Write("OnDisconnection");StopStatus();application=null;}
+        public void OnDisconnection(DisconnectMode mode,ref Array custom) {
+            Diagnostics.Write("OnDisconnection");
+            DisposeInboxWatcher();
+            DisposeFormRegions();
+            StopStatus();
+            application=null;
+        }
         public void OnAddInsUpdate(ref Array custom) {Diagnostics.Write("OnAddInsUpdate");}
-        public void OnStartupComplete(ref Array custom) {Diagnostics.Write("OnStartupComplete");}
-        public void OnBeginShutdown(ref Array custom) {Diagnostics.Write("OnBeginShutdown");StopStatus();application=null;}
+        public void OnStartupComplete(ref Array custom) {
+            Diagnostics.Write("OnStartupComplete");
+            try {
+                if(application!=null) {
+                    WorkflowSettings settings=WorkflowConfigStore.Load();
+                    EnsureInboxWatcher();
+                    if(inboxWatcher!=null) inboxWatcher.Configure(settings);
+                }
+            } catch(Exception error) {
+                Diagnostics.Write("InboxWatcher startup failed",error);
+            }
+        }
+        public void OnBeginShutdown(ref Array custom) {
+            Diagnostics.Write("OnBeginShutdown");
+            DisposeInboxWatcher();
+            DisposeFormRegions();
+            StopStatus();
+            application=null;
+        }
+        public object GetFormRegionStorage(string FormRegionName,object Item,int LCID,OlFormRegionMode FormRegionMode,OlFormRegionSize FormRegionSize) {
+            return OutlookFormRegion.ResolveFormRegionStorage(FormRegionName,null);
+        }
+        public object GetFormRegionManifest(string FormRegionName,int LCID) {
+            if(!String.Equals(FormRegionName,OutlookFormRegion.RegionName,StringComparison.OrdinalIgnoreCase)) return null;
+            return OutlookFormRegion.FormRegionManifestXml(ProductInfo.ProgId);
+        }
+        public object GetFormRegionIcon(string FormRegionName,int LCID,OlFormRegionIcon Icon) {
+            return null;
+        }
+        public void BeforeFormRegionShow(object FormRegion) {
+            // Strictly passive: never inspect attachments or trigger validation on selection.
+            if(FormRegion==null) return;
+            IntPtr hostHwnd;
+            if(!OutlookFormRegion.TryGetFormRegionWindow(FormRegion,out hostHwnd)) return;
+            ReadingPaneBar bar=null;
+            try {
+                bar=new ReadingPaneBar();
+                bar.ResetForNewSelection();
+                bar.SetButtonEnabled(true,true,false,true);
+                if(!bar.BindToHostWindow(hostHwnd)) {
+                    bar.Dispose();
+                    return;
+                }
+                var host=new FormRegionHost {FormRegion=FormRegion,Bar=bar};
+                bar.SetActions(
+                    delegate {OpenFormRegionMail(host,true);},
+                    delegate {OpenFormRegionMail(host,false);},
+                    delegate {OpenFormRegionMail(host,false);},
+                    delegate {ArchiveFormRegionMail(host);});
+                if(Marshal.IsComObject(FormRegion)) {
+                    host.CloseHandler=delegate {CloseFormRegionHost(host);};
+                    try {
+                        ComEventsHelper.Combine(FormRegion,FormRegionEvents,61444,host.CloseHandler);
+                        host.Subscribed=true;
+                    } catch(Exception error) {
+                        Diagnostics.Write("FormRegion Close event unavailable",error);
+                    }
+                }
+                if(formRegions.Count>=24) CloseFormRegionHost(formRegions[0]);
+                formRegions.Add(host);
+                if(knownChecks.Count>0) UpdateFormRegionStatus(host);
+            } catch(Exception error) {
+                Diagnostics.Write("BeforeFormRegionShow failed",error);
+                if(bar!=null) {try {bar.Dispose();} catch {}}
+            }
+        }
+        private void CloseFormRegionHost(FormRegionHost host) {
+            if(host==null) return;
+            formRegions.Remove(host);
+            if(host.Subscribed && host.FormRegion!=null && host.CloseHandler!=null) {
+                try {ComEventsHelper.Remove(host.FormRegion,FormRegionEvents,61444,host.CloseHandler);} catch {}
+                host.Subscribed=false;
+            }
+            if(host.Bar!=null) {
+                try {host.Bar.DetachFromHostWindow();} catch {}
+                try {host.Bar.Dispose();} catch {}
+                host.Bar=null;
+            }
+            host.FormRegion=null;
+        }
+        private void DisposeFormRegions() {
+            foreach(FormRegionHost host in formRegions.ToArray()) CloseFormRegionHost(host);
+            formRegions.Clear();
+        }
+        private void UpdateFormRegionStatus(FormRegionHost host) {
+            if(host==null || host.Bar==null || host.Bar.IsDisposed || host.FormRegion==null || knownChecks.Count==0) return;
+            object item=null;
+            try {
+                item=((dynamic)host.FormRegion).Item;
+                string key=MailVersion(item);
+                StatusTicket ticket;
+                if(key!=null && knownChecks.TryGetValue(key,out ticket) && ticket.Results.Count>0) {
+                    byte agg=OutlookCheckStatus.Aggregate(ticket.Results.Values);
+                    host.Bar.SetStatus(MapCheckByteToReadingPane(agg),OutlookCheckStatus.MailLabel(agg,ticket.Fingerprints.Count));
+                }
+            } catch {} finally {Release(item);}
+        }
+        private static ReadingPaneStatus MapCheckByteToReadingPane(byte status) {
+            switch(status) {
+                case OutlookCheckStatus.Valid: return ReadingPaneStatus.Valid;
+                case OutlookCheckStatus.Invalid: return ReadingPaneStatus.Invalid;
+                case OutlookCheckStatus.Restricted: return ReadingPaneStatus.Restricted;
+                case OutlookCheckStatus.Technical: return ReadingPaneStatus.TechnicalError;
+                default: return ReadingPaneStatus.NotChecked;
+            }
+        }
+        private static ReadingPaneStatus MapOutcomeToReadingPane(string outcome) {
+            switch(WorkflowCheckOutcomes.Normalize(outcome)) {
+                case WorkflowCheckOutcomes.Valid:
+                case WorkflowCheckOutcomes.ValidWithWarnings:
+                    return ReadingPaneStatus.Valid;
+                case WorkflowCheckOutcomes.Invalid:
+                    return ReadingPaneStatus.Invalid;
+                case WorkflowCheckOutcomes.NoInvoice:
+                    return ReadingPaneStatus.NoInvoice;
+                case WorkflowCheckOutcomes.NotValidatable:
+                case WorkflowCheckOutcomes.Error:
+                    return ReadingPaneStatus.TechnicalError;
+                default:
+                    return ReadingPaneStatus.NotChecked;
+            }
+        }
+        private void OpenFormRegionMail(FormRegionHost host,bool checkOnOpen) {
+            if(host==null || host.FormRegion==null) return;
+            object item=null;
+            try {
+                item=((dynamic)host.FormRegion).Item;
+                OpenMailItem(item,checkOnOpen);
+            } catch(Exception error) {
+                Diagnostics.Write("OpenFormRegionMail failed",error);
+                MessageBox.Show("Die E-Mail im Lesebereich konnte nicht geöffnet werden.",ProductInfo.Title);
+            } finally {Release(item);}
+        }
+        private void ArchiveFormRegionMail(FormRegionHost host) {
+            if(busy || application==null || host==null || host.FormRegion==null) return;
+            busy=true;
+            object item=null;
+            try {
+                item=((dynamic)host.FormRegion).Item;
+                if(item==null || (int)((dynamic)item).Class!=43) {
+                    MessageBox.Show("Es ist keine einzelne E-Mail im Lesebereich verfügbar.",ProductInfo.Title);
+                    return;
+                }
+                WorkflowSettings settings=WorkflowConfigStore.Load();
+                EnsureInboxWatcher();
+                if(inboxWatcher==null) return;
+                var items=new List<object>();
+                items.Add(item);
+                WorkflowBatchSummary summary=inboxWatcher.ProcessSelectedMails(items,null,settings,"Lesebereich");
+                if(host.Bar!=null && !host.Bar.IsDisposed && summary.Results.Count>0) {
+                    WorkflowMailRunResult first=summary.Results[0];
+                    host.Bar.SetStatus(MapOutcomeToReadingPane(first.Outcome),first.Summary);
+                }
+                MessageBox.Show(summary.FormatGermanSummary(),ProductInfo.Title,MessageBoxButtons.OK,
+                    summary.ErrorCount>0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+            } catch(Exception error) {
+                Diagnostics.Write("ArchiveFormRegionMail failed",error);
+                MessageBox.Show("Die E-Mail konnte nicht verarbeitet werden: "+error.Message,ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            } finally {
+                Release(item);
+                busy=false;
+            }
+        }
+        private void EnsureInboxWatcher() {
+            if(inboxWatcher==null && application!=null) {
+                inboxWatcher=new InboxWatcher(application);
+            }
+        }
+        private void DisposeInboxWatcher() {
+            if(inboxWatcher!=null) {
+                try {inboxWatcher.Dispose();} catch(Exception error) {Diagnostics.Write("InboxWatcher dispose failed",error);}
+                inboxWatcher=null;
+            }
+        }
+        private FolderPickResult PickOutlookFolderForUi() {
+            string path,entryId,storeId;
+            if(OutlookMailActions.PickOutlookFolder(application,out path,out entryId,out storeId)) {
+                return new FolderPickResult(path,entryId,storeId);
+            }
+            return new FolderPickResult {Cancelled=true};
+        }
         public string GetCustomUI(string ribbonId) {
             Diagnostics.Write("GetCustomUI");
             string after;
@@ -106,11 +305,189 @@ namespace EInvoiceViewer.OutlookClassic {
                 "<button id=\"beeSaveInvoiceNote\" label=\"Vermerk in E-Mail schreiben\" onAction=\"SaveInvoiceNote\" getEnabled=\"GetNoteEnabled\" "+
                 "screentip=\"Vermerk in E-Mail schreiben\" supertip=\"Ändert nach Bestätigung nur eine bearbeitbare, ungeschützte Nur-Text-Mail.\"/>"+
                 "<button id=\"beeCopyInvoiceNote\" label=\"Vermerk kopieren\" onAction=\"CopyInvoiceNote\" getEnabled=\"GetNoteEnabled\"/>"+
+                "</group><group id=\"beeInvoiceWorkflow\" label=\"Workflow und Ablage\">"+
+                "<button id=\"beeProcessSelected\" label=\"Auswahl verarbeiten\" onAction=\"ProcessSelectedBatch\" "+
+                "screentip=\"Auswahl verarbeiten\" supertip=\"Prüft und verarbeitet alle ausgewählten E-Mails manuell gemäß Ihren Workflow-Einstellungen.\"/>"+
+                "<button id=\"beeForwardDatev\" label=\"An DATEV senden\" onAction=\"ForwardToDatev\" "+
+                "screentip=\"An DATEV senden\" supertip=\"Öffnet eine Weiterleitung der ausgewählten E-Mail an die konfigurierte DATEV-Adresse als Entwurf.\"/>"+
+                "<button id=\"beeAssignCategory\" label=\"Kategorie setzen\" onAction=\"AssignStatusCategory\" "+
+                "screentip=\"Kategorie setzen\" supertip=\"Setzt eine Outlook-Kategorie auf die ausgewählte E-Mail (sicher bei HTML-, RTF- und signierten Mails).\"/>"+
+                "<button id=\"beeWorkflowSettings\" label=\"Einstellungen\" onAction=\"OpenWorkflowSettings\" "+
+                "screentip=\"Einstellungen\" supertip=\"Öffnet die zentrale Konfiguration für Postfächer, Prüfkriterien, Ablage und Protokoll.\"/>"+
+                "<button id=\"beeSetupWizard\" label=\"Assistent\" onAction=\"RunSetupWizard\" "+
+                "screentip=\"Einrichtungsassistent\" supertip=\"Startet den geführten 5-Schritte-Assistenten für ein neues Postfach-Profil.\"/>"+
                 "</group><group id=\"beeInvoiceHelp\" label=\"Hilfe\">"+
                 "<button id=\"beeInvoiceGuide\" label=\"Kurzanleitung\" onAction=\"ShowInvoiceHelp\"/>"+
                 "<button id=\"beeInvoiceAbout\" label=\"Info\" onAction=\"ShowInvoiceInfo\"/>"+
                 "<button id=\"beeInvoiceUpdates\" label=\"Nach Updates suchen\" onAction=\"CheckInvoiceUpdates\"/>"+
                 "</group></tab></tabs></ribbon></customUI>";
+        }
+        public void OpenWorkflowSettings(object control) {
+            if(busy) return;
+            busy=true;
+            try {
+                WorkflowSettings settings=WorkflowConfigStore.Load();
+                bool changed=SettingsHubForm.ShowHub(
+                    null,
+                    settings,
+                    delegate {return OutlookMailActions.ListMailboxes(application);},
+                    PickOutlookFolderForUi);
+                if(changed && application!=null) {
+                    WorkflowSettings reloaded=WorkflowConfigStore.Load();
+                    EnsureInboxWatcher();
+                    if(inboxWatcher!=null) inboxWatcher.Configure(reloaded);
+                }
+            } catch(Exception error) {
+                Diagnostics.Write("OpenWorkflowSettings failed",error);
+                MessageBox.Show("Die Einstellungen konnten nicht geöffnet werden: "+error.Message,ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            } finally {busy=false;}
+        }
+        public void RunSetupWizard(object control) {
+            if(busy) return;
+            busy=true;
+            try {
+                WorkflowSettings settings=WorkflowConfigStore.Load();
+                List<OutlookMailboxInfo> mailboxes=OutlookMailActions.ListMailboxes(application);
+                string defaultFolder=settings.DefaultStorage!=null ? settings.DefaultStorage.FolderPath : "";
+                using(var wizard=new SetupWizardForm(mailboxes,settings.DatevAddress,defaultFolder,PickOutlookFolderForUi)) {
+                    if(wizard.ShowDialog()==DialogResult.OK && wizard.CreatedProfile!=null) {
+                        settings.Mailboxes.Add(wizard.CreatedProfile);
+                        WorkflowConfigStore.Save(settings);
+                        if(application!=null) {
+                            EnsureInboxWatcher();
+                            if(inboxWatcher!=null) inboxWatcher.Configure(settings);
+                        }
+                        MessageBox.Show("Postfach-Profil „"+wizard.CreatedProfile.Name+"“ wurde gespeichert.",
+                            ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Information);
+                    }
+                }
+            } catch(Exception error) {
+                Diagnostics.Write("RunSetupWizard failed",error);
+                MessageBox.Show("Der Einrichtungsassistent konnte nicht ausgeführt werden: "+error.Message,ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            } finally {busy=false;}
+        }
+        public void ProcessSelectedBatch(object control) {
+            if(busy || application==null) return;
+            busy=true;
+            object context=null,selection=null;
+            var items=new List<object>();
+            try {
+                context=((dynamic)control).Context;
+                bool addedCurrent=false;
+                try {
+                    object current=((dynamic)context).CurrentItem;
+                    if(current!=null) {
+                        if((int)((dynamic)current).Class==43) items.Add(current);
+                        else Release(current);
+                        addedCurrent=true;
+                    }
+                } catch {}
+                if(!addedCurrent) {
+                    selection=((dynamic)context).Selection;
+                    int count=(int)((dynamic)selection).Count;
+                    int limit=Math.Min(count,200);
+                    for(int i=1;i<=limit;i++) {
+                        object entry=null;
+                        try {
+                            entry=((dynamic)selection).Item(i);
+                            if(entry!=null && (int)((dynamic)entry).Class==43) items.Add(entry);
+                            else Release(entry);
+                        } catch {Release(entry);}
+                    }
+                }
+                if(items.Count==0) {
+                    MessageBox.Show("Bitte mindestens eine E-Mail auswählen.",ProductInfo.Title);
+                    return;
+                }
+                WorkflowSettings settings=WorkflowConfigStore.Load();
+                EnsureInboxWatcher();
+                if(inboxWatcher==null) return;
+                WorkflowBatchSummary summary=inboxWatcher.ProcessSelectedMails(items,null,settings,"Ribbon-Stapelverarbeitung");
+                MessageBox.Show(summary.FormatGermanSummary(),ProductInfo.Title,MessageBoxButtons.OK,
+                    summary.ErrorCount>0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+            } catch(Exception error) {
+                Diagnostics.Write("ProcessSelectedBatch failed",error);
+                MessageBox.Show("Die ausgewählten E-Mails konnten nicht verarbeitet werden: "+error.Message,ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            } finally {
+                for(int i=0;i<items.Count;i++) Release(items[i]);
+                Release(selection);
+                Release(context);
+                busy=false;
+            }
+        }
+        public void ForwardToDatev(object control) {
+            if(busy || application==null) return;
+            busy=true;
+            object context=null,item=null;
+            try {
+                context=((dynamic)control).Context;
+                bool explorer;
+                item=RibbonItem(context,out explorer);
+                if(item==null || (int)((dynamic)item).Class!=43) {
+                    MessageBox.Show("Bitte genau eine E-Mail auswählen.",ProductInfo.Title);
+                    return;
+                }
+                WorkflowSettings settings=WorkflowConfigStore.Load();
+                string datev=(settings.DatevAddress ?? "").Trim();
+                if(datev.Length==0) {
+                    MessageBox.Show("Bitte hinterlegen Sie zuerst eine DATEV-E-Mail-Adresse unter „Einstellungen → Allgemein“.",
+                        ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Information);
+                    return;
+                }
+                MailActionResult res=OutlookMailActions.ForwardMail(item,datev,true);
+                if(!res.Succeeded) {
+                    string err=res.Errors.Count>0 ? String.Join("\r\n",res.Errors.ToArray()) : "Weiterleitung konnte nicht geöffnet werden.";
+                    MessageBox.Show(err,ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                }
+            } catch(Exception error) {
+                Diagnostics.Write("ForwardToDatev failed",error);
+                MessageBox.Show("Die Weiterleitung an DATEV konnte nicht geöffnet werden: "+error.Message,ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            } finally {
+                Release(item);
+                Release(context);
+                busy=false;
+            }
+        }
+        public void AssignStatusCategory(object control) {
+            if(busy || application==null) return;
+            busy=true;
+            object context=null,item=null;
+            try {
+                context=((dynamic)control).Context;
+                bool explorer;
+                item=RibbonItem(context,out explorer);
+                if(item==null || (int)((dynamic)item).Class!=43) {
+                    MessageBox.Show("Bitte genau eine E-Mail auswählen.",ProductInfo.Title);
+                    return;
+                }
+                string category=ResolveStatusCategoryName(item);
+                MailActionResult res=OutlookMailActions.AssignCategory(item,category);
+                if(!res.Succeeded) {
+                    string err=res.Errors.Count>0 ? String.Join("\r\n",res.Errors.ToArray()) : "Kategorie konnte nicht gesetzt werden.";
+                    MessageBox.Show(err,ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                } else {
+                    string msg=res.ExecutedActions.Count>0 ? res.ExecutedActions[0] : ("Kategorie gesetzt: "+category);
+                    MessageBox.Show(msg,ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Information);
+                }
+            } catch(Exception error) {
+                Diagnostics.Write("AssignStatusCategory failed",error);
+                MessageBox.Show("Die Kategorie konnte nicht gesetzt werden: "+error.Message,ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            } finally {
+                Release(item);
+                Release(context);
+                busy=false;
+            }
+        }
+        private string ResolveStatusCategoryName(object item) {
+            string key=MailVersion(item);
+            StatusTicket ticket;
+            if(key!=null && knownChecks.TryGetValue(key,out ticket) && ticket.Results.Count>0) {
+                byte agg=OutlookCheckStatus.Aggregate(ticket.Results.Values);
+                if(agg==OutlookCheckStatus.Valid || agg==OutlookCheckStatus.Restricted) return "E-Rechnung gültig";
+                if(agg==OutlookCheckStatus.Invalid) return "E-Rechnung prüfen";
+                if(agg==OutlookCheckStatus.Technical) return "E-Rechnung nicht prüfbar";
+            }
+            return "E-Rechnung";
         }
         public void ShowInvoiceHelp(object control) {
             MessageBox.Show("1. Eine E-Mail auswählen.\r\n"+
@@ -178,12 +555,7 @@ namespace EInvoiceViewer.OutlookClassic {
         public void CheckInvoice(object control) {OpenSelectedInvoice(control,true);}
         private void OpenSelectedInvoice(object control,bool checkOnOpen) {
             if(busy || application==null) return;
-            busy=true;
             object context=null, item=null, selection=null;
-            string temp=null;
-            bool launched=false;
-            StatusTicket ticket=null;
-            Diagnostics.Write("OpenInvoice enter");
             try {
                 // Use the clicked ribbon's context, not a global last-message cache.
                 context=((dynamic)control).Context;
@@ -192,6 +564,22 @@ namespace EInvoiceViewer.OutlookClassic {
                     selection=((dynamic)context).Selection;
                     if((int)((dynamic)selection).Count==1) item=((dynamic)selection).Item(1);
                 }
+                OpenMailItem(item,checkOnOpen);
+            } catch(Exception error) {
+                Diagnostics.Write("OpenInvoice failed",error);
+                MessageBox.Show("Die Nachricht konnte nicht gelesen werden. Bitte eine einzelne E-Mail mit lokal verfügbaren Anhängen auswählen.",ProductInfo.Title);
+            } finally {
+                Release(selection); Release(item); Release(context);
+            }
+        }
+        private void OpenMailItem(object item,bool checkOnOpen) {
+            if(busy || application==null) return;
+            busy=true;
+            string temp=null;
+            bool launched=false;
+            StatusTicket ticket=null;
+            Diagnostics.Write("OpenInvoice enter");
+            try {
                 if(item==null || (int)((dynamic)item).Class!=43) {
                     MessageBox.Show("Bitte genau eine E-Mail auswählen.",ProductInfo.Title); return;
                 }
@@ -228,7 +616,6 @@ namespace EInvoiceViewer.OutlookClassic {
                 Diagnostics.Write("OpenInvoice failed",error);
                 MessageBox.Show("Die Nachricht konnte nicht gelesen werden. Bitte eine einzelne E-Mail mit lokal verfügbaren Anhängen auswählen.",ProductInfo.Title);
             } finally {
-                Release(selection); Release(item); Release(context);
                 if(!launched && ticket!=null) ticket.Dispose();
                 if(!launched && temp!=null) JobProtocol.Clean(temp);
                 busy=false;Diagnostics.Write("OpenInvoice exit");
@@ -282,6 +669,9 @@ namespace EInvoiceViewer.OutlookClassic {
                         r.InvalidateControl("beeSaveInvoiceNote");
                         r.InvalidateControl("beeCopyInvoiceNote");
                     } catch {statusRibbons.Remove(ribbon);}
+                }
+                if(knownChecks.Count>0) {
+                    foreach(FormRegionHost host in formRegions.ToArray()) UpdateFormRegionStatus(host);
                 }
             } finally {refreshingStatus=false;}
         }

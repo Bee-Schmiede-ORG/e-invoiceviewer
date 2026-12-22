@@ -49,6 +49,8 @@ VIAddVersionKey /LANG=1031 "LegalCopyright" "Offene Software; Lizenzen im instal
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\BeeSchmiedeEInvoiceViewer"
 Var NativeSetup
 Var Detection
+Var OutlookBitness
+Var ActiveDir
 
 Section "Outlook-Viewer (Pflicht)" SecViewer
   SectionIn RO
@@ -72,10 +74,12 @@ Section "Outlook-Viewer (Pflicht)" SecViewer
     StrCpy $0 1
   ${EndIf}
   ${If} $0 == 32
+    StrCpy $OutlookBitness "32"
     SetOutPath "$PLUGINSDIR\x86"
     File /r "${PAYLOAD}${SEP}x86${SEP}*"
     StrCpy $NativeSetup "$PLUGINSDIR\x86\OutlookSetup.exe"
   ${ElseIf} $0 == 64
+    StrCpy $OutlookBitness "64"
     SetOutPath "$PLUGINSDIR\x64"
     File /r "${PAYLOAD}${SEP}x64${SEP}*"
     StrCpy $NativeSetup "$PLUGINSDIR\x64\OutlookSetup.exe"
@@ -125,7 +129,22 @@ Section "Outlook-Viewer (Pflicht)" SecViewer
   WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1
   IfErrors maintenance_failed
   CreateShortCut "$SMPROGRAMS\BEE-SCHMIEDE Outlook-Einrichtung.lnk" "$INSTDIR\OutlookSetup.exe" "--manage"
-  IfErrors maintenance_failed maintenance_done
+  IfErrors maintenance_failed
+  StrCpy $ActiveDir ""
+  ${If} $OutlookBitness == "64"
+    SetRegView 64
+    ReadRegStr $ActiveDir HKCU "Software\BeeSchmiede\EInvoiceViewer\Installation64" "Current"
+    SetRegView 32
+  ${Else}
+    ReadRegStr $ActiveDir HKCU "Software\BeeSchmiede\EInvoiceViewer\Installation32" "Current"
+  ${EndIf}
+  ${If} $ActiveDir != ""
+  ${AndIf} ${FileExists} "$ActiveDir\OutlookPreview.exe"
+    SetOutPath "$ActiveDir"
+    CreateShortCut "$SMPROGRAMS\Belegvisier.lnk" "$ActiveDir\OutlookPreview.exe" "" "$ActiveDir\OutlookPreview.exe" 0
+    SetOutPath "$INSTDIR"
+  ${EndIf}
+  Goto maintenance_done
 maintenance_failed:
   MessageBox MB_ICONSTOP "Das Outlook-Add-in wurde eingerichtet, aber die Windows-Wartung konnte nicht vollständig registriert werden. Bitte Outlook geschlossen lassen, den lokalen Installationsordner prüfen und das Setup erneut ausführen." /SD IDOK
   SetErrorLevel 5
@@ -163,6 +182,7 @@ Section "Uninstall"
     Abort
   ${EndIf}
   DeleteRegKey HKCU "${UNKEY}"
+  Delete "$SMPROGRAMS\Belegvisier.lnk"
   Delete "$SMPROGRAMS\BEE-SCHMIEDE Outlook-Einrichtung.lnk"
   Delete "$INSTDIR\OutlookSetup.exe"
   Delete "$INSTDIR\Deinstallieren.exe"

@@ -41,16 +41,26 @@ with zipfile.ZipFile(package) as archive:
     license_text = archive.read("LICENSE.txt")
     refs = ["System.dll", "System.Core.dll", "System.Xml.dll", "System.Security.dll",
             "System.Windows.Forms.dll", "System.Drawing.dll", "Microsoft.CSharp.dll", "System.Web.Extensions.dll",
+            "System.Runtime.Serialization.dll",
             str(sdk / "Microsoft.Web.WebView2.Core.dll"),
             str(sdk / "Microsoft.Web.WebView2.WinForms.dll")]
+    addin_refs = ["System.dll", "System.Core.dll", "System.Windows.Forms.dll", "System.Drawing.dll",
+                  "Microsoft.CSharp.dll", "System.Web.Extensions.dll", "System.Runtime.Serialization.dll"]
     def compile_file(destination, sources, target, platform, viewer=True):
+        is_addin = "Addin.cs" in sources
         command = [str(compiler), "/nologo", "/codepage:65001", "/utf8output", "/optimize+", "/target:" + target,
                    "/platform:" + platform, "/out:" + str(destination)]
-        command += ["/reference:" + ref for ref in (refs if viewer else refs[:-2])]
-        if "Addin.cs" in sources:
+        if is_addin:
+            command += ["/warnaserror+", "/define:OUTLOOK_ADDIN"]
+            selected_refs = addin_refs
+        else:
+            selected_refs = refs if viewer else refs[:-2]
+        command += ["/reference:" + ref for ref in selected_refs]
+        icon = str(project / "artwork/belegvisier.ico")
+        if is_addin:
             command.append("/resource:" + str(root / "icons/invoice-64.png") + ",EInvoiceViewer.InvoiceSearch.png")
+            command.append("/resource:" + icon + ",EInvoiceViewer.Invoice.ico")
         if "Preview.cs" in sources or "Setup.cs" in sources:
-            icon = str(project / "artwork/belegvisier.ico")
             command += ["/win32icon:" + icon, "/resource:" + icon + ",EInvoiceViewer.Invoice.ico"]
         command += [str(project / "src" / source) for source in sources]
         subprocess.run(command, check=True)
@@ -63,7 +73,12 @@ with zipfile.ZipFile(package) as archive:
         for name in ("Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll"):
             shutil.copyfile(sdk / name, folder / name)
         (folder / "WebView2Loader.dll").write_bytes(archive.read("runtimes/win-" + arch + "/native/WebView2Loader.dll"))
-        compile_file(folder / "EInvoiceViewer.Outlook.dll", ["Addin.cs", "BridgeSupport.cs", "OutlookCheckStatus.cs", "ProductInfo.cs"], "library", "anycpu", viewer=False)
+        compile_file(folder / "EInvoiceViewer.Outlook.dll", [
+            "Addin.cs", "BridgeSupport.cs", "OutlookCheckStatus.cs", "ProductInfo.cs", "WindowBranding.cs",
+            "WorkflowConfig.cs", "InvoicePlaceholders.cs", "ProcessingLog.cs",
+            "OutlookFormRegion.cs", "OutlookMailActions.cs",
+            "PlaceholderEditorControl.cs", "SettingsHubForm.cs", "SetupWizardForm.cs", "InboxWatcher.cs"
+        ], "library", "anycpu", viewer=False)
         viewer_output = cache / ("viewer-" + arch)
         subprocess.run(["dotnet", "build", str(viewer_project), "--no-restore", "-p:RuntimeIdentifier=", "-c", "Release", "-o", str(viewer_output),
                         "-p:WebViewSdk=" + str(sdk), "-p:PlatformTarget=" + arch, "-p:Version=" + version,

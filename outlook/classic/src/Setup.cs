@@ -21,6 +21,8 @@ namespace EInvoiceViewer.OutlookClassic {
         private const string ClassName="EInvoiceViewer.OutlookClassic.Addin";
         private const string Dll="EInvoiceViewer.Outlook.dll";
         private const string OutlookKeys=@"Software\Microsoft\Office\Outlook\Addins\";
+        private const string FormRegionsKey=@"Software\Microsoft\Office\Outlook\FormRegions\IPM.Note";
+        private const string FormRegionName="Belegvisier.ReadingPane";
         private static string Root {get {return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BeeSchmiede","EInvoiceViewer","Versions");}}
         private static readonly RegistryView View=Environment.Is64BitProcess?RegistryView.Registry64:RegistryView.Registry32;
         [STAThread] private static int Main(string[] args) {
@@ -230,8 +232,14 @@ namespace EInvoiceViewer.OutlookClassic {
                 key.SetValue("FriendlyName",ProductInfo.Title);key.SetValue("Description",ProductInfo.Description);
                 key.SetValue("LoadBehavior",3,RegistryValueKind.DWord);
             }
+            using(var key=root.CreateSubKey(FormRegionsKey)) {
+                key.SetValue(FormRegionName,"="+ProductInfo.ProgId,RegistryValueKind.String);
+            }
         }
         private static void Unregister(RegistryKey root) {
+            using(var key=root.OpenSubKey(FormRegionsKey,true)) {
+                if(key!=null) key.DeleteValue(FormRegionName,false);
+            }
             root.DeleteSubKeyTree(OutlookKeys+ProductInfo.ProgId,false);
             root.DeleteSubKeyTree(@"Software\Classes\"+ProductInfo.ProgId,false);
             root.DeleteSubKeyTree(@"Software\Classes\CLSID\{"+ProductInfo.Clsid+"}",false);

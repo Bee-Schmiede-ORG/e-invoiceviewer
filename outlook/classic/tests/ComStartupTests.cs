@@ -58,14 +58,16 @@ internal static class ComStartupTests {
                     Guid empty=Guid.Empty;int dispid;
                     Check(Slot<GetIds>(dispatch,5)(dispatch,ref empty,names,1,0,out dispid));
                     if(dispid!=102) throw new Exception("Wrong default callback dispatch ID");
-                    foreach(string callback in new[]{"CheckInvoice","ShowInvoiceHelp","ShowInvoiceInfo"}) {
+                    foreach(string callback in new[]{"CheckInvoice","ShowInvoiceHelp","ShowInvoiceInfo","OpenWorkflowSettings","RunSetupWizard","ProcessSelectedBatch","ForwardToDatev","AssignStatusCategory"}) {
                         IntPtr added=Marshal.StringToCoTaskMemUni(callback);
                         try {
                             Marshal.WriteIntPtr(names,added);
                             int callbackId;
                             Check(Slot<GetIds>(dispatch,5)(dispatch,ref empty,names,1,0,out callbackId));
-                            int expected=callback=="CheckInvoice"?109:callback=="ShowInvoiceHelp"?110:111;
-                            if(callbackId!=expected) throw new Exception("Wrong invoice-tab callback dispatch ID");
+                            int expected=callback=="CheckInvoice"?109:callback=="ShowInvoiceHelp"?110:callback=="ShowInvoiceInfo"?111:
+                                callback=="OpenWorkflowSettings"?114:callback=="RunSetupWizard"?115:callback=="ProcessSelectedBatch"?116:
+                                callback=="ForwardToDatev"?117:118;
+                            if(callbackId!=expected) throw new Exception("Wrong invoice-tab callback dispatch ID for "+callback);
                         } finally {Marshal.FreeCoTaskMem(added);}
                     }
                     Marshal.WriteIntPtr(names,name);
@@ -104,6 +106,16 @@ internal static class ComStartupTests {
                 }
                 if(instance.GetType().GetCustomAttributes(typeof(ComDefaultInterfaceAttribute),false).Length!=1)
                     throw new Exception("Missing explicit default dispatch interface");
+                Guid formRegionId=typeof(_FormRegionStartup).GUID;
+                IntPtr formRegionPtr=IntPtr.Zero;
+                try {
+                    Check(Marshal.QueryInterface(unknown,ref formRegionId,out formRegionPtr));
+                    string manifest=instance.GetFormRegionManifest(OutlookFormRegion.RegionName,1031) as string;
+                    if(String.IsNullOrEmpty(manifest) || !manifest.Contains("<formRegionType>adjoining</formRegionType>"))
+                        throw new Exception("Invalid FormRegion manifest");
+                } finally {
+                    if(formRegionPtr!=IntPtr.Zero) Marshal.Release(formRegionPtr);
+                }
             } finally {
                 if(ribbon!=IntPtr.Zero) Marshal.Release(ribbon);
                 if(lifecycle!=IntPtr.Zero) Marshal.Release(lifecycle);
