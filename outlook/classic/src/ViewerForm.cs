@@ -30,6 +30,7 @@ namespace EInvoiceViewer.OutlookClassic {
         private bool validationRunning;
         private readonly Button validate=new Button {Text="Rechnung prüfen",AutoSize=true};
         private readonly Button showReport=new Button {Text="Prüfbericht",AutoSize=true,Enabled=false};
+        private readonly ProgressBar validationProgress=new ProgressBar {Style=ProgressBarStyle.Marquee,MarqueeAnimationSpeed=25,Width=110,Height=14,Visible=false,Margin=new Padding(0,2,10,0),AccessibleName="Validierung läuft"};
         private readonly Label validationState=new Label {Text="Validierung: nicht geprüft",AutoSize=true,Margin=new Padding(0,0,16,0)};
         private readonly ComboBox invoices = new ComboBox();
         private readonly Button previousInvoice=new Button {Text="Zurück",AutoSize=true,Enabled=false};
@@ -43,6 +44,9 @@ namespace EInvoiceViewer.OutlookClassic {
         private readonly Button more=new Button {Text="Mehr ▾",AutoSize=true};
         private readonly ContextMenuStrip moreMenu=new ContextMenuStrip();
         private readonly ToolStripMenuItem copyPaymentItem=new ToolStripMenuItem("Zahlungsdaten kopieren");
+        private readonly ToolStripMenuItem exportVizItem=new ToolStripMenuItem("Datenvisualisierung als PDF …");
+        private readonly ToolStripMenuItem exportEmbeddedXmlItem=new ToolStripMenuItem("Eingebettetes ZUGFeRD-XML speichern …");
+        private readonly ToolStripMenuItem settingsWorkflowItem=new ToolStripMenuItem("Einstellungen / Workflow …");
         private readonly ToolStripMenuItem storageItem=new ToolStripMenuItem("Ablage einstellen");
         private readonly ToolStripMenuItem updateItem=new ToolStripMenuItem("Nach Updates suchen");
         private readonly ToolStripMenuItem helpItem=new ToolStripMenuItem("Hilfe");
@@ -58,9 +62,11 @@ namespace EInvoiceViewer.OutlookClassic {
         private bool ready;
         private bool checking;
         private bool checkedThisSession;
+        private bool extractingEmbeddedXml;
         internal Guid? OutlookStatusToken {get;set;}
         internal bool ValidateOnOpen {get;set;}
         internal bool PromptForValidationSelection {get;set;}
+        internal Action<IWin32Window> OpenSettingsHubCallback {get;set;}
         private DateTime lastFetch;
         private ReleaseItem cached;
 
@@ -72,12 +78,29 @@ namespace EInvoiceViewer.OutlookClassic {
             Width=1060; Height=850;
             Font=new Font("Segoe UI",9);
             AllowDrop=true;
+            KeyPreview=true;
             FlowLayoutPanel toolbar=new FlowLayoutPanel {Dock=DockStyle.Top,AutoSize=true,Padding=new Padding(8,6,8,6),WrapContents=true,BackColor=WindowBranding.Surface};
             invoices.DropDownStyle=ComboBoxStyle.DropDownList; invoices.Width=245;
             files.DropDownStyle=ComboBoxStyle.DropDownList; files.Width=170;
             files.Visible=false; open.Visible=false;
-            moreMenu.Items.AddRange(new ToolStripItem[]{copyPaymentItem,storageItem,updateItem,new ToolStripSeparator(),helpItem});
+            moreMenu.Items.AddRange(new ToolStripItem[]{
+                copyPaymentItem,
+                exportVizItem,
+                exportEmbeddedXmlItem,
+                new ToolStripSeparator(),
+                settingsWorkflowItem,
+                storageItem,
+                updateItem,
+                new ToolStripSeparator(),
+                helpItem
+            });
             copyPaymentItem.Click+=delegate {CopySelectedPayment();};
+            exportVizItem.Click+=delegate {ExportVisualizationPdf();};
+            exportEmbeddedXmlItem.Click+=async delegate {await ExportEmbeddedZugferdXml();};
+            settingsWorkflowItem.Click+=delegate {
+                if(OpenSettingsHubCallback!=null) OpenSettingsHubCallback(this);
+                else ShowStorageSettings();
+            };
             storageItem.Click+=delegate {ShowStorageSettings();};
             updateItem.Click+=async delegate {await CheckUpdates();};
             helpItem.Click+=delegate {ShowHelp();};
@@ -94,7 +117,7 @@ namespace EInvoiceViewer.OutlookClassic {
             }
             var statusBorder=new Panel {Dock=DockStyle.Top,Height=1,BackColor=WindowBranding.Line};
             var statusFlow=new FlowLayoutPanel {Dock=DockStyle.Fill,AutoSize=true,WrapContents=true,Padding=new Padding(10,5,10,5),BackColor=WindowBranding.Surface};
-            statusFlow.Controls.AddRange(new Control[]{validationState,status});
+            statusFlow.Controls.AddRange(new Control[]{validationProgress,validationState,status});
             var statusBar=new Panel {Dock=DockStyle.Bottom,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,BackColor=WindowBranding.Surface};
             statusBar.Controls.Add(statusFlow);
             statusBar.Controls.Add(statusBorder);
@@ -514,35 +537,65 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
             }
         }
+        protected override bool ProcessCmdKey(ref Message msg,Keys keyData) {
+            if(keyData==(Keys.Control|Keys.O)) {
+                OpenLocalDialog();
+                return true;
+            }
+            if(keyData==(Keys.Control|Keys.P)) {
+                if(ready && print.Enabled) {print.PerformClick();return true;}
+            }
+            if(keyData==(Keys.Control|Keys.S)) {
+                if(saveOriginal.Enabled) {saveOriginal.PerformClick();return true;}
+            }
+            if(keyData==Keys.F5) {
+                if(validate.Enabled) {validate.PerformClick();return true;}
+            }
+            return base.ProcessCmdKey(ref msg,keyData);
+        }
+        private void SetValidationRunning(bool running) {
+            validationRunning=running;
+            validationProgress.Visible=running;
+        }
+        private static bool CanValidateInvoice(Invoice invoice) {
+            return invoice!=null && invoice.Document!=null &&
+                GermanInvoice.IsSupported(invoice.Document.DocumentElement) &&
+                (invoice.OriginalPdf!=null || (invoice.Name!=null && invoice.Name.EndsWith(".xml",StringComparison.OrdinalIgnoreCase)));
+        }
+        private static System.Threading.Tasks.Task<CheckReport> RunValidationCoreAsync(Invoice invoice) {
+            byte[] originalBytes=invoice.OriginalBytes;
+            byte[] originalPdf=invoice.OriginalPdf;
+            return System.Threading.Tasks.Task.Run(()=>{
+                if(originalPdf!=null) return HybridValidation.Check(originalPdf);
+                if(originalBytes==null || originalBytes.Length==0 || originalBytes.Length>InvoiceEngine.MaxFile)
+                    return new CheckReport(CheckStatus.Technical,InvoiceValidation.KositProfile,"Originaldatei fehlt oder überschreitet das Größenlimit.");
+                using(var xmlStream=new MemoryStream(originalBytes,false))
+                    return InvoiceValidation.Run(originalBytes,false,InvoiceValidation.ReadSafe(xmlStream),BoundedPdfWorker.RunJava);
+            });
+        }
+        private void ApplyValidationResult(Invoice invoice,CheckReport report) {
+            invoice.LastReport=report;
+            invoice.ValidationSummary=report.WarningCount>0 ? report.SummaryWithCounts : report.Summary;
+            OutlookCheckStatus.Publish(OutlookStatusToken, report.Status==CheckStatus.Valid ? (HybridXmlResult.IsRestrictedReport(report) ? OutlookCheckStatus.Restricted : OutlookCheckStatus.Valid) :
+                report.Status==CheckStatus.Invalid ? OutlookCheckStatus.Invalid :
+                report.Status==CheckStatus.Technical ? OutlookCheckStatus.Technical : OutlookCheckStatus.NotChecked, invoice.OriginalBytes);
+        }
         private async System.Threading.Tasks.Task ValidateSelected() {
             if(validationRunning) return;
             var invoice=invoices.SelectedItem as Invoice;
             if(invoice?.Document==null) return;
-            if(!GermanInvoice.IsSupported(invoice.Document.DocumentElement) ||
-               (invoice.OriginalPdf==null && !invoice.Name.EndsWith(".xml",StringComparison.OrdinalIgnoreCase))) {
+            if(!CanValidateInvoice(invoice)) {
                 invoice.ValidationSummary="technisch nicht prüfbar";
                 UpdateOriginalButton();
                 MessageBox.Show(this,"Die optionale Regelprüfung unterstützt XRechnung-XML und Hybrid-PDF, keine Legacy- oder CMS-Dateien.","Rechnung prüfen");
                 return;
             }
-            validationRunning=true;validate.Enabled=false;showReport.Enabled=false;invoice.LastReport=null;
+            SetValidationRunning(true);validate.Enabled=false;showReport.Enabled=false;invoice.LastReport=null;
             validationState.Text="Validierung läuft lokal …";
             try {
-                byte[] originalBytes=invoice.OriginalBytes;
-                byte[] originalPdf=invoice.OriginalPdf;
-                CheckReport report=await System.Threading.Tasks.Task.Run(()=>{
-                    if(originalPdf!=null) return HybridValidation.Check(originalPdf);
-                    if(originalBytes==null || originalBytes.Length==0 || originalBytes.Length>InvoiceEngine.MaxFile)
-                        return new CheckReport(CheckStatus.Technical,InvoiceValidation.KositProfile,"Originaldatei fehlt oder überschreitet das Größenlimit.");
-                    using(var xmlStream=new MemoryStream(originalBytes,false))
-                        return InvoiceValidation.Run(originalBytes,false,InvoiceValidation.ReadSafe(xmlStream),BoundedPdfWorker.RunJava);
-                });
+                CheckReport report=await RunValidationCoreAsync(invoice);
                 if(IsDisposed) return;
-                invoice.LastReport=report;
-                invoice.ValidationSummary=report.WarningCount>0 ? report.SummaryWithCounts : report.Summary;
-                OutlookCheckStatus.Publish(OutlookStatusToken, report.Status==CheckStatus.Valid ? (HybridXmlResult.IsRestrictedReport(report) ? OutlookCheckStatus.Restricted : OutlookCheckStatus.Valid) :
-                    report.Status==CheckStatus.Invalid ? OutlookCheckStatus.Invalid :
-                    report.Status==CheckStatus.Technical ? OutlookCheckStatus.Technical : OutlookCheckStatus.NotChecked, originalBytes);
+                ApplyValidationResult(invoice,report);
                 if(ReferenceEquals(invoices.SelectedItem,invoice)) {
                     validationState.Text="Validierung: "+report.Summary;
                     ValidationReportDialog.Show(this,report,invoice);
@@ -551,7 +604,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 Diagnostics.Write("validation request failed",error);
                 invoice.LastReport=null;
                 invoice.ValidationSummary="technisch nicht prüfbar";
-            } finally {validationRunning=false;if(!IsDisposed) UpdateOriginalButton();}
+            } finally {SetValidationRunning(false);if(!IsDisposed) UpdateOriginalButton();}
         }
         private void ShowHelp() {
             using(var dialog=new Form {Text="Hilfe · "+ProductInfo.Title,Width=680,Height=510,StartPosition=FormStartPosition.CenterParent}) {
@@ -572,8 +625,83 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
             }
         }
+        private void ExportVisualizationPdf() {
+            var selected=invoices.SelectedItem as Invoice;
+            if(selected?.Document==null) return;
+            try {
+                string html=GermanInvoice.IsSupported(selected.Document.DocumentElement)
+                    ? GermanInvoice.Render(selected.Document.DocumentElement,false)
+                    : InvoiceEngine.Render(selected,stylesheet,false);
+                string[] identity=GermanInvoice.ReadReportMetadata(selected.Document.DocumentElement);
+                string baseName=BuildEffectiveBaseName(selected,identity);
+                string folder=null;
+                try { folder=ReadEffectiveStorageFolder(); }
+                catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is ArgumentException || error is System.Security.SecurityException) {}
+                ValidationReportPrint.SaveHtmlPdfOrFallback(this,html,null,baseName+ValidationReportExport.VisualizationPdfSuffix,folder);
+            } catch(Exception error) {
+                Diagnostics.Write("visualization pdf export failed",error);
+                MessageBox.Show(this,"Die Datenvisualisierung konnte nicht als PDF erstellt werden. "+error.Message,"Datenvisualisierung als PDF",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }
+        }
+        private async System.Threading.Tasks.Task ExportEmbeddedZugferdXml() {
+            if(extractingEmbeddedXml) return;
+            var selected=invoices.SelectedItem as Invoice;
+            if(selected==null || selected.OriginalPdf==null || selected.Document==null) return;
+            const string title="Eingebettetes ZUGFeRD-XML speichern";
+            extractingEmbeddedXml=true;
+            exportEmbeddedXmlItem.Enabled=false;
+            string prevStatus=status.Text;
+            status.Text="Extrahiere eingebettetes ZUGFeRD-XML …";
+            try {
+                byte[] originalPdf=selected.OriginalPdf;
+                byte[] xmlBytes=await System.Threading.Tasks.Task.Run(()=>BoundedPdfWorker.ExtractXml(originalPdf));
+                if(IsDisposed) return;
+                if(xmlBytes==null || xmlBytes.Length==0) {
+                    MessageBox.Show(this,"Im ausgewählten PDF wurde kein eingebettetes Rechnungs-XML gefunden.",title,MessageBoxButtons.OK,MessageBoxIcon.Information);
+                    return;
+                }
+                string[] identity=GermanInvoice.ReadReportMetadata(selected.Document.DocumentElement);
+                string baseName=BuildEffectiveBaseName(selected,identity);
+                string folder=null;
+                try { folder=ReadEffectiveStorageFolder(); }
+                catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is ArgumentException || error is System.Security.SecurityException) {}
+                using(var chooser=new SaveFileDialog {
+                    Title=title+" (keine Überschreibung)",
+                    InitialDirectory=String.IsNullOrEmpty(folder) ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) : folder,
+                    FileName=baseName+ValidationReportExport.EmbeddedXmlSuffix,
+                    Filter="XML-Datei|*.xml",AddExtension=true,DefaultExt="xml",
+                    OverwritePrompt=false,CheckPathExists=true,ValidateNames=true,RestoreDirectory=true
+                }) {
+                    if(chooser.ShowDialog(this)!=DialogResult.OK) return;
+                    string targetFolder=JobProtocol.LocalDirectory(Path.GetDirectoryName(chooser.FileName));
+                    string destination=Path.Combine(targetFolder,Path.GetFileName(chooser.FileName));
+                    if(!String.Equals(Path.GetExtension(destination),".xml",StringComparison.OrdinalIgnoreCase))
+                        throw new ArgumentException("Die Dateiendung .xml muss erhalten bleiben.");
+                    ValidationReportExport.SaveBytesWithoutOverwrite(destination,xmlBytes);
+                    MessageBox.Show(this,"Das eingebettete ZUGFeRD-XML wurde separat gespeichert.\r\n\r\nHinweis: Das ursprüngliche Hybrid-PDF bleibt vollständig unverändert.",
+                        title,MessageBoxButtons.OK,MessageBoxIcon.Information);
+                }
+            } catch(Exception error) {
+                Diagnostics.Write("embedded zugferd xml export failed",error);
+                if(!IsDisposed) MessageBox.Show(this,"Das eingebettete ZUGFeRD-XML konnte nicht gespeichert werden. "+error.Message,
+                    title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            } finally {
+                extractingEmbeddedXml=false;
+                if(!IsDisposed) {
+                    status.Text=prevStatus;
+                    UpdateOriginalButton();
+                }
+            }
+        }
+        private static bool HasAnyOriginalBytes(IList<Invoice> data) {
+            if(data==null) return false;
+            for(int i=0;i<data.Count;i++) {
+                if(data[i]?.OriginalBytes!=null && data[i].OriginalBytes.Length>0) return true;
+            }
+            return false;
+        }
         private void ShowAttachmentList(IList<Invoice> data) {
-            using(var dialog=new Form {Text="Anhänge dieser Nachricht",Width=1080,Height=440,StartPosition=FormStartPosition.CenterParent}) {
+            using(var dialog=new Form {Text="Anhänge dieser Nachricht",Width=1080,Height=470,StartPosition=FormStartPosition.CenterParent}) {
                 WindowBranding.Apply(dialog);
                 var list=new ListView {View=View.Details,FullRowSelect=true,GridLines=true,Dock=DockStyle.Fill,MultiSelect=false};
                 foreach(var column in new[]{Tuple.Create("Anhang",260),Tuple.Create("Typ",220),Tuple.Create("Lieferant / Nr.",200),Tuple.Create("Prüfstatus",170),Tuple.Create("Hinweis",480)})
@@ -586,34 +714,145 @@ namespace EInvoiceViewer.OutlookClassic {
                         invoice.ValidationSummary??(invoice.Document==null?"nicht formal prüfbar":"nicht geprüft"),
                         invoice.AttachmentNotice??""}));
                 }
-                var actions=new FlowLayoutPanel {Dock=DockStyle.Bottom,AutoSize=true,Padding=new Padding(8)};
+                var actions=new FlowLayoutPanel {Dock=DockStyle.Bottom,AutoSize=true,WrapContents=true,Padding=new Padding(8)};
                 var choose=new Button {Text="Anhang anzeigen",AutoSize=true};
-                WindowBranding.StyleButton(choose,true);
                 var suggest=new Button {Text="PDF/XML-Zuordnung prüfen",AutoSize=true,Enabled=false};
-                WindowBranding.StyleButton(suggest);
+                var validateAll=new Button {Text="Alle prüfbaren Anhänge prüfen",AutoSize=true,Enabled=data.Count>0 && !validationRunning};
+                var saveAllOriginals=new Button {Text="Alle Originale speichern …",AutoSize=true,Enabled=HasAnyOriginalBytes(data)};
+                var batchProgress=new Label {AutoSize=true,Margin=new Padding(10,7,0,0),UseMnemonic=false};
+                foreach(var button in new[]{choose,suggest,validateAll,saveAllOriginals})
+                    WindowBranding.StyleButton(button,button==choose);
+
+                bool batchBusy=false;
+                dialog.FormClosing+=(s,e)=>{
+                    if(batchBusy && e.CloseReason==CloseReason.UserClosing) e.Cancel=true;
+                };
                 list.SelectedIndexChanged+=delegate {
+                    if(batchBusy) return;
                     Invoice selected=list.SelectedIndices.Count==1 ? data[list.SelectedIndices[0]] : null;
                     suggest.Enabled=selected?.Document==null && selected?.OriginalPdf!=null;
                 };
                 suggest.Click+=async delegate {
-                    if(!suggest.Enabled || list.SelectedIndices.Count!=1) return;
+                    if(batchBusy || !suggest.Enabled || list.SelectedIndices.Count!=1) return;
                     int row=list.SelectedIndices[0];
-                    suggest.Enabled=false;list.Enabled=false;choose.Enabled=false;
+                    batchBusy=true;
+                    suggest.Enabled=false;list.Enabled=false;choose.Enabled=false;validateAll.Enabled=false;saveAllOriginals.Enabled=false;
                     string result="Keine eindeutige Zuordnung. Dateien bleiben getrennt.";
                     try {
                         string text=await System.Threading.Tasks.Task.Run(()=>HybridCompare.ReadVisibleText(data[row].OriginalPdf));
                         int match=InvoiceEngine.SuggestSeparateXml(text,data);
                         if(match>=0) result="Vorschlag: Merkmale stimmen mit Anhang "+(match+1)+" überein. Kein Beleg für Inhaltsgleichheit; Dateien bleiben getrennt.";
                     } catch(Exception error) {Diagnostics.Write("attachment comparison unavailable",error);}
+                    batchBusy=false;
                     if(dialog.IsDisposed) return;
                     data[row].AttachmentNotice=result;list.Items[row].SubItems[4].Text=result;
                     list.Enabled=true;choose.Enabled=true;suggest.Enabled=true;
+                    validateAll.Enabled=data.Count>0 && !validationRunning;
+                    saveAllOriginals.Enabled=HasAnyOriginalBytes(data);
                     MessageBox.Show(dialog,result,"PDF/XML-Zuordnung");
                 };
-                Action openSelected=()=>{if(list.SelectedIndices.Count==1) {invoices.SelectedIndex=list.SelectedIndices[0];dialog.Close();}};
+                validateAll.Click+=async delegate {
+                    if(batchBusy || validationRunning) return;
+                    var targets=new List<int>();
+                    for(int i=0;i<data.Count;i++) {
+                        if(CanValidateInvoice(data[i])) targets.Add(i);
+                    }
+                    if(targets.Count==0) {
+                        MessageBox.Show(dialog,"In dieser Übersicht wurden keine formal prüfbaren Rechnungsanhänge gefunden.","Alle prüfbaren Anhänge prüfen",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                        return;
+                    }
+                    batchBusy=true;
+                    SetValidationRunning(true);
+                    list.Enabled=false;choose.Enabled=false;suggest.Enabled=false;validateAll.Enabled=false;saveAllOriginals.Enabled=false;
+                    int validCount=0, invalidCount=0, technicalCount=0;
+                    int skippedCount=data.Count-targets.Count;
+                    try {
+                        for(int step=0;step<targets.Count;step++) {
+                            int idx=targets[step];
+                            Invoice inv=data[idx];
+                            if(!dialog.IsDisposed) batchProgress.Text="Prüfe Anhang "+(step+1)+" von "+targets.Count+" …";
+                            CheckReport report;
+                            try {
+                                report=await RunValidationCoreAsync(inv);
+                            } catch(Exception error) {
+                                Diagnostics.Write("batch validation item failed",error);
+                                report=new CheckReport(CheckStatus.Technical,InvoiceValidation.KositProfile,"Die lokale Prüfung konnte nicht abgeschlossen werden.");
+                            }
+                            if(IsDisposed) break;
+                            ApplyValidationResult(inv,report);
+                            if(report.Status==CheckStatus.Valid) validCount++;
+                            else if(report.Status==CheckStatus.Invalid) invalidCount++;
+                            else technicalCount++;
+                            if(!dialog.IsDisposed && idx<list.Items.Count) {
+                                list.Items[idx].SubItems[3].Text=inv.ValidationSummary??report.Summary;
+                            }
+                        }
+                    } finally {
+                        batchBusy=false;
+                        SetValidationRunning(false);
+                        if(!IsDisposed) UpdateOriginalButton();
+                    }
+                    if(dialog.IsDisposed) return;
+                    batchProgress.Text="";
+                    list.Enabled=true;choose.Enabled=true;
+                    Invoice currentSel=list.SelectedIndices.Count==1 ? data[list.SelectedIndices[0]] : null;
+                    suggest.Enabled=currentSel?.Document==null && currentSel?.OriginalPdf!=null;
+                    validateAll.Enabled=data.Count>0 && !validationRunning;
+                    saveAllOriginals.Enabled=HasAnyOriginalBytes(data);
+                    string summary=validCount+" gültig, "+invalidCount+" ungültig, "+technicalCount+" technisch nicht prüfbar";
+                    if(skippedCount>0) summary+="\r\n\r\n"+skippedCount+" weitere Anhänge sind nicht formal prüfbar und wurden übersprungen.";
+                    MessageBox.Show(dialog,summary,"Prüfungszusammenfassung",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                };
+                saveAllOriginals.Click+=delegate {
+                    if(batchBusy) return;
+                    string initialFolder=null;
+                    try { initialFolder=ReadEffectiveStorageFolder(); }
+                    catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is ArgumentException || error is System.Security.SecurityException) {}
+                    using(var picker=new FolderBrowserDialog {
+                        Description="Zielordner für alle Originaldateien wählen",
+                        ShowNewFolderButton=true,
+                        SelectedPath=initialFolder??""
+                    }) {
+                        if(picker.ShowDialog(dialog)!=DialogResult.OK) return;
+                        try {
+                            string targetFolder=JobProtocol.LocalDirectory(picker.SelectedPath);
+                            int savedCount=0, failedCount=0, skippedCount=0;
+                            int pattern=ReadStoragePattern();
+                            for(int i=0;i<data.Count;i++) {
+                                Invoice entry=data[i];
+                                if(entry==null || entry.OriginalBytes==null || entry.OriginalBytes.Length==0) {
+                                    skippedCount++;
+                                    continue;
+                                }
+                                try {
+                                    string fileName=InvoiceEngine.AvailableOriginalName(entry,pattern,targetFolder);
+                                    InvoiceEngine.SaveOriginal(entry,Path.Combine(targetFolder,fileName));
+                                    savedCount++;
+                                } catch(Exception error) {
+                                    Diagnostics.Write("batch original save failed",error);
+                                    failedCount++;
+                                }
+                            }
+                            string summary=savedCount+" Originaldatei(en) unverändert gespeichert.";
+                            if(failedCount>0) summary+="\r\n"+failedCount+" Datei(en) konnten nicht gespeichert werden.";
+                            if(skippedCount>0) summary+="\r\n"+skippedCount+" Eintrag/Einträge ohne Originaldaten übersprungen.";
+                            summary+="\r\n\r\nDies ist keine Archivierung.";
+                            MessageBox.Show(dialog,summary,"Alle Originale speichern",MessageBoxButtons.OK,
+                                failedCount>0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+                        } catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is ArgumentException || error is System.Security.SecurityException) {
+                            MessageBox.Show(dialog,"Der gewählte Zielordner ist nicht verfügbar oder kein lokales Verzeichnis.","Alle Originale speichern",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                        }
+                    }
+                };
+                Action openSelected=()=>{if(!batchBusy && list.SelectedIndices.Count==1) {invoices.SelectedIndex=list.SelectedIndices[0];dialog.Close();}};
                 choose.Click+=delegate {openSelected();};
                 list.ItemActivate+=delegate {openSelected();};
-                actions.Controls.Add(choose);actions.Controls.Add(suggest);dialog.Controls.Add(list);dialog.Controls.Add(actions);
+                actions.Controls.Add(choose);
+                actions.Controls.Add(suggest);
+                actions.Controls.Add(validateAll);
+                actions.Controls.Add(saveAllOriginals);
+                actions.Controls.Add(batchProgress);
+                dialog.Controls.Add(list);dialog.Controls.Add(actions);
                 dialog.AcceptButton=choose;
                 dialog.ShowDialog(this);
             }
@@ -624,7 +863,70 @@ namespace EInvoiceViewer.OutlookClassic {
             validate.Enabled=!validationRunning && selected?.Document!=null;
             showReport.Enabled=!validationRunning && selected?.LastReport!=null;
             copyPaymentItem.Enabled=selected?.Document!=null && GermanInvoice.IsSupported(selected.Document.DocumentElement);
+            exportVizItem.Enabled=selected?.Document!=null;
+            exportEmbeddedXmlItem.Enabled=!extractingEmbeddedXml && selected?.OriginalPdf!=null && selected.Document!=null;
             validationState.Text="Validierung: "+(selected?.ValidationSummary??(selected?.Document==null?"nicht formal prüfbar":"nicht geprüft"));
+        }
+        internal static WorkflowSettings TryLoadWorkflowSettings() {
+            try { return WorkflowConfigStore.Load(); }
+            catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is ArgumentException || error is InvalidDataException || error is System.Security.SecurityException) {
+                Diagnostics.Write("workflow config unavailable",error);
+                return null;
+            }
+        }
+        internal static StorageTemplate TryGetActiveDefaultStorage() {
+            WorkflowSettings settings=TryLoadWorkflowSettings();
+            if(settings?.DefaultStorage!=null && settings.DefaultStorage.Enabled && !String.IsNullOrWhiteSpace(settings.DefaultStorage.FolderPath))
+                return settings.DefaultStorage;
+            return null;
+        }
+        internal static string ReadEffectiveStorageFolder() {
+            StorageTemplate active=TryGetActiveDefaultStorage();
+            if(active!=null) return JobProtocol.LocalDirectory(active.FolderPath.Trim());
+            string legacy=ReadStorageFolder();
+            return String.IsNullOrWhiteSpace(legacy) ? null : JobProtocol.LocalDirectory(legacy);
+        }
+        internal static PlaceholderContext BuildPlaceholderContext(Invoice invoice) {
+            var ctx=new PlaceholderContext();
+            if(invoice==null) return ctx;
+            string name=invoice.Name??"";
+            ctx.AttachmentName=name;
+            string ext=Path.GetExtension(name);
+            ctx.AttachmentExtension=String.IsNullOrEmpty(ext) ? "" : ext.TrimStart('.');
+            if(invoice.Document?.DocumentElement!=null && GermanInvoice.IsSupported(invoice.Document.DocumentElement)) {
+                InvoiceMetadata meta=GermanInvoice.ReadMetadata(invoice.Document.DocumentElement);
+                ctx.SellerName=meta.SellerName;
+                ctx.SellerVatId=meta.SellerVatId;
+                ctx.BuyerName=meta.BuyerName;
+                ctx.BuyerReference=meta.BuyerReference;
+                ctx.InvoiceNumber=meta.InvoiceNumber;
+                ctx.InvoiceDateIso=meta.InvoiceDateIso;
+                ctx.DueDateIso=meta.DueDateIso;
+                ctx.InvoiceKind=meta.InvoiceKind;
+                ctx.FormatLabel=meta.FormatLabel;
+                ctx.OrderNumber=meta.OrderNumber;
+                ctx.Currency=meta.Currency;
+                ctx.NetAmount=meta.NetAmount;
+                ctx.GrossAmount=meta.GrossAmount;
+                ctx.PayableAmount=meta.PayableAmount;
+            }
+            if(invoice.LastReport!=null) {
+                ctx.ValidationResult=invoice.LastReport.Status==CheckStatus.Valid ? "Gueltig" :
+                    (invoice.LastReport.Status==CheckStatus.Invalid ? "Ungueltig" :
+                    (invoice.LastReport.Status==CheckStatus.Technical ? "Nicht_pruefbar" : "Nicht_geprueft"));
+            }
+            return ctx;
+        }
+        internal static string BuildEffectiveBaseName(Invoice invoice,string[] identity) {
+            StorageTemplate active=TryGetActiveDefaultStorage();
+            if(active!=null && !String.IsNullOrWhiteSpace(active.FileNamePattern)) {
+                try {
+                    return InvoicePlaceholders.ResolveFileStem(active.FileNamePattern,BuildPlaceholderContext(invoice),invoice?.Name);
+                } catch(Exception error) when(error is ArgumentException || error is PathTooLongException) {
+                    Diagnostics.Write("placeholder filename fallback",error);
+                }
+            }
+            return ValidationReportExport.BuildBaseFileNameForPattern(identity,invoice?.Name,ReadStoragePattern());
         }
         internal static string ReadStorageFolder() {
             return Registry.GetValue(@"HKEY_CURRENT_USER\"+StorageKey,"Ordner","") as string;
@@ -679,15 +981,50 @@ namespace EInvoiceViewer.OutlookClassic {
             Invoice selected = invoices.SelectedItem as Invoice;
             if (selected == null || selected.OriginalBytes == null) return;
             try {
-                string folder=ReadStorageFolder();
-                if(!String.IsNullOrEmpty(folder)) {
-                    try {folder=JobProtocol.LocalDirectory(folder);}
-                    catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is ArgumentException || error is System.Security.SecurityException) {
-                        MessageBox.Show(this,"Der Standard-Ablageordner ist nicht verfügbar. Bitte wählen Sie einen anderen lokalen Ordner.","Original speichern");
+                string folder=null;
+                string defaultName=null;
+                StorageTemplate active=TryGetActiveDefaultStorage();
+                if(active!=null) {
+                    try {
+                        string baseFolder=JobProtocol.LocalDirectory(active.FolderPath.Trim());
+                        string ext=ValidationReportExport.OriginalExtension(selected.Name,selected.OriginalPdf!=null);
+                        string resolved=InvoicePlaceholders.ResolveTargetPath(baseFolder,active.SubFolderPattern,active.FileNamePattern,ext,BuildPlaceholderContext(selected),selected.Name);
+                        string resolvedDir=Path.GetDirectoryName(resolved);
+                        defaultName=Path.GetFileName(resolved);
+                        if(!String.IsNullOrWhiteSpace(active.SubFolderPattern) && !Directory.Exists(resolvedDir)) {
+                            DialogResult createChoice=MessageBox.Show(this,
+                                "Zielpfad gemäß Standard-Ablage:\r\n"+resolved+"\r\n\r\nMöchten Sie den Unterordner anlegen und die Originaldatei unverändert dort speichern? (Nein = anderen Ordner wählen)",
+                                "Original speichern",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);
+                            if(createChoice==DialogResult.Cancel) return;
+                            if(createChoice==DialogResult.Yes) {
+                                WorkflowConfigStore.EnsureDirectoryChainSafe(resolvedDir,true);
+                                InvoiceEngine.SaveOriginal(selected,resolved);
+                                MessageBox.Show(this,"Originaldatei unverändert gespeichert. Dies ist keine Archivierung.","Original speichern");
+                                return;
+                            }
+                            folder=baseFolder;
+                        } else {
+                            folder=Directory.Exists(resolvedDir) ? resolvedDir : baseFolder;
+                        }
+                    } catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is ArgumentException || error is PathTooLongException || error is System.Security.SecurityException) {
+                        Diagnostics.Write("workflow default storage unavailable",error);
+                        MessageBox.Show(this,"Die konfigurierte Standard-Ablage ist nicht verfügbar oder ungültig. Bitte wählen Sie einen anderen lokalen Ordner.","Original speichern");
                         folder=null;
+                        defaultName=null;
                     }
                 }
-                string defaultName=InvoiceEngine.AvailableOriginalName(selected,ReadStoragePattern(),folder);
+                if(folder==null && active==null) {
+                    folder=ReadStorageFolder();
+                    if(!String.IsNullOrEmpty(folder)) {
+                        try {folder=JobProtocol.LocalDirectory(folder);}
+                        catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is ArgumentException || error is System.Security.SecurityException) {
+                            MessageBox.Show(this,"Der Standard-Ablageordner ist nicht verfügbar. Bitte wählen Sie einen anderen lokalen Ordner.","Original speichern");
+                            folder=null;
+                        }
+                    }
+                }
+                if(defaultName==null)
+                    defaultName=InvoiceEngine.AvailableOriginalName(selected,ReadStoragePattern(),folder);
                 using (SaveFileDialog dialog = new SaveFileDialog {
                     Title="Original speichern (keine Überschreibung)",
                     InitialDirectory=folder??Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
