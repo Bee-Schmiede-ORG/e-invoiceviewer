@@ -7,6 +7,8 @@ using System.Text;
 namespace EInvoiceViewer.OutlookClassic {
     internal static class ValidationReportExport {
         internal const string ReportPdfSuffix="_Pruefbericht.pdf";
+        internal const string VisualizationPdfSuffix="_Datenvisualisierung.pdf";
+        internal const string EmbeddedXmlSuffix="_ZUGFeRD.xml";
         private const int DefaultMaxBaseLength=100;
         private const int MaxWindowsPathLength=245;
 
@@ -90,6 +92,66 @@ namespace EInvoiceViewer.OutlookClassic {
             reportPath=Path.Combine(folder,fallbackStem+fallbackSuffix+ReportPdfSuffix);
         }
 
+        internal static void AvailableBundlePaths(string folder,string baseName,string originalExtension,
+            bool includeReportPdf,bool includeVisualizationPdf,bool includeEmbeddedXml,
+            out string originalPath,out string reportPath,out string visualizationPath,out string embeddedXmlPath) {
+            if(String.IsNullOrWhiteSpace(folder))
+                throw new ArgumentException("Zielordner fehlt.",nameof(folder));
+            if(String.IsNullOrWhiteSpace(baseName)) baseName="Rechnung";
+            if(String.IsNullOrWhiteSpace(originalExtension)) originalExtension=".xml";
+
+            string ext=originalExtension.StartsWith(".",StringComparison.Ordinal) ? originalExtension : "."+originalExtension;
+            int longerSuffix=ext.Length;
+            if(includeReportPdf && ReportPdfSuffix.Length>longerSuffix) longerSuffix=ReportPdfSuffix.Length;
+            if(includeVisualizationPdf && VisualizationPdfSuffix.Length>longerSuffix) longerSuffix=VisualizationPdfSuffix.Length;
+            if(includeEmbeddedXml && EmbeddedXmlSuffix.Length>longerSuffix) longerSuffix=EmbeddedXmlSuffix.Length;
+
+            int maxBaseForFolder=MaxWindowsPathLength-folder.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar).Length-1-longerSuffix;
+            if(maxBaseForFolder<8)
+                throw new PathTooLongException("Der gewählte Zielordnerpfad ist für die Dateinamen zu lang.");
+
+            int stemCap=Math.Min(DefaultMaxBaseLength,maxBaseForFolder);
+            string safeBase=ClampAndProtect(baseName,stemCap);
+            originalPath=Path.Combine(folder,safeBase+ext);
+            reportPath=includeReportPdf ? Path.Combine(folder,safeBase+ReportPdfSuffix) : null;
+            visualizationPath=includeVisualizationPdf ? Path.Combine(folder,safeBase+VisualizationPdfSuffix) : null;
+            embeddedXmlPath=includeEmbeddedXml ? Path.Combine(folder,safeBase+EmbeddedXmlSuffix) : null;
+
+            if(!AnyPathOccupied(originalPath,reportPath,visualizationPath,embeddedXmlPath)) return;
+
+            for(int i=2;i<=1000;i++) {
+                string suffix=" ("+i.ToString(CultureInfo.InvariantCulture)+")";
+                int stemLimit=stemCap-suffix.Length;
+                if(stemLimit<1) break;
+                string stem=ClampAndProtect(safeBase,stemLimit)+suffix;
+                string candOriginal=Path.Combine(folder,stem+ext);
+                string candReport=includeReportPdf ? Path.Combine(folder,stem+ReportPdfSuffix) : null;
+                string candViz=includeVisualizationPdf ? Path.Combine(folder,stem+VisualizationPdfSuffix) : null;
+                string candXml=includeEmbeddedXml ? Path.Combine(folder,stem+EmbeddedXmlSuffix) : null;
+                if(!AnyPathOccupied(candOriginal,candReport,candViz,candXml)) {
+                    originalPath=candOriginal;
+                    reportPath=candReport;
+                    visualizationPath=candViz;
+                    embeddedXmlPath=candXml;
+                    return;
+                }
+            }
+            string fallbackSuffix="-"+Guid.NewGuid().ToString("N").Substring(0,8);
+            int fallbackLimit=Math.Max(1,stemCap-fallbackSuffix.Length);
+            string fallbackStem=ClampAndProtect(safeBase,fallbackLimit)+fallbackSuffix;
+            originalPath=Path.Combine(folder,fallbackStem+ext);
+            reportPath=includeReportPdf ? Path.Combine(folder,fallbackStem+ReportPdfSuffix) : null;
+            visualizationPath=includeVisualizationPdf ? Path.Combine(folder,fallbackStem+VisualizationPdfSuffix) : null;
+            embeddedXmlPath=includeEmbeddedXml ? Path.Combine(folder,fallbackStem+EmbeddedXmlSuffix) : null;
+        }
+
+        private static bool AnyPathOccupied(string p1,string p2,string p3,string p4) {
+            return (p1!=null && PathOccupied(p1)) ||
+                (p2!=null && PathOccupied(p2)) ||
+                (p3!=null && PathOccupied(p3)) ||
+                (p4!=null && PathOccupied(p4));
+        }
+
         private static bool PathOccupied(string path) {
             return File.Exists(path) || Directory.Exists(path);
         }
@@ -145,6 +207,29 @@ namespace EInvoiceViewer.OutlookClassic {
                 File.Move(pdf,target);
             } finally {
                 try { File.Delete(pdf); Directory.Delete(stage); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+            }
+        }
+
+        internal static void SaveBytesWithoutOverwrite(string target,byte[] bytes) {
+            if(String.IsNullOrWhiteSpace(target))
+                throw new ArgumentException("Zielpfad fehlt.",nameof(target));
+            if(bytes==null || bytes.Length==0)
+                throw new InvalidOperationException("Dateidaten sind nicht vorhanden.");
+            string fullTarget=Path.GetFullPath(target);
+            if(PathOccupied(fullTarget))
+                throw new IOException("Der gewählte Dateiname existiert bereits.");
+            string stage=CreateStage(Path.GetDirectoryName(fullTarget));
+            string staged=Path.Combine(stage,"payload.bin");
+            try {
+                using(var stream=new FileStream(staged,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                    stream.Write(bytes,0,bytes.Length);
+                if(!File.Exists(staged) || new FileInfo(staged).Length!=bytes.Length)
+                    throw new IOException("Die Datei wurde nicht vollständig geschrieben.");
+                if(PathOccupied(fullTarget))
+                    throw new IOException("Der gewählte Dateiname existiert bereits.");
+                File.Move(staged,fullTarget);
+            } finally {
+                try { File.Delete(staged); Directory.Delete(stage); } catch(IOException) {} catch(UnauthorizedAccessException) {}
             }
         }
 
