@@ -169,7 +169,12 @@ namespace EInvoiceViewer.OutlookClassic {
             RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant);
 
         private static readonly Regex DangerousHtmlPattern = new Regex(
-            @"<\s*/?\s*(script|iframe|object|embed|applet|meta|link|base|form|svg|math|style|img|audio|video|source)\b|\bon[a-z]+\s*=|\b(javascript|vbscript|data|http|https|file)\s*:|expression\s*\(",
+            @"<\s*/?\s*(script|iframe|object|embed|applet|meta|link|base|form|svg|math|style|img|audio|video|source|body|html|head|frameset|frame|input|button|textarea|select|template)\b" +
+            @"|\bon[a-z]+\s*=" +
+            @"|\b(href|src|srcdoc|action|formaction|background|poster|dynsrc|lowsrc)\s*=" +
+            @"|\bxlink\s*:\s*href\s*=" +
+            @"|\b(javascript|vbscript|data|http|https|file)\s*:" +
+            @"|\burl\s*\(|@import\b|expression\s*\(|behavior\s*:",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>
