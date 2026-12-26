@@ -1,8 +1,8 @@
 # Änderungen an Belegvisier
 
-## Belegvisier 1.7.0 · 26.12.2026 (lokaler Release-Kandidat, unveröffentlicht)
+## Belegvisier 1.7.0 · 26.12.2026 (veröffentlicht)
 
-Vollständige Umsetzung der sechs offenen Code-Issues (`#74`–`#79`) auf Branch `feat/belegvisier-170` als lokaler Release-Kandidat (kein Push, kein PR, keine Veröffentlichung; veröffentlicht bleibt `viewer-v1.6.0`). 100 % Open Source, keine Telemetrie, unveränderte Sicherheitsleitplanken (`AutomaticMonitoring = false`, `OutgoingCheckMode = 0` / Aus, passives Lesebereichsband, keine stille Überschreibung):
+Nach Betreiberfreigabe als Release **`viewer-v1.7.0`** veröffentlicht (Umsetzung der sechs Code-Issues `#74`–`#79`; 100 % Open Source, `PDFsharp 6.2.4` MIT gepinnt, keine Telemetrie, unveränderte Sicherheitsleitplanken: `AutomaticMonitoring = false`, `OutgoingCheckMode = 0` / Aus, passives Lesebereichsband, keine stille Überschreibung):
 
 - **Signaturbilder- & Anhangsfilter (`#74`):** Versteckte Outlook-Anhänge (`PR_ATTACHMENT_HIDDEN`) und Inline-CID-Signaturbilder (`PR_ATTACH_CONTENT_ID`) werden in `OutlookMailActions.cs`, `Addin.cs` und `InboxWatcher.cs` ausgefiltert. `HasInvoiceCandidate`, `InvoiceJob.CanCheckImmediately` und `Preview.cs` ignorieren sonstige Nicht-Rechnungsanhänge; `ViewerForm.cs` wählt automatisch den ersten echten Rechnungskandidaten (`SelectPreferredInvoice`).
 - **Modernisiertes 3-Gruppen-Outlook-Menüband & BEE-SCHMIEDE-Icons (`#75`):** Abhängigkeitsfreie Vektor-Icons (`RibbonIcons.cs`, reine `System.Drawing`-Grafik, C# 5), kompaktes Menüband (`E-Rechnung`, `Workflow & Status`, `Hilfe`) mit 4 Split-Buttons und `beeStatusMenu` (DispIds `119`–`122`, bestehende `101`–`118` erhalten), Bild-Cache mit Freigabe beim Beenden, `OutlookPreview.exe --samples` sowie `SettingsHubForm`-Überladungen für Direktseiten.

@@ -117,9 +117,9 @@ Der Paketcommit `b1bf1b12d5e1f6200082efbd6bee75ee3b805944`, Version 1.5.1 und In
 
 ---
 
-## Belegvisier 1.7.0 (lokaler Release-Kandidat)
+## Belegvisier 1.7.0 (veröffentlichtes Release)
 
-**Stand: 26.12.2026 · Lokaler Kandidat auf Branch `feat/belegvisier-170` – kein Push, kein PR, keine Freigabe und kein öffentliches Update.** Das aktuelle veröffentlichte Release bleibt [Belegvisier 1.6.0](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.6.0).
+**Stand: 26.12.2026 · Veröffentlichtes Release (`viewer-v1.7.0`) nach Betreiberfreigabe.** Rückfallstände bleiben [Belegvisier 1.6.0](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.6.0) und [Belegvisier 1.5.1](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.5.1). Die praktische Outlook-Classic-Abnahme bleibt getrennt als offen ausgewiesen.
 
 ### Artefakte & Prüfsummen
 - Offline-Installer (`viewer-1.7.0-setup.exe`, 67.018.728 Bytes, NSIS 3.13): SHA-256 `722332f124211bc23bf984474af5e13bd4c07b57f2fe36bc35cd93fef1cdf869`
