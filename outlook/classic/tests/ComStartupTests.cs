@@ -58,7 +58,7 @@ internal static class ComStartupTests {
                     Guid empty=Guid.Empty;int dispid;
                     Check(Slot<GetIds>(dispatch,5)(dispatch,ref empty,names,1,0,out dispid));
                     if(dispid!=102) throw new Exception("Wrong default callback dispatch ID");
-                    foreach(string callback in new[]{"CheckInvoice","ShowInvoiceHelp","ShowInvoiceInfo","OpenWorkflowSettings","RunSetupWizard","ProcessSelectedBatch","ForwardToDatev","AssignStatusCategory"}) {
+                    foreach(string callback in new[]{"CheckInvoice","ShowInvoiceHelp","ShowInvoiceInfo","OpenWorkflowSettings","RunSetupWizard","ProcessSelectedBatch","ForwardToDatev","AssignStatusCategory","OpenProcessingLog","OpenSampleInvoices","OpenDatevSettings","CreateSampleTestMails"}) {
                         IntPtr added=Marshal.StringToCoTaskMemUni(callback);
                         try {
                             Marshal.WriteIntPtr(names,added);
@@ -66,7 +66,9 @@ internal static class ComStartupTests {
                             Check(Slot<GetIds>(dispatch,5)(dispatch,ref empty,names,1,0,out callbackId));
                             int expected=callback=="CheckInvoice"?109:callback=="ShowInvoiceHelp"?110:callback=="ShowInvoiceInfo"?111:
                                 callback=="OpenWorkflowSettings"?114:callback=="RunSetupWizard"?115:callback=="ProcessSelectedBatch"?116:
-                                callback=="ForwardToDatev"?117:118;
+                                callback=="ForwardToDatev"?117:callback=="AssignStatusCategory"?118:
+                                callback=="OpenProcessingLog"?119:callback=="OpenSampleInvoices"?120:
+                                callback=="OpenDatevSettings"?121:122;
                             if(callbackId!=expected) throw new Exception("Wrong invoice-tab callback dispatch ID for "+callback);
                         } finally {Marshal.FreeCoTaskMem(added);}
                     }
@@ -80,7 +82,7 @@ internal static class ComStartupTests {
                     Marshal.WriteIntPtr(names,name);
                     Check(Slot<GetIds>(dispatch,5)(dispatch,ref empty,names,1,0,out dispid));
                     if(dispid!=104) throw new Exception("Missing image callback dispatch ID");
-                    foreach(string icon in new[]{"InvoiceSearch","InvoiceCheck"}) {
+                    foreach(string icon in new[]{"InvoiceSearch","InvoiceCheck","ShowInvoice","ValidateInvoice","ExportInvoice","BatchProcess","Settings","DatevConfig","ForwardDatev","StatusBadge","Category","NoteWrite","NoteCopy","Help","Wizard","Log","Samples","SampleMails","Update","Info"}) {
                         IntPtr imageId=Marshal.StringToBSTR(icon);
                         try {
                             Marshal.WriteInt16(argument,8); // VT_BSTR image name.

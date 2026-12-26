@@ -338,8 +338,15 @@ namespace EInvoiceViewer.OutlookClassic {
         [DataMember]
         public string DatevAddress { get; set; }
 
+        public const int OutgoingCheckOff = 0;
+        public const int OutgoingCheckOnErrors = 1;
+        public const int OutgoingCheckOnErrorsAndWarnings = 2;
+
         [DataMember]
         public bool ExpertMode { get; set; }
+
+        [DataMember(IsRequired = false, EmitDefaultValue = true)]
+        public int OutgoingCheckMode { get; set; }
 
         [DataMember]
         public ValidationCriteria Criteria { get; set; }
@@ -354,6 +361,7 @@ namespace EInvoiceViewer.OutlookClassic {
             SchemaVersion = CurrentSchemaVersion;
             DatevAddress = "";
             ExpertMode = false;
+            OutgoingCheckMode = OutgoingCheckOff;
             Criteria = new ValidationCriteria();
             DefaultStorage = new StorageTemplate();
             Mailboxes = new List<MailboxProfile>();
@@ -362,6 +370,9 @@ namespace EInvoiceViewer.OutlookClassic {
         internal void EnsureDefaults() {
             if (SchemaVersion <= 0) SchemaVersion = CurrentSchemaVersion;
             if (DatevAddress == null) DatevAddress = "";
+            if (OutgoingCheckMode < OutgoingCheckOff || OutgoingCheckMode > OutgoingCheckOnErrorsAndWarnings) {
+                OutgoingCheckMode = OutgoingCheckOff;
+            }
             if (Criteria == null) Criteria = new ValidationCriteria();
             Criteria.EnsureDefaults();
             if (DefaultStorage == null) DefaultStorage = new StorageTemplate();
@@ -386,6 +397,7 @@ namespace EInvoiceViewer.OutlookClassic {
             copy.SchemaVersion = SchemaVersion;
             copy.DatevAddress = DatevAddress;
             copy.ExpertMode = ExpertMode;
+            copy.OutgoingCheckMode = OutgoingCheckMode;
             copy.Criteria = Criteria.Clone();
             copy.DefaultStorage = DefaultStorage.Clone();
             copy.Mailboxes = new List<MailboxProfile>(Mailboxes.Count);

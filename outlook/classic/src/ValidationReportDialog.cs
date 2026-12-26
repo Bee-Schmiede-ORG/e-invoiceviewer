@@ -167,6 +167,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 close.Click+=delegate {if(!dialog.Modal) dialog.Close();};
                 var save=new Button {Text="Prüfbericht speichern …",AutoSize=true};
                 var savePdf=new Button {Text="Als PDF speichern …",AutoSize=true};
+                var savePdfA=new Button {Text="Als PDF/A-2b speichern …",AutoSize=true};
                 var pdf=new Button {Text="Als PDF drucken …",AutoSize=true};
                 var xml=new Button {Text="Validator-XML speichern …",AutoSize=true};
                 var csv=new Button {Text="Befunde als CSV …",AutoSize=true};
@@ -175,6 +176,10 @@ namespace EInvoiceViewer.OutlookClassic {
                 savePdf.Click+=delegate {
                     string baseName=ViewerForm.BuildEffectiveBaseName(invoice,identity);
                     ValidationReportPrint.SaveHtmlPdfOrFallback(dialog,reportHtml,printBody,baseName+ValidationReportExport.ReportPdfSuffix,TryConfiguredFolder());
+                };
+                savePdfA.Click+=delegate {
+                    string baseName=ViewerForm.BuildEffectiveBaseName(invoice,identity);
+                    SavePdfA2b(dialog,report,metadata,overview,isHybrid,baseName+"_Pruefbericht_PDFA2b.pdf",TryConfiguredFolder());
                 };
                 pdf.Click+=delegate {ValidationReportPrint.SavePdf(dialog,printBody);};
                 save.Click+=delegate {
@@ -186,10 +191,11 @@ namespace EInvoiceViewer.OutlookClassic {
                     string baseName=ViewerForm.BuildEffectiveBaseName(invoice,identity);
                     Save(dialog,ValidationCsv.Write(report,metadata),true,baseName+"_Pruefbefunde.csv",TryConfiguredFolder());
                 };
-                foreach(var button in new[]{close,saveBundle,save,savePdf,pdf,xml,csv}) WindowBranding.StyleButton(button,button==close);
+                foreach(var button in new[]{close,saveBundle,save,savePdf,savePdfA,pdf,xml,csv}) WindowBranding.StyleButton(button,button==close);
                 buttons.Controls.Add(close);
                 buttons.Controls.Add(saveBundle);
                 buttons.Controls.Add(save);
+                buttons.Controls.Add(savePdfA);
                 buttons.Controls.Add(savePdf);
                 buttons.Controls.Add(pdf);
                 buttons.Controls.Add(xml);
@@ -555,6 +561,31 @@ namespace EInvoiceViewer.OutlookClassic {
                     MessageBox.Show(dialog,"Der Originalbericht konnte nicht gespeichert werden. Bitte einen neuen Namen und einen schreibbaren Ordner wählen.",
                         "Validator-XML speichern",MessageBoxButtons.OK,MessageBoxIcon.Warning);
                 }
+            }
+        }
+
+        internal static void SavePdfA2b(Form owner,CheckReport report,IList<KeyValuePair<string,string>> metadata,IList<ValidationAreaSummary> overview,bool isHybrid,string defaultName,string initialDirectory) {
+            try {
+                using(var chooser=new SaveFileDialog {
+                    Title="Prüfbericht als PDF/A-2b speichern (keine Überschreibung)",
+                    FileName=String.IsNullOrWhiteSpace(defaultName) ? "Pruefbericht_PDFA2b.pdf" : defaultName,
+                    InitialDirectory=String.IsNullOrEmpty(initialDirectory) ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) : initialDirectory,
+                    Filter="PDF/A-2b-Datei|*.pdf",OverwritePrompt=false,RestoreDirectory=true
+                }) {
+                    if(chooser.ShowDialog(owner)!=DialogResult.OK) return;
+                    if(File.Exists(chooser.FileName) || Directory.Exists(chooser.FileName)) {
+                        MessageBox.Show(owner,"Die gewählte Datei existiert bereits. Bitte einen neuen Dateinamen wählen.",
+                            "Als PDF/A-2b speichern",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                        return;
+                    }
+                    PdfPostProcessor.WriteValidationReportPdfA2b(chooser.FileName,report,metadata,overview,isHybrid);
+                    MessageBox.Show(owner,"Der Prüfbericht wurde als PDF/A-2b gespeichert (erzeugt mit PDFsharp 6.2.4, MIT).",
+                        "Als PDF/A-2b speichern",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                }
+            } catch(Exception error) {
+                Diagnostics.Write("pdf/a-2b export failed",error);
+                MessageBox.Show(owner,"Der PDF/A-2b-Prüfbericht konnte nicht erstellt werden: "+error.Message,
+                    "Als PDF/A-2b speichern",MessageBoxButtons.OK,MessageBoxIcon.Warning);
             }
         }
 

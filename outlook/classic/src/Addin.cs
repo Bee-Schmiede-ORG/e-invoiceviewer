@@ -49,6 +49,10 @@ namespace EInvoiceViewer.OutlookClassic {
         [DispId(116)] void ProcessSelectedBatch([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(117)] void ForwardToDatev([In,MarshalAs(UnmanagedType.IDispatch)] object control);
         [DispId(118)] void AssignStatusCategory([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(119)] void OpenProcessingLog([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(120)] void OpenSampleInvoices([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(121)] void OpenDatevSettings([In,MarshalAs(UnmanagedType.IDispatch)] object control);
+        [DispId(122)] void CreateSampleTestMails([In,MarshalAs(UnmanagedType.IDispatch)] object control);
     }
     [ComVisible(true), Guid("000C0396-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
     public interface IRibbonExtensibility {
@@ -61,17 +65,26 @@ namespace EInvoiceViewer.OutlookClassic {
             private RibbonPicture() : base(Guid.Empty.ToString()) {}
             public static object FromImage(Image image) {return GetIPictureDispFromPicture(image);}
         }
-        private object ribbonPicture, checkPicture;
+        private readonly Dictionary<string,object> ribbonPictures=new Dictionary<string,object>(StringComparer.Ordinal);
         private object application;
         private bool busy;
         private Timer statusTimer;
         private InboxWatcher inboxWatcher;
+        private static readonly Guid ApplicationEventsGuid=new Guid("0006302C-0000-0000-C000-000000000046");
+        private const int ItemSendDispId=61442;
+        private delegate void ItemSendEventHandler(
+            [In,MarshalAs(UnmanagedType.IDispatch)] object Item,
+            [In,Out] ref bool Cancel);
+        private ItemSendEventHandler itemSendHandler;
+        private bool itemSendSubscribed;
+        private int outgoingCheckMode;
         private static readonly Guid FormRegionEvents=new Guid("0006305B-0000-0000-C000-000000000046");
         private sealed class FormRegionHost {
             internal object FormRegion;
             internal ReadingPaneBar Bar;
             internal Action CloseHandler;
             internal bool Subscribed;
+            internal string MailVersionKey;
         }
         private readonly List<FormRegionHost> formRegions=new List<FormRegionHost>();
         private const string ChangeKeyProperty="http://schemas.microsoft.com/mapi/proptag/0x65E20102";
@@ -100,8 +113,10 @@ namespace EInvoiceViewer.OutlookClassic {
         }
         public void OnDisconnection(DisconnectMode mode,ref Array custom) {
             Diagnostics.Write("OnDisconnection");
+            DisposeOutgoingCheck();
             DisposeInboxWatcher();
             DisposeFormRegions();
+            DisposeRibbonImages();
             StopStatus();
             application=null;
         }
@@ -113,6 +128,7 @@ namespace EInvoiceViewer.OutlookClassic {
                     WorkflowSettings settings=WorkflowConfigStore.Load();
                     EnsureInboxWatcher();
                     if(inboxWatcher!=null) inboxWatcher.Configure(settings);
+                    ConfigureOutgoingCheck(settings);
                 }
             } catch(Exception error) {
                 Diagnostics.Write("InboxWatcher startup failed",error);
@@ -120,8 +136,10 @@ namespace EInvoiceViewer.OutlookClassic {
         }
         public void OnBeginShutdown(ref Array custom) {
             Diagnostics.Write("OnBeginShutdown");
+            DisposeOutgoingCheck();
             DisposeInboxWatcher();
             DisposeFormRegions();
+            DisposeRibbonImages();
             StopStatus();
             application=null;
         }
@@ -150,6 +168,12 @@ namespace EInvoiceViewer.OutlookClassic {
                     return;
                 }
                 var host=new FormRegionHost {FormRegion=FormRegion,Bar=bar};
+                // Passive metadata capture only: never inspect attachments here.
+                object initialItem=null;
+                try {
+                    initialItem=((dynamic)FormRegion).Item;
+                    host.MailVersionKey=MailVersion(initialItem);
+                } catch {} finally {Release(initialItem);}
                 bar.SetActions(
                     delegate {OpenFormRegionMail(host,true);},
                     delegate {OpenFormRegionMail(host,false);},
@@ -194,8 +218,12 @@ namespace EInvoiceViewer.OutlookClassic {
             if(host==null || host.Bar==null || host.Bar.IsDisposed || host.FormRegion==null || knownChecks.Count==0) return;
             object item=null;
             try {
-                item=((dynamic)host.FormRegion).Item;
-                string key=MailVersion(item);
+                string key=host.MailVersionKey;
+                if(key==null) {
+                    item=((dynamic)host.FormRegion).Item;
+                    key=MailVersion(item);
+                    host.MailVersionKey=key;
+                }
                 StatusTicket ticket;
                 if(key!=null && knownChecks.TryGetValue(key,out ticket) && ticket.Results.Count>0) {
                     byte agg=OutlookCheckStatus.Aggregate(ticket.Results.Values);
@@ -289,40 +317,74 @@ namespace EInvoiceViewer.OutlookClassic {
         }
         public string GetCustomUI(string ribbonId) {
             Diagnostics.Write("GetCustomUI");
+            if(ribbonId=="Microsoft.Outlook.Mail.Compose") {
+                return "<customUI xmlns=\"http://schemas.microsoft.com/office/2009/07/customui\" loadImage=\"LoadRibbonImage\">"+
+                    "<ribbon><tabs><tab id=\"beeInvoiceComposeTab\" label=\""+ProductInfo.Title+"\" insertAfterMso=\"TabNewMailMessage\">"+
+                    "<group id=\"beeComposeActions\" label=\"Ausgangsrechnung\">"+
+                    "<button id=\"ghedyOpenInvoice\" label=\"Rechnung anzeigen\" size=\"large\" image=\"ShowInvoice\" onAction=\"OpenInvoice\" "+
+                    "screentip=\"Rechnung anzeigen\" supertip=\"Öffnet angehängte E-Rechnungen dieser Nachricht im lokalen Viewer.\"/>"+
+                    "<button id=\"beeCheckInvoice\" label=\"Vor Versand prüfen\" size=\"large\" image=\"ValidateInvoice\" onAction=\"CheckInvoice\" "+
+                    "screentip=\"Vor Versand prüfen\" supertip=\"Prüft angehängte E-Rechnungen lokal vor dem Versenden.\"/>"+
+                    "</group></tab></tabs></ribbon></customUI>";
+            }
             string after;
             if(ribbonId=="Microsoft.Outlook.Explorer") after="TabMail";
             else if(ribbonId=="Microsoft.Outlook.Mail.Read") after="TabReadMessage";
             else return null;
             return "<customUI xmlns=\"http://schemas.microsoft.com/office/2009/07/customui\" loadImage=\"LoadRibbonImage\" onLoad=\"LoadStatusRibbon\">"+
                 "<ribbon><tabs><tab id=\"beeInvoiceTab\" label=\""+ProductInfo.Title+"\" insertAfterMso=\""+after+"\">"+
-                "<group id=\"beeInvoiceActions\" label=\"Anzeige und Prüfung\">"+
-                "<button id=\"ghedyOpenInvoice\" label=\"Rechnung anzeigen\" size=\"large\" image=\"InvoiceSearch\" onAction=\"OpenInvoice\" "+
+                "<group id=\"beeInvoiceActions\" label=\"E-Rechnung\">"+
+                "<button id=\"ghedyOpenInvoice\" label=\"Rechnung anzeigen\" size=\"large\" image=\"ShowInvoice\" onAction=\"OpenInvoice\" "+
                 "screentip=\"Rechnung anzeigen\" supertip=\"Öffnet die Rechnungsanhänge der ausgewählten Mail im lokalen Viewer.\"/>"+
-                "<button id=\"beeCheckInvoice\" label=\"Rechnung prüfen\" size=\"large\" image=\"InvoiceCheck\" onAction=\"CheckInvoice\" "+
+                "<button id=\"beeCheckInvoice\" label=\"Rechnung prüfen\" size=\"large\" image=\"ValidateInvoice\" onAction=\"CheckInvoice\" "+
                 "screentip=\"Rechnung prüfen\" supertip=\"Startet die lokale formale Prüfung. Bei mehreren Anhängen wählen Sie die Rechnung im Viewer.\"/>"+
-                "</group><group id=\"beeInvoiceResult\" label=\"Prüfstatus und Vermerk\">"+
-                "<labelControl id=\"beeInvoiceStatus\" getLabel=\"GetInvoiceStatus\"/>"+
-                "<button id=\"beeSaveInvoiceNote\" label=\"Vermerk in E-Mail schreiben\" onAction=\"SaveInvoiceNote\" getEnabled=\"GetNoteEnabled\" "+
-                "screentip=\"Vermerk in E-Mail schreiben\" supertip=\"Ändert nach Bestätigung nur eine bearbeitbare, ungeschützte Nur-Text-Mail.\"/>"+
-                "<button id=\"beeCopyInvoiceNote\" label=\"Vermerk kopieren\" onAction=\"CopyInvoiceNote\" getEnabled=\"GetNoteEnabled\"/>"+
-                "</group><group id=\"beeInvoiceWorkflow\" label=\"Workflow und Ablage\">"+
-                "<button id=\"beeProcessSelected\" label=\"Auswahl verarbeiten\" onAction=\"ProcessSelectedBatch\" "+
-                "screentip=\"Auswahl verarbeiten\" supertip=\"Prüft und verarbeitet alle ausgewählten E-Mails manuell gemäß Ihren Workflow-Einstellungen.\"/>"+
-                "<button id=\"beeForwardDatev\" label=\"An DATEV senden\" onAction=\"ForwardToDatev\" "+
-                "screentip=\"An DATEV senden\" supertip=\"Öffnet eine Weiterleitung der ausgewählten E-Mail an die konfigurierte DATEV-Adresse als Entwurf.\"/>"+
-                "<button id=\"beeAssignCategory\" label=\"Kategorie setzen\" onAction=\"AssignStatusCategory\" "+
-                "screentip=\"Kategorie setzen\" supertip=\"Setzt eine Outlook-Kategorie auf die ausgewählte E-Mail (sicher bei HTML-, RTF- und signierten Mails).\"/>"+
-                "<button id=\"beeWorkflowSettings\" label=\"Einstellungen\" onAction=\"OpenWorkflowSettings\" "+
+                "<splitButton id=\"beeExportSplit\" size=\"large\">"+
+                "<button id=\"beeProcessSelected\" label=\"Ablegen\" image=\"ExportInvoice\" onAction=\"ProcessSelectedBatch\" "+
+                "screentip=\"Ablegen\" supertip=\"Prüft und verarbeitet alle ausgewählten E-Mails manuell gemäß Ihren Workflow-Einstellungen.\"/>"+
+                "<menu id=\"beeExportMenu\">"+
+                "<button id=\"beeProcessSelectedMenu\" label=\"Auswahl verarbeiten\" image=\"BatchProcess\" onAction=\"ProcessSelectedBatch\"/>"+
+                "<button id=\"beeCheckOpenMenu\" label=\"Rechnung anzeigen &amp; prüfen\" image=\"ValidateInvoice\" onAction=\"CheckInvoice\"/>"+
+                "</menu></splitButton>"+
+                "</group><group id=\"beeInvoiceWorkflow\" label=\"Workflow &amp; Status\">"+
+                "<splitButton id=\"beeSettingsSplit\" size=\"large\">"+
+                "<button id=\"beeWorkflowSettings\" label=\"Einstellungen\" image=\"Settings\" onAction=\"OpenWorkflowSettings\" "+
                 "screentip=\"Einstellungen\" supertip=\"Öffnet die zentrale Konfiguration für Postfächer, Prüfkriterien, Ablage und Protokoll.\"/>"+
-                "<button id=\"beeSetupWizard\" label=\"Assistent\" onAction=\"RunSetupWizard\" "+
-                "screentip=\"Einrichtungsassistent\" supertip=\"Startet den geführten 5-Schritte-Assistenten für ein neues Postfach-Profil.\"/>"+
+                "<menu id=\"beeSettingsMenu\">"+
+                "<button id=\"beeSettingsOpenMenu\" label=\"Einstellungen öffnen\" image=\"Settings\" onAction=\"OpenWorkflowSettings\"/>"+
+                "<button id=\"beeSetupWizard\" label=\"5-Schritt-Assistent\" image=\"Wizard\" onAction=\"RunSetupWizard\"/>"+
+                "<button id=\"beeOpenLog\" label=\"Protokoll anzeigen\" image=\"Log\" onAction=\"OpenProcessingLog\"/>"+
+                "</menu></splitButton>"+
+                "<splitButton id=\"beeDatevSplit\" size=\"large\">"+
+                "<button id=\"beeForwardDatev\" label=\"An DATEV\" image=\"ForwardDatev\" onAction=\"ForwardToDatev\" "+
+                "screentip=\"An DATEV senden\" supertip=\"Öffnet eine Weiterleitung der ausgewählten E-Mail an die konfigurierte DATEV-Adresse als Entwurf.\"/>"+
+                "<menu id=\"beeDatevMenu\">"+
+                "<button id=\"beeForwardDatevMenu\" label=\"An DATEV weiterleiten\" image=\"ForwardDatev\" onAction=\"ForwardToDatev\"/>"+
+                "<button id=\"beeDatevAddressMenu\" label=\"DATEV-Adresse festlegen\" image=\"DatevConfig\" onAction=\"OpenDatevSettings\"/>"+
+                "</menu></splitButton>"+
+                "<menu id=\"beeStatusMenu\" label=\"Status &amp; Vermerk\" size=\"large\" image=\"StatusBadge\">"+
+                "<labelControl id=\"beeInvoiceStatus\" getLabel=\"GetInvoiceStatus\"/>"+
+                "<button id=\"beeAssignCategory\" label=\"Kategorie setzen\" image=\"Category\" onAction=\"AssignStatusCategory\" "+
+                "screentip=\"Kategorie setzen\" supertip=\"Setzt eine Outlook-Kategorie auf die ausgewählte E-Mail (sicher bei HTML-, RTF- und signierten Mails).\"/>"+
+                "<button id=\"beeSaveInvoiceNote\" label=\"Vermerk in E-Mail schreiben\" image=\"NoteWrite\" onAction=\"SaveInvoiceNote\" getEnabled=\"GetNoteEnabled\" "+
+                "screentip=\"Vermerk in E-Mail schreiben\" supertip=\"Ändert nach Bestätigung nur eine bearbeitbare, ungeschützte Nur-Text-Mail.\"/>"+
+                "<button id=\"beeCopyInvoiceNote\" label=\"Vermerk kopieren\" image=\"NoteCopy\" onAction=\"CopyInvoiceNote\" getEnabled=\"GetNoteEnabled\"/>"+
+                "</menu>"+
                 "</group><group id=\"beeInvoiceHelp\" label=\"Hilfe\">"+
-                "<button id=\"beeInvoiceGuide\" label=\"Kurzanleitung\" onAction=\"ShowInvoiceHelp\"/>"+
-                "<button id=\"beeInvoiceAbout\" label=\"Info\" onAction=\"ShowInvoiceInfo\"/>"+
-                "<button id=\"beeInvoiceUpdates\" label=\"Nach Updates suchen\" onAction=\"CheckInvoiceUpdates\"/>"+
+                "<splitButton id=\"beeHelpSplit\" size=\"large\">"+
+                "<button id=\"beeInvoiceGuide\" label=\"Hilfe\" image=\"Help\" onAction=\"ShowInvoiceHelp\"/>"+
+                "<menu id=\"beeHelpMenu\">"+
+                "<button id=\"beeHelpGuideMenu\" label=\"Kurzanleitung\" image=\"Help\" onAction=\"ShowInvoiceHelp\"/>"+
+                "<button id=\"beeOpenSamples\" label=\"Beispielrechnungen öffnen\" image=\"Samples\" onAction=\"OpenSampleInvoices\"/>"+
+                "<button id=\"beeCreateSampleMails\" label=\"Beispiel-Testmails in Outlook anlegen …\" image=\"SampleMails\" onAction=\"CreateSampleTestMails\"/>"+
+                "<button id=\"beeInvoiceUpdates\" label=\"Nach Updates suchen\" image=\"Update\" onAction=\"CheckInvoiceUpdates\"/>"+
+                "<button id=\"beeInvoiceAbout\" label=\"Info\" image=\"Info\" onAction=\"ShowInvoiceInfo\"/>"+
+                "</menu></splitButton>"+
                 "</group></tab></tabs></ribbon></customUI>";
         }
-        public void OpenWorkflowSettings(object control) {
+        public void OpenWorkflowSettings(object control) {OpenWorkflowSettingsPage(0);}
+        public void OpenDatevSettings(object control) {OpenWorkflowSettingsPage(2);}
+        public void OpenProcessingLog(object control) {OpenWorkflowSettingsPage(3);}
+        private void OpenWorkflowSettingsPage(int initialPage) {
             if(busy) return;
             busy=true;
             try {
@@ -331,16 +393,54 @@ namespace EInvoiceViewer.OutlookClassic {
                     null,
                     settings,
                     delegate {return OutlookMailActions.ListMailboxes(application);},
-                    PickOutlookFolderForUi);
+                    PickOutlookFolderForUi,
+                    initialPage,
+                    CreateSampleTestMailsCore);
                 if(changed && application!=null) {
                     WorkflowSettings reloaded=WorkflowConfigStore.Load();
                     EnsureInboxWatcher();
                     if(inboxWatcher!=null) inboxWatcher.Configure(reloaded);
+                    ConfigureOutgoingCheck(reloaded);
                 }
             } catch(Exception error) {
                 Diagnostics.Write("OpenWorkflowSettings failed",error);
                 MessageBox.Show("Die Einstellungen konnten nicht geöffnet werden: "+error.Message,ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
             } finally {busy=false;}
+        }
+        public void OpenSampleInvoices(object control) {
+            try {
+                string folder=Path.GetDirectoryName(typeof(Addin).Assembly.Location);
+                Process.Start(new ProcessStartInfo(Path.Combine(folder,"OutlookPreview.exe"),"--samples"){UseShellExecute=false});
+            } catch(Exception error) {
+                Diagnostics.Write("ribbon sample launch failed",error);
+                MessageBox.Show("Die Beispielrechnungen konnten nicht geöffnet werden.",ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }
+        }
+        public void CreateSampleTestMails(object control) {
+            if(busy || application==null) return;
+            busy=true;
+            try {
+                MailActionResult res=CreateSampleTestMailsCore();
+                if(res==null) return;
+                if(!res.Succeeded) {
+                    string err=res.Errors.Count>0 ? String.Join("\r\n",res.Errors.ToArray()) : "Beispiel-Testmails konnten nicht angelegt werden.";
+                    MessageBox.Show(err,ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                    return;
+                }
+                if(res.ExecutedActions.Count>0) {
+                    MessageBox.Show(String.Join("\r\n",res.ExecutedActions.ToArray()),ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Information);
+                }
+            } finally {busy=false;}
+        }
+        private MailActionResult CreateSampleTestMailsCore() {
+            if(application==null) return MailActionResult.Failure("Outlook-Anwendung ist nicht verfügbar.");
+            string path,entryId,storeId;
+            if(!OutlookMailActions.PickOutlookFolder(application,out path,out entryId,out storeId)) {
+                var cancelled=new MailActionResult();
+                cancelled.Succeeded=true;
+                return cancelled;
+            }
+            return OutlookMailActions.CreateSampleTestMails(application,entryId,storeId);
         }
         public void RunSetupWizard(object control) {
             if(busy) return;
@@ -515,31 +615,271 @@ namespace EInvoiceViewer.OutlookClassic {
         }
         public object LoadRibbonImage(string imageId) {
             try {
-                if(imageId=="InvoiceCheck") {
-                    if(checkPicture==null) {
-                        using(var image=new Bitmap(32,32))
-                        using(var graphics=Graphics.FromImage(image))
-                        using(var background=new SolidBrush(Color.FromArgb(21,100,63)))
-                        using(var pen=new Pen(Color.White,3.8f)) {
-                            graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                            graphics.FillEllipse(background,2,2,28,28);
-                            pen.StartCap=pen.EndCap=System.Drawing.Drawing2D.LineCap.Round;
-                            pen.LineJoin=System.Drawing.Drawing2D.LineJoin.Round;
-                            graphics.DrawLines(pen,new[]{new PointF(8,16),new PointF(13.5f,22),new PointF(24,10)});
-                            checkPicture=RibbonPicture.FromImage(image);
+                if(String.IsNullOrEmpty(imageId)) return null;
+                object cached;
+                if(ribbonPictures.TryGetValue(imageId,out cached)) return cached;
+                int size=RibbonIcons.IsSmallMenuImage(imageId) ? 16 : 32;
+                using(Bitmap image=RibbonIcons.Render(imageId,size)) {
+                    if(image==null) return null;
+                    object picture=RibbonPicture.FromImage(image);
+                    ribbonPictures[imageId]=picture;
+                    return picture;
+                }
+            } catch(Exception error) {Diagnostics.Write("ribbon image failed",error);return null;}
+        }
+        private void DisposeRibbonImages() {
+            foreach(object picture in ribbonPictures.Values) {
+                Release(picture);
+            }
+            ribbonPictures.Clear();
+        }
+        private void ConfigureOutgoingCheck(WorkflowSettings settings) {
+            int mode=settings!=null ? settings.OutgoingCheckMode : WorkflowSettings.OutgoingCheckOff;
+            if(mode<WorkflowSettings.OutgoingCheckOff || mode>WorkflowSettings.OutgoingCheckOnErrorsAndWarnings)
+                mode=WorkflowSettings.OutgoingCheckOff;
+            outgoingCheckMode=mode;
+            if(outgoingCheckMode==WorkflowSettings.OutgoingCheckOff) {
+                DisposeOutgoingCheck();
+                return;
+            }
+            if(itemSendSubscribed || application==null || !Marshal.IsComObject(application)) return;
+            try {
+                itemSendHandler=new ItemSendEventHandler(OnItemSend);
+                ComEventsHelper.Combine(application,ApplicationEventsGuid,ItemSendDispId,itemSendHandler);
+                itemSendSubscribed=true;
+            } catch(Exception error) {
+                Diagnostics.Write("ItemSend subscription unavailable",error);
+                itemSendHandler=null;
+                itemSendSubscribed=false;
+            }
+        }
+        private void DisposeOutgoingCheck() {
+            if(itemSendSubscribed && application!=null && itemSendHandler!=null) {
+                try {ComEventsHelper.Remove(application,ApplicationEventsGuid,ItemSendDispId,itemSendHandler);} catch {}
+            }
+            itemSendSubscribed=false;
+            itemSendHandler=null;
+        }
+        private void OnItemSend(object item,ref bool cancel) {
+            if(outgoingCheckMode==WorkflowSettings.OutgoingCheckOff || item==null || busy) return;
+            try {
+                if((int)((dynamic)item).Class!=43) return;
+                object attachments=null;
+                bool hasCandidate=false;
+                try {
+                    attachments=((dynamic)item).Attachments;
+                    int count=attachments==null ? 0 : (int)((dynamic)attachments).Count;
+                    if(count==0) return;
+                    for(int i=1;i<=count;i++) {
+                        object att=null;
+                        try {
+                            att=((dynamic)attachments).Item(i);
+                            if(att==null) continue;
+                            string attName=(string)((dynamic)att).FileName;
+                            int attType=(int)((dynamic)att).Type;
+                            bool isEmbedded=attType==5;
+                            if(!isEmbedded && OutlookMailActions.IsInlineOrHiddenImage(att,attName)) continue;
+                            if(isEmbedded || MailPolicy.IsInvoiceName(attName) || (attName!=null && attName.EndsWith(".eml",StringComparison.OrdinalIgnoreCase))) {
+                                hasCandidate=true;
+                                break;
+                            }
+                        } finally {Release(att);}
+                    }
+                } finally {Release(attachments);}
+                if(!hasCandidate) return;
+
+                WorkflowSettings settings=WorkflowConfigStore.Load();
+                string subject="";
+                string recipient="";
+                try {subject=(string)((dynamic)item).Subject ?? "";} catch {}
+                try {recipient=(string)((dynamic)item).To ?? "";} catch {}
+                string temp=null;
+                try {
+                    temp=JobProtocol.CreateFolder();
+                    List<string> paths=new List<string>();
+                    List<string> names=new List<string>();
+                    List<InvoiceJobAttachment> jobAtts=new List<InvoiceJobAttachment>();
+                    List<string> failures=new List<string>();
+                    int budget=200;
+                    long remaining=64L*1024*1024;
+                    Collect(item,temp,true,false,0,ref budget,ref remaining,jobAtts,failures,null);
+                    for(int i=0;i<jobAtts.Count;i++) {
+                        InvoiceJobAttachment entry=jobAtts[i];
+                        if(entry!=null && !String.IsNullOrEmpty(entry.File) && String.IsNullOrEmpty(entry.Unavailable)) {
+                            paths.Add(Path.Combine(temp,entry.File));
+                            names.Add(entry.Name);
                         }
                     }
-                    return checkPicture;
+                    if(paths.Count==0) return;
+
+                    EnsureInboxWatcher();
+                    bool shouldCancel=EvaluateOutgoingCheck(
+                        outgoingCheckMode,
+                        subject,
+                        recipient,
+                        names,
+                        delegate {
+                            var req=new WorkflowCheckRequest {
+                                ProtocolVersion=WorkflowCheckRequest.CurrentProtocolVersion,
+                                AttachmentPaths=paths,
+                                AttachmentNames=names,
+                                Criteria=settings.Criteria!=null ? settings.Criteria.Clone() : new ValidationCriteria()
+                            };
+                            req.EnsureDefaults();
+                            return inboxWatcher.RunIsolatedWorker(req);
+                        },
+                        delegate(WorkflowCheckResult res) {
+                            return ShowOutgoingWarningDialog(res,temp,jobAtts);
+                        },
+                        ProcessingLogStore.DefaultLogPath);
+                    if(shouldCancel) cancel=true;
+                } finally {
+                    CleanOutgoingTempFolder(temp);
                 }
-                if(imageId!="InvoiceSearch") return null;
-                if(ribbonPicture==null) {
-                    using(Stream source=typeof(Addin).Assembly.GetManifestResourceStream("EInvoiceViewer.InvoiceSearch.png")) {
-                        if(source==null) throw new InvalidDataException("Symbol nicht verfügbar.");
-                        using(Bitmap image=new Bitmap(source)) ribbonPicture=RibbonPicture.FromImage(image);
-                    }
+            } catch(Exception error) {
+                Diagnostics.Write("OnItemSend check failed",error);
+            }
+        }
+        internal static bool ShouldWarnOutgoing(string outcome,int mode) {
+            if(mode==WorkflowSettings.OutgoingCheckOff) return false;
+            string norm=WorkflowCheckOutcomes.Normalize(outcome);
+            if(norm==WorkflowCheckOutcomes.NoInvoice || norm==WorkflowCheckOutcomes.Valid) return false;
+            if(norm==WorkflowCheckOutcomes.ValidWithWarnings) return mode>=WorkflowSettings.OutgoingCheckOnErrorsAndWarnings;
+            return true;
+        }
+        internal static bool EvaluateOutgoingCheck(
+            int mode,
+            string subject,
+            string recipient,
+            IList<string> candidateNames,
+            Func<WorkflowCheckResult> runWorker,
+            Func<WorkflowCheckResult,bool> promptCancelOnWarning,
+            string logPath) {
+            if(mode==WorkflowSettings.OutgoingCheckOff || candidateNames==null || candidateNames.Count==0 || runWorker==null) {
+                return false;
+            }
+            WorkflowCheckResult res=runWorker();
+            if(res==null) res=WorkflowCheckResult.CreateError("Prüfprozess lieferte kein Ergebnis.");
+            string norm=WorkflowCheckOutcomes.Normalize(res.Outcome);
+            if(norm==WorkflowCheckOutcomes.NoInvoice) return false;
+
+            bool warn=ShouldWarnOutgoing(norm,mode);
+            bool cancel=false;
+            string decision="Versand zugelassen";
+            if(warn) {
+                cancel=promptCancelOnWarning!=null ? promptCancelOnWarning(res) : true;
+                decision=cancel ? "Versand abgebrochen" : "Trotzdem gesendet";
+            }
+            if(!String.IsNullOrEmpty(logPath)) {
+                try {
+                    var entry=new ProcessingLogEntry {
+                        Action="Ausgangsprüfung",
+                        Outcome=norm,
+                        Mailbox="Ausgang",
+                        Subject=subject??"",
+                        Sender=recipient??"",
+                        AttachmentName=candidateNames.Count>0 ? (candidateNames[0]??"") : "",
+                        Details=decision+(String.IsNullOrEmpty(res.Summary) ? "" : " · "+res.Summary)
+                    };
+                    ProcessingLogStore.Append(entry,logPath);
+                } catch(Exception logError) {Diagnostics.Write("Outgoing log write failed",logError);}
+            }
+            return cancel;
+        }
+        private bool ShowOutgoingWarningDialog(WorkflowCheckResult result,string sourceTemp,List<InvoiceJobAttachment> jobAtts) {
+            using(var dialog=new Form {
+                Text="Ausgangsprüfung · "+ProductInfo.Title,
+                Width=540,
+                Height=270,
+                FormBorderStyle=FormBorderStyle.FixedDialog,
+                StartPosition=FormStartPosition.CenterScreen,
+                MinimizeBox=false,
+                MaximizeBox=false,
+                TopMost=true
+            }) {
+                WindowBranding.Apply(dialog);
+                var layout=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(14),ColumnCount=1,RowCount=3};
+                layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+                layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+                using(var titleFont=new Font(dialog.Font,FontStyle.Bold)) {
+                var title=new Label {
+                    AutoSize=true,
+                    Font=titleFont,
+                    Text="Hinweis vor dem Versenden einer E-Rechnung",
+                    Margin=new Padding(0,0,0,8)
+                };
+                var text=new TextBox {
+                    Multiline=true,
+                    ReadOnly=true,
+                    ScrollBars=ScrollBars.Vertical,
+                    Dock=DockStyle.Fill,
+                    Text=WorkflowCheckOutcomes.GermanLabel(result.Outcome)+"\r\n\r\n"+
+                        (String.IsNullOrEmpty(result.Summary) ? "Bitte prüfen Sie die angehängte E-Rechnung vor dem Versand." : result.Summary)+
+                        "\r\n\r\nMöchten Sie den Versand abbrechen, den Prüfbericht ansehen oder trotzdem senden?"
+                };
+                var buttons=new FlowLayoutPanel {AutoSize=true,Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(0,10,0,0)};
+                var cancelSend=new Button {Text="Versand abbrechen",AutoSize=true,DialogResult=DialogResult.Cancel};
+                var showReportBtn=new Button {Text="Prüfbericht anzeigen",AutoSize=true};
+                var sendAnyway=new Button {Text="Trotzdem senden",AutoSize=true,DialogResult=DialogResult.Yes};
+                WindowBranding.StyleButton(cancelSend,true);
+                WindowBranding.StyleButton(showReportBtn,false);
+                WindowBranding.StyleButton(sendAnyway,false);
+                showReportBtn.Click+=delegate {LaunchOutgoingReportViewer(sourceTemp,jobAtts);};
+                buttons.Controls.Add(cancelSend);
+                buttons.Controls.Add(showReportBtn);
+                buttons.Controls.Add(sendAnyway);
+                layout.Controls.Add(title,0,0);
+                layout.Controls.Add(text,0,1);
+                layout.Controls.Add(buttons,0,2);
+                dialog.Controls.Add(layout);
+                dialog.CancelButton=cancelSend;
+                dialog.AcceptButton=cancelSend;
+                DialogResult choice=dialog.ShowDialog();
+                return choice!=DialogResult.Yes;
                 }
-                return ribbonPicture;
-            } catch(Exception error) {Diagnostics.Write("ribbon image failed",error);return null;}
+            }
+        }
+        private static void LaunchOutgoingReportViewer(string sourceTemp,List<InvoiceJobAttachment> jobAtts) {
+            string copyFolder=null;
+            bool launched=false;
+            try {
+                copyFolder=JobProtocol.CreateFolder();
+                var copyJob=new InvoiceJob {AllowAnySender=true,CheckOnOpen=true};
+                for(int i=0;i<jobAtts.Count;i++) {
+                    InvoiceJobAttachment src=jobAtts[i];
+                    if(src==null || String.IsNullOrEmpty(src.File) || !String.IsNullOrEmpty(src.Unavailable)) continue;
+                    string srcPath=Path.Combine(sourceTemp,src.File);
+                    if(!File.Exists(srcPath)) continue;
+                    string dstFile=Guid.NewGuid().ToString("N")+".bin";
+                    File.Copy(srcPath,Path.Combine(copyFolder,dstFile),false);
+                    copyJob.Attachments.Add(new InvoiceJobAttachment {File=dstFile,Name=src.Name,Eml=src.Eml,SenderMatches=true});
+                }
+                if(!HasInvoiceCandidate(copyJob.Attachments)) return;
+                string manifest=JobProtocol.Write(copyFolder,copyJob);
+                string dir=Path.GetDirectoryName(typeof(Addin).Assembly.Location);
+                string exe=Path.Combine(dir,"OutlookPreview.exe");
+                using(Process p=Process.Start(new ProcessStartInfo(exe,"--job \""+manifest+"\""){UseShellExecute=false,WorkingDirectory=dir})) {
+                    launched=(p!=null);
+                }
+            } catch(Exception error) {
+                Diagnostics.Write("LaunchOutgoingReportViewer failed",error);
+                MessageBox.Show("Der Prüfbericht konnte nicht geöffnet werden.",ProductInfo.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            } finally {
+                if(!launched && copyFolder!=null) CleanOutgoingTempFolder(copyFolder);
+            }
+        }
+        private static void CleanOutgoingTempFolder(string folder) {
+            if(String.IsNullOrEmpty(folder)) return;
+            try {
+                JobProtocol.CheckFolder(folder);
+                string[] files=Directory.GetFiles(folder);
+                for(int i=0;i<files.Length;i++) {
+                    try {File.Delete(files[i]);} catch {}
+                }
+                Directory.Delete(folder,false);
+            } catch {}
         }
         public bool GetAnySender(object control) {
             try {
@@ -591,7 +931,7 @@ namespace EInvoiceViewer.OutlookClassic {
                 long bytesRemaining=64L*1024*1024;
                 var fingerprints=mailVersion==null ? null : new HashSet<string>(StringComparer.Ordinal);
                 Collect(item,temp,job.AllowAnySender,false,0,ref budget,ref bytesRemaining,job.Attachments,failures,fingerprints);
-                if(job.Attachments.Count==0) {
+                if(!HasInvoiceCandidate(job.Attachments)) {
                     string message="Keine passenden Anhänge gefunden. Unterstützte Dateitypen: XML, P7M, PDF und eingebettete Nachrichten.";
                     if(failures.Count>0) message+="\n\nMindestens ein Anhang konnte nicht gelesen werden: "+String.Join("; ",failures.ToArray());
                     MessageBox.Show(message,ProductInfo.Title); return;
@@ -890,6 +1230,9 @@ namespace EInvoiceViewer.OutlookClassic {
                         if(name.Length>240) name=name.Substring(0,200)+"…"+name.Substring(name.Length-30);
                         bool embedded=(int)((dynamic)attachment).Type==5;
                         bool nested=embedded || (name!=null && name.EndsWith(".eml",StringComparison.OrdinalIgnoreCase));
+                        if(!embedded && OutlookMailActions.IsInlineOrHiddenImage(attachment,name)) {
+                            continue;
+                        }
                         if(!nested && !(MailPolicy.IsInvoiceName(name) && (any||trusted||containerMatches))) {
                             if(any) attachmentsToOpen.Add(new InvoiceJobAttachment {Name=name,Unavailable="other"});
                             continue;
@@ -933,6 +1276,14 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
                 if(any && depth==0 && budget<=0 && failures.Count<8) failures.Add("Anhangslimit erreicht: Nicht alle Anhänge konnten untersucht werden.");
             } finally {Release(attachments);}
+        }
+        internal static bool HasInvoiceCandidate(IList<InvoiceJobAttachment> attachments) {
+            if(attachments==null) return false;
+            for(int i=0;i<attachments.Count;i++) {
+                InvoiceJobAttachment item=attachments[i];
+                if(item!=null && (item.File!=null || item.Unavailable=="limit" || item.Unavailable=="unavailable")) return true;
+            }
+            return false;
         }
         private static void Release(object value) {
             try {if(value!=null && Marshal.IsComObject(value)) Marshal.ReleaseComObject(value);}

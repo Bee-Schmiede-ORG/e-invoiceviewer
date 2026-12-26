@@ -74,7 +74,7 @@ with zipfile.ZipFile(package) as archive:
             shutil.copyfile(sdk / name, folder / name)
         (folder / "WebView2Loader.dll").write_bytes(archive.read("runtimes/win-" + arch + "/native/WebView2Loader.dll"))
         compile_file(folder / "EInvoiceViewer.Outlook.dll", [
-            "Addin.cs", "BridgeSupport.cs", "OutlookCheckStatus.cs", "ProductInfo.cs", "WindowBranding.cs",
+            "Addin.cs", "BridgeSupport.cs", "OutlookCheckStatus.cs", "ProductInfo.cs", "WindowBranding.cs", "RibbonIcons.cs",
             "WorkflowConfig.cs", "InvoicePlaceholders.cs", "ProcessingLog.cs", "SampleInvoices.cs",
             "OutlookFormRegion.cs", "OutlookMailActions.cs",
             "PlaceholderEditorControl.cs", "SettingsHubForm.cs", "SetupWizardForm.cs", "InboxWatcher.cs"
@@ -141,6 +141,7 @@ with zipfile.ZipFile(package) as archive:
             (root / "licenses/assosoftware-provenance.json", "licenses/assosoftware-provenance.json"),
             (project / "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"),
             (project / "licenses/PdfPig-Apache-2.0.txt", "licenses/PdfPig-Apache-2.0.txt"),
+            (project / "licenses/PdfSharp-MIT.txt", "licenses/PdfSharp-MIT.txt"),
             (project / "licenses/Dotnet-MIT.txt", "licenses/Dotnet-MIT.txt"),
             (project / "licenses/Temurin-NOTICE.txt", "licenses/Temurin-NOTICE.txt"),
             (project / "licenses/Temurin-GPLv2-CE.txt", "licenses/Temurin-GPLv2-CE.txt"),
@@ -256,13 +257,20 @@ if not zugferd_src.is_file():
 pack_ferd_rules(zugferd_src, zugferd_out / "ZUGFeRD-2.5.2-rules.zip")
 assert hashlib.sha256((zugferd_out / "ZUGFeRD-2.5.2-rules.zip").read_bytes()).hexdigest() == "6c5497c93c4f5f9c137644ca132544b849a1aff3fe23020408ef7365c88cfb46", "Unexpected technical FeRD ZIP"
 test_exe = output / "x64" / "InvoiceEngineTests.exe"
+test_cfg = output / "x64" / "InvoiceEngineTests.exe.config"
 command = [str(compiler), "/nologo", "/codepage:65001", "/utf8output", "/target:exe", "/out:" + str(test_exe),
            "/reference:System.dll", "/reference:System.Core.dll", "/reference:System.Xml.dll",
            "/reference:System.Security.dll", "/reference:System.Web.Extensions.dll", "/reference:" + str(output / "x64" / "OutlookPreview.exe"),
            str(project / "tests/InvoiceEngineTests.cs")]
 subprocess.run(command, check=True)
-subprocess.run([str(test_exe), str(root)], check=True, timeout=30)
-test_exe.unlink()
+shutil.copyfile(output / "x64" / "OutlookPreview.exe.config", test_cfg)
+try:
+    subprocess.run([str(test_exe), str(root)], check=True, timeout=30)
+finally:
+    if test_cfg.exists():
+        test_cfg.unlink()
+    if test_exe.exists():
+        test_exe.unlink()
 archive_path = root / "dist" / ("viewer-" + version + "-windows.zip")
 # Include only the files produced for this prototype, never arbitrary folder contents.
 payload_names = [
@@ -271,7 +279,7 @@ payload_names = [
     "WebView2Loader.dll", "shared/assets/assofattura.xsl",
     "licenses/AssoInvoice-LICENSE.pdf", "licenses/assosoftware-provenance.json",
     "THIRD_PARTY_NOTICES.md", "LICENSE", "INSTALLATION-DE.md", "VALIDIERUNG-DE.md", "VALIDIERUNG-VERSIONEN.json", "LEGGIMI.md", "PRIVACY.md",
-    "validators/HybridXmlCheck.java", "WEBVIEW2-LICENSE.txt", "WEBVIEW2-ORIGIN.json", "licenses/PdfPig-Apache-2.0.txt", "licenses/Dotnet-MIT.txt",
+    "validators/HybridXmlCheck.java", "WEBVIEW2-LICENSE.txt", "WEBVIEW2-ORIGIN.json", "licenses/PdfPig-Apache-2.0.txt", "licenses/PdfSharp-MIT.txt", "licenses/Dotnet-MIT.txt",
     "licenses/Temurin-NOTICE.txt", "licenses/Temurin-GPLv2-CE.txt", "licenses/veraPDF-MPL-2.0.txt",
 ]
 with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -288,6 +296,7 @@ with zipfile.ZipFile(archive_path) as archive:
         missing = {arch + "/" + name for name in bundled} - set(archive.namelist())
         assert not missing, "Missing runtime files: " + ", ".join(sorted(missing))
         assert arch + "/UglyToad.PdfPig.dll" in archive.namelist(), "Missing PDF parser"
+        assert arch + "/PdfSharp.dll" in archive.namelist(), "Missing PDFsharp library"
 archive_path.with_suffix(".zip.sha256").write_text(
     hashlib.sha256(archive_path.read_bytes()).hexdigest() + "  " + archive_path.name + "\n", encoding="ascii"
 )

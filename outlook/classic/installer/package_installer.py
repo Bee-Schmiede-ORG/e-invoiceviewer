@@ -54,7 +54,7 @@ def main():
             for name in ("OutlookSetup.exe", "OutlookPreview.exe", "WebView2Loader.dll"):
                 if pe_machine(payload / folder / name) != machine:
                     raise ValueError(f"{folder}/{name}: falsche Architektur")
-            for name in ("EInvoiceViewer.Outlook.dll", "UglyToad.PdfPig.dll", "OutlookPreview.exe.config",
+            for name in ("EInvoiceViewer.Outlook.dll", "UglyToad.PdfPig.dll", "PdfSharp.dll", "OutlookPreview.exe.config",
                          "INSTALLATION-DE.md", "VALIDIERUNG-DE.md", "VALIDIERUNG-VERSIONEN.json", "validators/HybridXmlCheck.java"):
                 if not (payload / folder / name).is_file():
                     raise ValueError(f"{folder}/{name}: fehlt")

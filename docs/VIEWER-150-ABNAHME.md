@@ -114,3 +114,33 @@ Der Paketcommit `b1bf1b12d5e1f6200082efbd6bee75ee3b805944`, Version 1.5.1 und In
 - **ZUGFeRD 2.6 / Factur-X 1.10 (ab 04.01.2027):** erfordert einen manuellen Download bei FeRD; bestehender 2.5.2-Regelsatz bleibt unverändert.
 - Fehlende Authenticode-Signatur und nicht vollständiger amtlicher DPMA-/EUIPO-Markenabgleich.
 - **#73** (Mustang 2.27.0): bewertet und geschlossen (nicht in der Laufzeit erforderlich). **#38** bleibt zurückgestellt.
+
+---
+
+## Belegvisier 1.7.0 (lokaler Release-Kandidat)
+
+**Stand: 26.12.2026 · Lokaler Kandidat auf Branch `feat/belegvisier-170` – kein Push, kein PR, keine Freigabe und kein öffentliches Update.** Das aktuelle veröffentlichte Release bleibt [Belegvisier 1.6.0](https://github.com/Bee-Schmiede-ORG/e-invoiceviewer/releases/tag/viewer-v1.6.0).
+
+### Artefakte & Prüfsummen
+- Offline-Installer (`viewer-1.7.0-setup.exe`, 67.018.728 Bytes, NSIS 3.13): SHA-256 `722332f124211bc23bf984474af5e13bd4c07b57f2fe36bc35cd93fef1cdf869`
+- Natives Windows-Paket (`viewer-1.7.0-windows.zip`, 77.831.890 Bytes): SHA-256 `cf7268f84aaa1b736a29da053347affd725ac96b5854a463b5948e2b5a066104`
+
+### Gebündelte lokale Nachweise
+- **Umgesetzte Issues:** `#74` (Signaturbilder-/Anhangsfilter & bevorzugte Rechnungsauswahl), `#75` (3-Gruppen-Outlook-Menüband, 4 Split-Buttons, BEE-SCHMIEDE-Vektor-Icons, DispIds `119`–`122`), `#76` (optionale Ausgangsprüfung `ItemSend` mit Standard `OutgoingCheckMode = 0` & Compose-Ribbon), `#77` (vereinheitlichter 3-Tab-Viewer mit Inline-Prüfbericht, Live-Lesebereichsleiste & Erststart-Willkommensbanner), `#78` (`PDFsharp 6.2.4` MIT – bewusst nicht `6.5+`/AGPL – für bytegleiche Mail-PDF-Anhangseinbettung & PDF/A-2b-Prüfberichte) und `#79` (lokale synthetische Beispiel-Testmails nur per `Save()`, niemals `Send()`).
+- **Risikobasiertes Code-Review & Härtung:** Bindungs-Redirects explizit in `outlook/classic/App.config` mit `AutoGenerateBindingRedirects=false` (kein fehlerhafter `System.Runtime -> 8.0.0.0`-Redirect für `Windows.Data.Pdf`, kein `MSB3277`), `doc.SetPdfA()`-PDF/UA-Fehler durch kontrollierte XMP-Erweiterung und XRef-/startxref-Neuberechnung ersetzt, `CollectExtraAttachmentsForPdf` schützt gleichnamige Nicht-Rechnungsanhänge, `titleFont` und `boldFont` werden deterministisch freigegeben, `EInvoiceViewer.Outlook.dll` bleibt strikt C# 5 ohne `System.Xml`/`System.Security`/`WebView2`/`PdfSharp`.
+- **`python tools/test_validation_maintenance.py`:** 7/7 bestanden.
+- **`dotnet run --project outlook/classic/tests/PortableTests.csproj`:** bestanden (inkl. `OutgoingCheckMode`- und `PdfPostProcessor`-Tests).
+- **`python outlook/classic/scripts/build.py` (x86 & x64):** `0 Warning(s), 0 Error(s)`, inkl. `SetupDetectionTests`, `ComStartupTests` (DispIds `101`–`122` & 20 `IPictureDisp`-Icons), `AttachmentCollectionTests` (CID/Hidden-Filter, `CreateSampleTestMails`-Mock ohne `Send()`, `EvaluateOutgoingCheck`), `OutlookCheckStatusTests`, `test_pdf_raster.py`, `BoundedPdfWorkerTests`, `BoundedJavaWorkerTests`, `ValidationReportDialogTests` (inkl. `TestReadingPaneBar`), `InvoiceEngineTests` (20/20 inkl. `.NET 4.8` PDFsharp-Roundtrip) und WinForms-`--startup-test`.
+- **`test_handoff.py`:** 14/14 bestanden (x86 & x64).
+- **`test_hybrid_xml_sidecar.py`:** 12/12 bestanden (alle 30 Laufzeitregeln bytegleich).
+- **`test_preview.py`:** x64 und x86 bestanden (`Belegvisier 1.7.0`).
+- **`veraPDF 1.30.4` PDF/A-2b** (auf vom nativen `x64/OutlookPreview.exe` erzeugtem Bericht): `isCompliant="true"`, `passedRules="144"`, `failedRules="0"`, `passedChecks="2090"`, `failedChecks="0"`.
+- **Metadaten:** alle 6 nativen Payloads (`OutlookPreview.exe`, `OutlookSetup.exe`, `EInvoiceViewer.Outlook.dll` für x86/x64) weisen `Belegvisier` / `BEE-SCHMIEDE` / `1.7.0.0` aus.
+- **`OutlookSetup.exe --probe`:** Exitcode `2` (erwartet, da kein Outlook Classic auf dem Build-Host installiert ist).
+- **Microsoft Defender (`1.1.26110.10`, Signaturen `1.467.178.0`, Echtzeitschutz aktiv):** `installer`, `setup-extracted` (373 Dateien / 126.783.998 Bytes) und `native-payload` ohne Befund abgeschlossen (`Exitcode 0`). Hinweis: Die temporäre Scan-Kopie unter `%TEMP%\viewer-scan-d338b5b3fe6c49bdbc45885ee001d255` konnte nicht vollständig gelöscht werden; Scanergebnisse bleiben unverändert.
+
+### Weiterhin offen (getrennt ausgewiesen)
+- Praktische Outlook-Classic-Abnahme **W1–W7** auf echtem x86-/x64-Outlook inkl. der neuen 1.7.0-Funktionen (3-Gruppen-Ribbon/Icons, Live-Lesebereich, Dunkelmodus/Hochkontrast/DPI, Beispiel-Testmails ohne Versand, optionale `ItemSend`-Ausgangsprüfung & Compose-Ribbon, Inline-Prüfbericht und Mail-PDF mit eingebetteten Anlagen).
+- Fehlende Authenticode-Signatur und nicht vollständiger amtlicher DPMA-/EUIPO-Markenabgleich.
+- **ZUGFeRD 2.6 / Factur-X 1.10 (ab 04.01.2027):** getrennte Wartungsentscheidung nach manuellem Download bei FeRD.
+- **#38** bleibt zurückgestellt (`AutomaticMonitoring = false` als Standard).

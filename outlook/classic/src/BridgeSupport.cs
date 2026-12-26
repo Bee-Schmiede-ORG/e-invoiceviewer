@@ -49,7 +49,16 @@ namespace EInvoiceViewer.OutlookClassic {
         // An optional, explicit request from the Outlook “Rechnung prüfen” button.
         public bool CheckOnOpen {get;set;}
         public bool CanCheckImmediately(int displayedCount) {
-            return CheckOnOpen && Attachments.Count==1 && String.IsNullOrEmpty(Attachments[0].Unavailable) && displayedCount==1;
+            if(!CheckOnOpen || displayedCount!=1 || Attachments==null) return false;
+            int candidateCount=0;
+            InvoiceJobAttachment single=null;
+            for(int i=0;i<Attachments.Count;i++) {
+                InvoiceJobAttachment item=Attachments[i];
+                if(item==null || item.Unavailable=="other") continue;
+                candidateCount++;
+                single=item;
+            }
+            return candidateCount==1 && single!=null && !String.IsNullOrEmpty(single.File) && String.IsNullOrEmpty(single.Unavailable);
         }
         public List<InvoiceJobAttachment> Attachments {get;set;}
         public InvoiceJob() {ProtocolVersion=1; Attachments=new List<InvoiceJobAttachment>();}

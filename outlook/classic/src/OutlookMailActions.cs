@@ -156,6 +156,12 @@ namespace EInvoiceViewer.OutlookClassic {
         private const string TransportHeadersProperty = "http://schemas.microsoft.com/mapi/proptag/0x007D001F";
         private const string SenderSmtpProperty = "http://schemas.microsoft.com/mapi/proptag/0x5D01001F";
         private const string RecipientSmtpProperty = "http://schemas.microsoft.com/mapi/proptag/0x39FE001F";
+        private const string AttachHiddenProperty = "http://schemas.microsoft.com/mapi/proptag/0x7FFE000B";
+        private const string AttachContentIdProperty = "http://schemas.microsoft.com/mapi/proptag/0x3712001F";
+
+        private static readonly string[] InlineImageExtensions = new string[] {
+            ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".svg", ".ico"
+        };
 
         private const uint MapiNotFound = 0x8004010Fu;
         private const uint ComAbort = 0x80004004u;
@@ -1518,6 +1524,182 @@ namespace EInvoiceViewer.OutlookClassic {
             } catch {
                 return 0;
             }
+        }
+
+        /// <summary>
+        /// Creates two clearly marked synthetic sample invoice test emails (XRechnung UBL + ZUGFeRD/CII)
+        /// strictly locally in an Outlook folder using Save() only — NEVER Send().
+        /// </summary>
+        public static MailActionResult CreateSampleTestMails(object outlookApp, string targetEntryId, string targetStoreId) {
+            if (outlookApp == null) {
+                return MailActionResult.Failure("Outlook-Anwendung ist nicht verfügbar.");
+            }
+            object session = null;
+            object targetFolder = null;
+            string tempFolder = null;
+            string ublPath = null;
+            string ciiPath = null;
+            try {
+                session = ((dynamic)outlookApp).Session;
+                if (session == null) {
+                    return MailActionResult.Failure("Outlook-Sitzung ist nicht verfügbar.");
+                }
+                if (!String.IsNullOrEmpty(targetEntryId)) {
+                    object storeArg = String.IsNullOrEmpty(targetStoreId) ? Type.Missing : (object)targetStoreId;
+                    targetFolder = ((dynamic)session).GetFolderFromID(targetEntryId, storeArg);
+                } else {
+                    targetFolder = ((dynamic)session).PickFolder();
+                    if (targetFolder == null) {
+                        var cancelled = new MailActionResult();
+                        cancelled.Succeeded = true;
+                        return cancelled;
+                    }
+                }
+                if (targetFolder == null) {
+                    return MailActionResult.Failure("Der gewählte Outlook-Zielordner konnte nicht geöffnet werden.");
+                }
+
+                tempFolder = JobProtocol.CreateFolder();
+                UTF8Encoding utf8NoBom = new UTF8Encoding(false);
+                ublPath = Path.Combine(tempFolder, SampleInvoices.UblFileName);
+                ciiPath = Path.Combine(tempFolder, SampleInvoices.CiiFileName);
+                File.WriteAllText(ublPath, SampleInvoices.SampleUblXml, utf8NoBom);
+                File.WriteAllText(ciiPath, SampleInvoices.SampleCiiXml, utf8NoBom);
+
+                CreateSingleSampleMail(
+                    outlookApp,
+                    targetFolder,
+                    "[Beispiel] XRechnung UBL · Musterbau GmbH (RE-2026-MUSTER-01)",
+                    "SYNTHETISCHE BEISPIEL-TESTMAIL (keine echten Daten, lokal ohne Versand angelegt).\r\n\r\n" +
+                    "Diese Nachricht enthält eine fiktive XRechnung (UBL 3.0) zum Ausprobieren von Belegvisier.\r\n" +
+                    "Wählen Sie im Menüband „Belegvisier“ die Aktion „Rechnung anzeigen“ oder „Rechnung prüfen“.",
+                    ublPath,
+                    SampleInvoices.UblFileName);
+
+                CreateSingleSampleMail(
+                    outlookApp,
+                    targetFolder,
+                    "[Beispiel] ZUGFeRD / CII · Musterdienst GmbH (RE-2026-MUSTER-02)",
+                    "SYNTHETISCHE BEISPIEL-TESTMAIL (keine echten Daten, lokal ohne Versand angelegt).\r\n\r\n" +
+                    "Diese Nachricht enthält eine fiktive EN-16931-Rechnung (CII / ZUGFeRD-XML) zum Ausprobieren von Belegvisier.\r\n" +
+                    "Wählen Sie im Menüband „Belegvisier“ die Aktion „Rechnung anzeigen“ oder „Rechnung prüfen“.",
+                    ciiPath,
+                    SampleInvoices.CiiFileName);
+
+                return MailActionResult.Success(
+                    "Zwei synthetische Beispiel-Testmails wurden lokal angelegt (ohne Versand).",
+                    null);
+            } catch (COMException error) {
+                Diagnostics.Write("CreateSampleTestMails COM failed", error);
+                return MailActionResult.Failure(FormatComError("Beispiel-Testmails konnten nicht angelegt werden", error));
+            } catch (Exception error) {
+                Diagnostics.Write("CreateSampleTestMails failed", error);
+                return MailActionResult.Failure("Beispiel-Testmails konnten nicht angelegt werden: " + error.Message);
+            } finally {
+                try { if (!String.IsNullOrEmpty(ublPath) && File.Exists(ublPath)) File.Delete(ublPath); } catch { }
+                try { if (!String.IsNullOrEmpty(ciiPath) && File.Exists(ciiPath)) File.Delete(ciiPath); } catch { }
+                if (!String.IsNullOrEmpty(tempFolder)) JobProtocol.Clean(tempFolder);
+                Release(targetFolder);
+                Release(session);
+            }
+        }
+
+        private static void CreateSingleSampleMail(
+            object outlookApp,
+            object targetFolder,
+            string subject,
+            string body,
+            string attachmentPath,
+            string displayName) {
+            object mail = null;
+            object attachments = null;
+            object addedAttachment = null;
+            object moved = null;
+            try {
+                mail = ((dynamic)outlookApp).CreateItem(OlMailItem);
+                if (mail == null) {
+                    throw new InvalidOperationException("Outlook hat kein neues E-Mail-Element erstellt.");
+                }
+                ((dynamic)mail).Subject = subject;
+                ((dynamic)mail).BodyFormat = OlFormatPlain;
+                ((dynamic)mail).Body = body;
+                attachments = ((dynamic)mail).Attachments;
+                addedAttachment = ((dynamic)attachments).Add(attachmentPath, OlByValue, 1, displayName);
+                // Strictly local save — NEVER call Send().
+                ((dynamic)mail).Save();
+                if (targetFolder != null) {
+                    moved = ((dynamic)mail).Move((dynamic)targetFolder);
+                }
+            } finally {
+                Release(moved);
+                Release(addedAttachment);
+                Release(attachments);
+                Release(mail);
+            }
+        }
+
+        /// <summary>
+        /// Detects hidden Outlook attachments (PR_ATTACHMENT_HIDDEN) and inline CID images
+        /// (e.g. signature logos) via MAPI PropertyAccessor so they are not treated as invoices.
+        /// </summary>
+        internal static bool IsInlineOrHiddenImage(object attachment, string name) {
+            if (attachment == null) {
+                return false;
+            }
+            object props = null;
+            try {
+                props = ((dynamic)attachment).PropertyAccessor;
+                if (props == null) {
+                    return false;
+                }
+                try {
+                    object hidden = ((dynamic)props).GetProperty(AttachHiddenProperty);
+                    if (hidden is bool && (bool)hidden) {
+                        return true;
+                    }
+                } catch (COMException error) {
+                    if (unchecked((uint)error.HResult) != MapiNotFound) {
+                        Diagnostics.Write("PR_ATTACHMENT_HIDDEN check unavailable", error);
+                    }
+                } catch {
+                }
+
+                if (IsImageFileName(name)) {
+                    try {
+                        object cidValue = ((dynamic)props).GetProperty(AttachContentIdProperty);
+                        string cid = SafeString(cidValue);
+                        if (!String.IsNullOrWhiteSpace(cid)) {
+                            return true;
+                        }
+                    } catch (COMException error) {
+                        if (unchecked((uint)error.HResult) != MapiNotFound) {
+                            Diagnostics.Write("PR_ATTACH_CONTENT_ID check unavailable", error);
+                        }
+                    } catch {
+                    }
+                }
+                return false;
+            } catch {
+                return false;
+            } finally {
+                Release(props);
+            }
+        }
+
+        private static bool IsImageFileName(string name) {
+            if (String.IsNullOrWhiteSpace(name)) {
+                return false;
+            }
+            string ext = Path.GetExtension(name);
+            if (String.IsNullOrEmpty(ext)) {
+                return false;
+            }
+            for (int i = 0; i < InlineImageExtensions.Length; i++) {
+                if (String.Equals(ext, InlineImageExtensions[i], StringComparison.OrdinalIgnoreCase)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static void Release(object comObject) {

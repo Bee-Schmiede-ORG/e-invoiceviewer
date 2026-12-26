@@ -270,6 +270,8 @@ namespace EInvoiceViewer.OutlookClassic {
         [DataMember(IsRequired = false)] public MailStorageOptions InvalidSaveMail { get; set; }
         [DataMember(IsRequired = false)] public MailStorageOptions NoInvoiceSaveMail { get; set; }
         [DataMember(IsRequired = false)] public bool WriteResultWithDetails { get; set; }
+        [DataMember(IsRequired = false)] public List<string> MailPdfAttachmentPaths { get; set; }
+        [DataMember(IsRequired = false)] public List<string> MailPdfAttachmentNames { get; set; }
 
         public WorkflowCheckRequest() {
             ProtocolVersion = CurrentProtocolVersion;
@@ -287,12 +289,16 @@ namespace EInvoiceViewer.OutlookClassic {
             InvalidSaveInvoice = new StorageTemplate();
             InvalidSaveMail = new MailStorageOptions();
             NoInvoiceSaveMail = new MailStorageOptions();
+            MailPdfAttachmentPaths = new List<string>();
+            MailPdfAttachmentNames = new List<string>();
         }
 
         internal void EnsureDefaults() {
             if (ProtocolVersion <= 0) ProtocolVersion = CurrentProtocolVersion;
             AttachmentPaths = WorkflowAttachmentResult.CleanStringList(AttachmentPaths);
             AttachmentNames = WorkflowAttachmentResult.CleanStringList(AttachmentNames);
+            MailPdfAttachmentPaths = WorkflowAttachmentResult.CleanStringList(MailPdfAttachmentPaths);
+            MailPdfAttachmentNames = WorkflowAttachmentResult.CleanStringList(MailPdfAttachmentNames);
             if (Criteria == null) Criteria = new ValidationCriteria();
             Criteria.EnsureDefaults();
             if (SaveInvoice == null) SaveInvoice = new StorageTemplate();
@@ -335,6 +341,8 @@ namespace EInvoiceViewer.OutlookClassic {
             copy.InvalidSaveMail = InvalidSaveMail.Clone();
             copy.NoInvoiceSaveMail = NoInvoiceSaveMail.Clone();
             copy.WriteResultWithDetails = WriteResultWithDetails;
+            copy.MailPdfAttachmentPaths = new List<string>(MailPdfAttachmentPaths);
+            copy.MailPdfAttachmentNames = new List<string>(MailPdfAttachmentNames);
             return copy;
         }
 
@@ -457,7 +465,9 @@ namespace EInvoiceViewer.OutlookClassic {
                 throw new InvalidDataException("Ungültige Protokollversion für WorkflowCheckRequest.");
             }
             if (normalized.AttachmentPaths.Count > MaxAttachmentEntries ||
-                normalized.AttachmentNames.Count > MaxAttachmentEntries) {
+                normalized.AttachmentNames.Count > MaxAttachmentEntries ||
+                normalized.MailPdfAttachmentPaths.Count > 32 ||
+                normalized.MailPdfAttachmentNames.Count > 32) {
                 throw new InvalidDataException("Die Anzahl der Anhänge überschreitet das Protokolllimit.");
             }
             ValidateAttachmentEntries(normalized);
@@ -482,7 +492,9 @@ namespace EInvoiceViewer.OutlookClassic {
             }
             loaded.EnsureDefaults();
             if (loaded.AttachmentPaths.Count > MaxAttachmentEntries ||
-                loaded.AttachmentNames.Count > MaxAttachmentEntries) {
+                loaded.AttachmentNames.Count > MaxAttachmentEntries ||
+                loaded.MailPdfAttachmentPaths.Count > 32 ||
+                loaded.MailPdfAttachmentNames.Count > 32) {
                 throw new InvalidDataException("Die Anzahl der Anhänge überschreitet das Protokolllimit.");
             }
             ValidateAttachmentEntries(loaded);
@@ -490,16 +502,21 @@ namespace EInvoiceViewer.OutlookClassic {
         }
 
         private static void ValidateAttachmentEntries(WorkflowCheckRequest req) {
-            for (int i = 0; i < req.AttachmentPaths.Count; i++) {
-                string p = req.AttachmentPaths[i];
+            ValidatePathAndNameLists(req.AttachmentPaths, req.AttachmentNames);
+            ValidatePathAndNameLists(req.MailPdfAttachmentPaths, req.MailPdfAttachmentNames);
+        }
+
+        private static void ValidatePathAndNameLists(List<string> paths, List<string> names) {
+            for (int i = 0; i < paths.Count; i++) {
+                string p = paths[i];
                 if (String.IsNullOrWhiteSpace(p) ||
                     p.IndexOfAny(new char[] { '\r', '\n', '\0' }) >= 0 ||
                     p.StartsWith(@"\\", StringComparison.Ordinal)) {
                     throw new InvalidDataException("Ungültiger Anhangspfad im Workflow-Auftrag.");
                 }
             }
-            for (int i = 0; i < req.AttachmentNames.Count; i++) {
-                string n = req.AttachmentNames[i];
+            for (int i = 0; i < names.Count; i++) {
+                string n = names[i];
                 if (n != null && n.IndexOfAny(new char[] { '\r', '\n', '\0' }) >= 0) {
                     throw new InvalidDataException("Ungültiger Anhangsname im Workflow-Auftrag.");
                 }
@@ -1637,6 +1654,21 @@ namespace EInvoiceViewer.OutlookClassic {
                 (profile.InvalidActions != null && profile.InvalidActions.SaveMail != null && profile.InvalidActions.SaveMail.Enabled && profile.InvalidActions.SaveMail.SaveAsPdf) ||
                 (profile.NoInvoiceActions != null && profile.NoInvoiceActions.SaveMail != null && profile.NoInvoiceActions.SaveMail.Enabled && profile.NoInvoiceActions.SaveMail.SaveAsPdf);
 
+            bool needEmbedAttachments = needMailPdf && (
+                (profile.ValidActions != null && profile.ValidActions.SaveMail != null && profile.ValidActions.SaveMail.Enabled && profile.ValidActions.SaveMail.SaveAsPdf && profile.ValidActions.SaveMail.EmbedAttachmentsInPdf) ||
+                (profile.InvalidActions != null && profile.InvalidActions.SaveMail != null && profile.InvalidActions.SaveMail.Enabled && profile.InvalidActions.SaveMail.SaveAsPdf && profile.InvalidActions.SaveMail.EmbedAttachmentsInPdf) ||
+                (profile.NoInvoiceActions != null && profile.NoInvoiceActions.SaveMail != null && profile.NoInvoiceActions.SaveMail.Enabled && profile.NoInvoiceActions.SaveMail.SaveAsPdf && profile.NoInvoiceActions.SaveMail.EmbedAttachmentsInPdf));
+
+            var mailPdfPaths = new List<string>();
+            var mailPdfNames = new List<string>();
+            if (needEmbedAttachments) {
+                for (int i = 0; i < attachmentPaths.Count && mailPdfPaths.Count < 32; i++) {
+                    mailPdfPaths.Add(attachmentPaths[i]);
+                    mailPdfNames.Add(i < attachmentNames.Count ? attachmentNames[i] : Path.GetFileName(attachmentPaths[i]));
+                }
+                CollectExtraAttachmentsForPdf(mailItem, tempFolder, attachmentNames, mailPdfPaths, mailPdfNames);
+            }
+
             bool writeDetails =
                 (profile.ValidActions != null && profile.ValidActions.WriteResultWithDetails) ||
                 (profile.InvalidActions != null && profile.InvalidActions.WriteResultWithDetails) ||
@@ -1646,6 +1678,8 @@ namespace EInvoiceViewer.OutlookClassic {
                 ProtocolVersion = WorkflowCheckRequest.CurrentProtocolVersion,
                 AttachmentPaths = attachmentPaths,
                 AttachmentNames = attachmentNames,
+                MailPdfAttachmentPaths = mailPdfPaths,
+                MailPdfAttachmentNames = mailPdfNames,
                 Criteria = settings.Criteria != null ? settings.Criteria.Clone() : new ValidationCriteria(),
                 SaveInvoice = primarySaveInvoice,
                 SaveMail = primarySaveMail,
@@ -1699,6 +1733,10 @@ namespace EInvoiceViewer.OutlookClassic {
                         int attachType = SafeInt(((dynamic)attachment).Type);
                         bool embeddedMsg = attachType == 5;
                         bool isEml = name.EndsWith(".eml", StringComparison.OrdinalIgnoreCase);
+
+                        if (!embeddedMsg && OutlookMailActions.IsInlineOrHiddenImage(attachment, name)) {
+                            continue;
+                        }
 
                         if (!embeddedMsg && !isEml && !MailPolicy.IsInvoiceName(name)) {
                             continue;
@@ -1763,6 +1801,10 @@ namespace EInvoiceViewer.OutlookClassic {
             }
         }
 
+        internal WorkflowCheckResult RunIsolatedWorker(WorkflowCheckRequest request) {
+            return ExecuteWorkerSafely(request);
+        }
+
         private WorkflowCheckResult ExecuteWorkerSafely(WorkflowCheckRequest request) {
             try {
                 WorkflowCheckResult result = _worker(request);
@@ -1774,6 +1816,66 @@ namespace EInvoiceViewer.OutlookClassic {
             } catch (Exception ex) {
                 Diagnostics.Write("InboxWatcher worker invocation failed", ex);
                 return WorkflowCheckResult.CreateError("Fehler bei der isolierten Rechnungsprüfung: " + ex.Message);
+            }
+        }
+
+        private static void CollectExtraAttachmentsForPdf(
+            object mailItem,
+            string tempFolder,
+            List<string> alreadyCollectedNames,
+            List<string> paths,
+            List<string> names) {
+            if (mailItem == null || paths.Count >= 32) return;
+            long totalBytes = 0;
+            for (int i = 0; i < paths.Count; i++) {
+                try { if (File.Exists(paths[i])) totalBytes += new FileInfo(paths[i]).Length; } catch { }
+            }
+            object attachments = null;
+            try {
+                attachments = ((dynamic)mailItem).Attachments;
+                if (attachments == null) return;
+                int count = SafeInt(((dynamic)attachments).Count);
+                for (int i = 1; i <= count && paths.Count < 32; i++) {
+                    object attachment = null;
+                    try {
+                        attachment = ((dynamic)attachments).Item(i);
+                        if (attachment == null) continue;
+                        int attachType = SafeInt(((dynamic)attachment).Type);
+                        if (attachType == 5) continue;
+                        string name = SanitizeAttachmentName(SafeString(((dynamic)attachment).FileName), i);
+                        if (OutlookMailActions.IsInlineOrHiddenImage(attachment, name)) continue;
+                        // Already captured by CollectMailAttachments (preserves same-named non-invoice attachments).
+                        if (MailPolicy.IsInvoiceName(name) || name.EndsWith(".eml", StringComparison.OrdinalIgnoreCase)) continue;
+                        int maxSingle = 20 * 1024 * 1024;
+                        long maxTotal = 64L * 1024 * 1024;
+                        int reported = SafeInt(((dynamic)attachment).Size);
+                        if (reported < 0 || reported > maxSingle || totalBytes + reported > maxTotal) continue;
+                        JobProtocol.CheckFolder(tempFolder);
+                        string savedPath = Path.Combine(tempFolder, Guid.NewGuid().ToString("N") + ".bin");
+                        ((dynamic)attachment).SaveAsFile(savedPath);
+                        if (!File.Exists(savedPath)) continue;
+                        if ((File.GetAttributes(savedPath) & FileAttributes.ReparsePoint) != 0) {
+                            try { File.Delete(savedPath); } catch { }
+                            continue;
+                        }
+                        long len = new FileInfo(savedPath).Length;
+                        if (len < 0 || len > maxSingle || totalBytes + len > maxTotal) {
+                            try { File.Delete(savedPath); } catch { }
+                            continue;
+                        }
+                        totalBytes += len;
+                        paths.Add(savedPath);
+                        names.Add(name);
+                    } catch (Exception ex) {
+                        Diagnostics.Write("PDF extra attachment skipped", ex);
+                    } finally {
+                        Release(attachment);
+                    }
+                }
+            } catch (Exception ex) {
+                Diagnostics.Write("CollectExtraAttachmentsForPdf failed", ex);
+            } finally {
+                Release(attachments);
             }
         }
 

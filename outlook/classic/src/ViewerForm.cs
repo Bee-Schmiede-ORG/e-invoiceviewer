@@ -11,6 +11,21 @@ using Microsoft.Web.WebView2.WinForms;
 
 namespace EInvoiceViewer.OutlookClassic {
     public sealed class ViewerForm : Form {
+        private readonly TabControl viewTabs=new TabControl {Dock=DockStyle.Fill};
+        private readonly TabPage tabInvoice=new TabPage("Rechnung");
+        private readonly TabPage tabCompare=new TabPage("PDF-Vergleich");
+        private readonly TabPage tabReport=new TabPage("Prüfbericht & Befunde");
+        private readonly Panel compareEmptyPanel=new Panel {Dock=DockStyle.Fill,Visible=false};
+        private readonly Panel reportTabHost=new Panel {Dock=DockStyle.Fill,AutoScroll=true};
+        private readonly Panel headerStatusBar=new Panel {Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink};
+        private readonly Panel headerBadge=new Panel {Width=18,Height=18,Margin=new Padding(0,2,8,0),TabStop=false,BackColor=Color.Transparent};
+        private readonly Label headerCounts=new Label {AutoSize=true,Margin=new Padding(4,2,12,0)};
+        private readonly Button headerPdfExport=new Button {Text="PDF-Export",AutoSize=true,Enabled=false};
+        private readonly Label structuredLabel=new Label {Text="Strukturierte Rechnungsdaten",Dock=DockStyle.Top,Height=26,Visible=false};
+        private readonly List<Image> buttonIcons=new List<Image>();
+        private readonly Font boldFont;
+        private string headerBadgeIconId="StatusNeutral";
+        private bool updatingTabs;
         private readonly WebView2 web = new WebView2();
         private readonly SplitContainer comparePane=new SplitContainer {Dock=DockStyle.Fill};
         private readonly Panel pdfScroll=new Panel {Dock=DockStyle.Fill,AutoScroll=true,BackColor=Color.WhiteSmoke};
@@ -78,6 +93,7 @@ namespace EInvoiceViewer.OutlookClassic {
             WindowBranding.Apply(this);
             Width=1060; Height=850;
             Font=new Font("Segoe UI",9);
+            boldFont=new Font(Font,FontStyle.Bold);
             AllowDrop=true;
             KeyPreview=true;
             FlowLayoutPanel toolbar=new FlowLayoutPanel {Dock=DockStyle.Top,AutoSize=true,Padding=new Padding(8,6,8,6),WrapContents=true,BackColor=WindowBranding.Surface};
@@ -113,14 +129,40 @@ namespace EInvoiceViewer.OutlookClassic {
                 var selected=invoices.SelectedItem as Invoice;
                 if(selected?.LastReport!=null) ValidationReportDialog.Show(this,selected.LastReport,selected);
             };
+            headerPdfExport.Click+=delegate {ExportSelectedPdfQuick();};
+            AttachButtonIcon(attachmentList,"Attachments");
+            AttachButtonIcon(validate,"ValidateInvoice");
+            AttachButtonIcon(showReport,"Report");
+            AttachButtonIcon(saveOriginal,"ExportInvoice");
+            AttachButtonIcon(print,"Print");
+            AttachButtonIcon(compare,"Compare");
+            AttachButtonIcon(openFile,"OpenFile");
+            AttachButtonIcon(headerPdfExport,"PdfExport");
             toolbar.Controls.AddRange(new Control[]{attachmentList,previousInvoice,invoices,nextInvoice,validate,showReport,saveOriginal,print,compare,openFile,files,open,more});
             foreach(Control item in toolbar.Controls) {
                 var button=item as Button;
                 if(button!=null) WindowBranding.StyleButton(button,ReferenceEquals(button,validate));
             }
+            WindowBranding.StyleButton(headerPdfExport,false);
+            validationState.Font=boldFont;
+            validationState.Margin=new Padding(0,2,10,0);
+            headerBadge.Paint+=(s,e)=>{
+                using(Bitmap bmp=RibbonIcons.Render(headerBadgeIconId,headerBadge.Width)) {
+                    if(bmp!=null) e.Graphics.DrawImage(bmp,0,0,headerBadge.Width,headerBadge.Height);
+                }
+            };
+            var headerLeft=new FlowLayoutPanel {Dock=DockStyle.Fill,AutoSize=true,WrapContents=true,Padding=new Padding(10,6,10,6),BackColor=Color.Transparent};
+            headerLeft.Controls.AddRange(new Control[]{headerBadge,validationProgress,validationState,headerCounts});
+            var headerRight=new FlowLayoutPanel {Dock=DockStyle.Right,AutoSize=true,WrapContents=false,Padding=new Padding(6,4,10,4),BackColor=Color.Transparent};
+            headerRight.Controls.Add(headerPdfExport);
+            var headerLine=new Panel {Dock=DockStyle.Bottom,Height=1,BackColor=WindowBranding.Line};
+            headerStatusBar.BackColor=WindowBranding.AccentSoft;
+            headerStatusBar.Controls.Add(headerLeft);
+            headerStatusBar.Controls.Add(headerRight);
+            headerStatusBar.Controls.Add(headerLine);
             var statusBorder=new Panel {Dock=DockStyle.Top,Height=1,BackColor=WindowBranding.Line};
             var statusFlow=new FlowLayoutPanel {Dock=DockStyle.Fill,AutoSize=true,WrapContents=true,Padding=new Padding(10,5,10,5),BackColor=WindowBranding.Surface};
-            statusFlow.Controls.AddRange(new Control[]{validationProgress,validationState,status});
+            statusFlow.Controls.Add(status);
             var statusBar=new Panel {Dock=DockStyle.Bottom,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,BackColor=WindowBranding.Surface};
             statusBar.Controls.Add(statusFlow);
             statusBar.Controls.Add(statusBorder);
@@ -166,14 +208,45 @@ namespace EInvoiceViewer.OutlookClassic {
             comparePane.Panel1.Controls.Add(pdfScroll);
             comparePane.Panel1.Controls.Add(pdfToolbar);
             comparePane.Panel1.Controls.Add(new Label {Text="Original-PDF (Bildvorschau, kein automatischer Abgleich)",
-                AutoSize=false,Dock=DockStyle.Top,Height=36});
-            comparePane.Panel2.Controls.Add(web);
-            var structuredLabel=new Label {Text="Strukturierte Rechnungsdaten",Dock=DockStyle.Top,Height=30,Visible=false};
+                AutoSize=false,Dock=DockStyle.Top,Height=30});
             comparePane.Panel2.Controls.Add(structuredLabel);
-            comparePane.Panel1.VisibleChanged+=delegate {structuredLabel.Visible=!comparePane.Panel1Collapsed;};
-            comparePane.Panel1Collapsed=true;
-            Controls.Add(comparePane); Controls.Add(toolbar); Controls.Add(statusBar);
+            comparePane.Panel1Collapsed=false;
+            comparePane.Panel2Collapsed=false;
+
+            compareEmptyPanel.BackColor=WindowBranding.Surface;
+            compareEmptyPanel.Controls.Add(new Label {
+                Text="Diese Datei enthält kein eingebettetes Original-PDF für die Gegenüberstellung.",
+                AutoSize=true,
+                Location=new Point(18,18),
+                ForeColor=WindowBranding.Ink
+            });
+
+            tabInvoice.BackColor=WindowBranding.Surface;
+            tabCompare.BackColor=WindowBranding.Surface;
+            tabReport.BackColor=WindowBranding.Surface;
+            tabInvoice.Controls.Add(web);
+            tabCompare.Controls.Add(comparePane);
+            tabCompare.Controls.Add(compareEmptyPanel);
+            tabReport.Controls.Add(reportTabHost);
+            viewTabs.TabPages.Add(tabInvoice);
+            viewTabs.TabPages.Add(tabCompare);
+            viewTabs.TabPages.Add(tabReport);
+            viewTabs.SelectedIndexChanged+=async delegate {
+                if(updatingTabs) return;
+                SyncWebHostForActiveTab();
+                if(ReferenceEquals(viewTabs.SelectedTab,tabCompare)) {
+                    var sel=invoices.SelectedItem as Invoice;
+                    if(sel?.OriginalPdf!=null && pdfImage.Image==null && !pdfBusy) {
+                        pdfComparisonRequested=true;
+                        await ShowPdfPage(0);
+                    }
+                } else if(ReferenceEquals(viewTabs.SelectedTab,tabReport)) {
+                    RebuildEmbeddedReportTab();
+                }
+            };
+            Controls.Add(viewTabs); Controls.Add(headerStatusBar); Controls.Add(toolbar); Controls.Add(statusBar);
             invoices.DataSource=data;
+            SelectPreferredInvoice(data);
             UpdateOriginalButton();
             invoices.SelectedIndexChanged+=async delegate {
                 if(reloadingData) return;
@@ -187,9 +260,17 @@ namespace EInvoiceViewer.OutlookClassic {
             UpdateInvoiceNavigation();
             ResetComparison();
             compare.Click+=async delegate {
-                pdfComparisonRequested=comparePane.Panel1Collapsed;
-                if(!pdfComparisonRequested) {ResetComparison();return;}
-                await ShowPdfPage(0);
+                var sel=invoices.SelectedItem as Invoice;
+                if(sel?.OriginalPdf==null) return;
+                if(ReferenceEquals(viewTabs.SelectedTab,tabCompare)) {
+                    viewTabs.SelectedTab=tabInvoice;
+                } else {
+                    viewTabs.SelectedTab=tabCompare;
+                    if(pdfImage.Image==null && !pdfBusy) {
+                        pdfComparisonRequested=true;
+                        await ShowPdfPage(0);
+                    }
+                }
             };
             pdfPrevious.Click+=async delegate {await ShowPdfPage(pdfPage-1);};
             pdfNext.Click+=async delegate {await ShowPdfPage(pdfPage+1);};
@@ -245,6 +326,9 @@ namespace EInvoiceViewer.OutlookClassic {
             FormClosed+=delegate {
                 SetPdfImage(null);
                 validInvoice=false;
+                foreach(Image img in buttonIcons) img.Dispose();
+                buttonIcons.Clear();
+                boldFont.Dispose();
                 moreMenu.Dispose();
                 web.Dispose();
                 // Delete only files created in this exact session; do not recurse.
@@ -362,8 +446,28 @@ namespace EInvoiceViewer.OutlookClassic {
                 validInvoice=false;
                 invoiceStatus=invoice.AttachmentNotice ?? (invoice.AttachmentKind??"Kein lesbarer Rechnungsanhang.");
                 status.Text=invoiceStatus;
+                if(invoice.OriginalPdf!=null) {
+                    updatingTabs=true;
+                    try {viewTabs.SelectedTab=tabCompare;}
+                    finally {updatingTabs=false;}
+                    SyncWebHostForActiveTab();
+                    if(!pdfBusy) {
+                        pdfComparisonRequested=true;
+                        BeginInvoke(new Action(async ()=>{
+                            if(!IsDisposed && ReferenceEquals(invoices.SelectedItem,invoice) && !pdfBusy)
+                                await ShowPdfPage(0);
+                        }));
+                    }
+                    return;
+                }
                 NavigateHtml("<!doctype html><html lang='de'><head><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'\"></head><body><p>Keine strukturierten Rechnungsdaten verfügbar.</p></body></html>");
                 return;
+            }
+            if(ReferenceEquals(viewTabs.SelectedTab,tabCompare) && comparePane.Panel2Collapsed) {
+                updatingTabs=true;
+                try {viewTabs.SelectedTab=tabInvoice;}
+                finally {updatingTabs=false;}
+                SyncWebHostForActiveTab();
             }
             status.Text="Lokale Darstellung. Herkunft, Signatur und fachliche Gültigkeit wurden nicht geprüft.";
             if(invoice.OriginalPdf!=null) status.Text="Strukturierte CII-Daten. Das Original-PDF ist unten separat verfügbar; Abweichungen werden nicht automatisch abgeglichen.";
@@ -384,6 +488,20 @@ namespace EInvoiceViewer.OutlookClassic {
                 NavigateHtml("<html><body>Rechnung kann nicht angezeigt werden.</body></html>");
                 status.Text=invoiceStatus; files.DataSource=null; open.Enabled=false;
             }
+        }
+        internal static int FindPreferredInvoiceIndex(IList<Invoice> data) {
+            if(data==null || data.Count==0) return -1;
+            for(int i=0;i<data.Count;i++) {
+                if(data[i]!=null && data[i].Document!=null) return i;
+            }
+            for(int i=0;i<data.Count;i++) {
+                if(data[i]!=null && data[i].OriginalPdf!=null) return i;
+            }
+            return 0;
+        }
+        private void SelectPreferredInvoice(IList<Invoice> data) {
+            int preferred=FindPreferredInvoiceIndex(data);
+            if(preferred>=0 && preferred<invoices.Items.Count) invoices.SelectedIndex=preferred;
         }
         private void NavigateHtml(string html) {
             // Some WebView2 versions expose in-memory HTML as a data URL.
@@ -433,7 +551,10 @@ namespace EInvoiceViewer.OutlookClassic {
                 pdfComparisonRequested=false;
                 currentData=loaded;
                 reloadingData=true;
-                try {invoices.DataSource=currentData;}
+                try {
+                    invoices.DataSource=currentData;
+                    SelectPreferredInvoice(currentData);
+                }
                 finally {reloadingData=false;}
                 UpdateOriginalButton();
                 ResetComparison();
@@ -461,7 +582,10 @@ namespace EInvoiceViewer.OutlookClassic {
                 pdfComparisonRequested=false;
                 currentData=loaded;
                 reloadingData=true;
-                try {invoices.DataSource=currentData;}
+                try {
+                    invoices.DataSource=currentData;
+                    SelectPreferredInvoice(currentData);
+                }
                 finally {reloadingData=false;}
                 UpdateOriginalButton();
                 ResetComparison();
@@ -523,24 +647,81 @@ namespace EInvoiceViewer.OutlookClassic {
         private void ResetComparison() {
             comparisonGeneration++;
             zoomIndex=-1;
-            comparePane.Panel1Collapsed=true;
             SetPdfImage(null);
             pdfPage=0;pdfPages=0;pdfPageInfo.Text="";
             pdfPrevious.Enabled=false;pdfNext.Enabled=false;
-            bool hasHybrid=(invoices.SelectedItem as Invoice)?.OriginalPdf!=null;
+            Invoice sel=invoices.SelectedItem as Invoice;
+            bool hasHybrid=sel?.OriginalPdf!=null;
             compare.Visible=hasHybrid;
             compare.Enabled=!pdfBusy && hasHybrid;
-            compare.Text="Original-PDF gegenüberstellen";
+            compare.Text=hasHybrid && sel?.Document==null ? "PDF-Vorschau" : "Original-PDF gegenüberstellen";
+            comparePane.Visible=hasHybrid;
+            compareEmptyPanel.Visible=!hasHybrid;
+            comparePane.Panel1Collapsed=!hasHybrid;
+            comparePane.Panel2Collapsed=hasHybrid && sel?.Document==null;
+            structuredLabel.Visible=hasHybrid && sel?.Document!=null;
+            SyncWebHostForActiveTab();
+        }
+        private void AttachButtonIcon(Button button,string iconId) {
+            if(button==null) return;
+            Bitmap bmp=RibbonIcons.Render(iconId,16);
+            if(bmp==null) return;
+            buttonIcons.Add(bmp);
+            button.Image=bmp;
+            button.ImageAlign=ContentAlignment.MiddleLeft;
+            button.TextImageRelation=TextImageRelation.ImageBeforeText;
+        }
+        private void SyncWebHostForActiveTab() {
+            if(IsDisposed) return;
+            Invoice sel=invoices.SelectedItem as Invoice;
+            bool useCompareHost=ReferenceEquals(viewTabs.SelectedTab,tabCompare) && sel?.OriginalPdf!=null && sel?.Document!=null;
+            Control desiredParent=useCompareHost ? (Control)comparePane.Panel2 : (Control)tabInvoice;
+            if(!ReferenceEquals(web.Parent,desiredParent)) {
+                Control oldParent=web.Parent;
+                if(oldParent!=null) oldParent.Controls.Remove(web);
+                desiredParent.Controls.Add(web);
+                web.BringToFront();
+            }
+            if(useCompareHost && comparePane.Width>=160) {
+                comparePane.Panel1Collapsed=false;
+                comparePane.Panel2Collapsed=false;
+                structuredLabel.Visible=true;
+                if(comparePane.SplitterDistance<120 || comparePane.SplitterDistance>comparePane.Width-120)
+                    comparePane.SplitterDistance=comparePane.Width/2;
+            }
+            if(sel?.OriginalPdf!=null) {
+                compare.Text=ReferenceEquals(viewTabs.SelectedTab,tabCompare) ? "Einzelansicht" : (sel.Document==null ? "PDF-Vorschau" : "Original-PDF gegenüberstellen");
+            }
+        }
+        private void ExportSelectedPdfQuick() {
+            var selected=invoices.SelectedItem as Invoice;
+            if(selected==null) return;
+            if(selected.LastReport!=null) {
+                string[] identity=selected.Document!=null ? GermanInvoice.ReadReportMetadata(selected.Document.DocumentElement) : new string[3];
+                bool isHybrid=selected.OriginalPdf!=null;
+                var metadata=BuildInlineReportMetadata(selected,selected.LastReport,identity,isHybrid);
+                var overview=ValidationOverview.Create(selected.LastReport,isHybrid);
+                string html=HtmlPdfExporter.BuildValidationReportHtml(selected.LastReport,metadata,overview,isHybrid);
+                string baseName=BuildEffectiveBaseName(selected,identity);
+                string folder=null;
+                try {folder=ReadEffectiveStorageFolder();} catch {}
+                ValidationReportPrint.SaveHtmlPdfOrFallback(this,html,selected.LastReport.Text,baseName+ValidationReportExport.ReportPdfSuffix,folder);
+            } else if(selected.Document!=null) {
+                ExportVisualizationPdf();
+            }
         }
         private async System.Threading.Tasks.Task ShowPdfPage(int index) {
             var invoice=invoices.SelectedItem as Invoice;
             if(pdfBusy || index<0 || invoice?.OriginalPdf==null || (pdfPages>0 && index>=pdfPages)) return;
             int request=comparisonGeneration;
             pdfBusy=true;compare.Enabled=false;pdfPrevious.Enabled=false;pdfNext.Enabled=false;
-            bool first=comparePane.Panel1Collapsed;
+            comparePane.Visible=true;
+            compareEmptyPanel.Visible=false;
             comparePane.Panel1Collapsed=false;
-            if(first && comparePane.Width>=160) comparePane.SplitterDistance=comparePane.Width/2;
-            compare.Text="PDF-Vorschau ausblenden";
+            comparePane.Panel2Collapsed=invoice.Document==null;
+            structuredLabel.Visible=invoice.Document!=null;
+            if(invoice.Document!=null && comparePane.Width>=160) comparePane.SplitterDistance=comparePane.Width/2;
+            compare.Text=invoice.Document==null ? "PDF-Vorschau" : "Einzelansicht";
             pdfPageInfo.Text="PDF-Seite wird geladen …";
             Bitmap result=null;
             try {
@@ -638,8 +819,9 @@ namespace EInvoiceViewer.OutlookClassic {
                 if(IsDisposed) return;
                 ApplyValidationResult(invoice,report);
                 if(ReferenceEquals(invoices.SelectedItem,invoice)) {
-                    validationState.Text="Validierung: "+report.Summary;
-                    ValidationReportDialog.Show(this,report,invoice);
+                    UpdateHeaderStatus(invoice);
+                    RebuildEmbeddedReportTab();
+                    viewTabs.SelectedTab=tabReport;
                 }
             } catch(Exception error) {
                 Diagnostics.Write("validation request failed",error);
@@ -903,10 +1085,221 @@ namespace EInvoiceViewer.OutlookClassic {
             saveOriginal.Enabled=selected?.OriginalBytes!=null;
             validate.Enabled=!validationRunning && selected?.Document!=null;
             showReport.Enabled=!validationRunning && selected?.LastReport!=null;
+            headerPdfExport.Enabled=!validationRunning && selected!=null && (selected.LastReport!=null || selected.Document!=null);
             copyPaymentItem.Enabled=selected?.Document!=null && GermanInvoice.IsSupported(selected.Document.DocumentElement);
             exportVizItem.Enabled=selected?.Document!=null;
             exportEmbeddedXmlItem.Enabled=!extractingEmbeddedXml && selected?.OriginalPdf!=null && selected.Document!=null;
-            validationState.Text="Validierung: "+(selected?.ValidationSummary??(selected?.Document==null?"nicht formal prüfbar":"nicht geprüft"));
+            UpdateHeaderStatus(selected);
+            RebuildEmbeddedReportTab();
+        }
+        private void UpdateHeaderStatus(Invoice selected) {
+            if(validationRunning) {
+                headerBadgeIconId="StatusNeutral";
+                headerStatusBar.BackColor=SystemInformation.HighContrast ? SystemColors.Window : WindowBranding.AccentSoft;
+                validationState.Text="Prüfung läuft lokal …";
+                headerCounts.Text="";
+                headerBadge.Invalidate();
+                return;
+            }
+            if(selected==null || selected.Document==null) {
+                headerBadgeIconId="StatusNeutral";
+                headerStatusBar.BackColor=SystemInformation.HighContrast ? SystemColors.Window : WindowBranding.Surface;
+                validationState.Text="Validierung: nicht formal prüfbar";
+                headerCounts.Text=selected?.OriginalPdf!=null ? "Reines PDF ohne eingebettetes E-Rechnungs-XML" : "";
+                headerBadge.Invalidate();
+                return;
+            }
+            CheckReport rep=selected.LastReport;
+            if(rep==null) {
+                headerBadgeIconId="StatusNeutral";
+                headerStatusBar.BackColor=SystemInformation.HighContrast ? SystemColors.Window : WindowBranding.AccentSoft;
+                validationState.Text="Validierung: "+(selected.ValidationSummary??"nicht geprüft");
+                headerCounts.Text="";
+                headerBadge.Invalidate();
+                return;
+            }
+            headerCounts.Text=rep.ErrorCount+" Fehler · "+rep.WarningCount+" Warnungen · "+rep.HintCount+" Hinweise";
+            if(rep.Status==CheckStatus.Valid && rep.WarningCount==0) {
+                headerBadgeIconId="StatusValid";
+                headerStatusBar.BackColor=SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(225,243,231);
+                validationState.Text="Gültig";
+            } else if(rep.Status==CheckStatus.Valid) {
+                headerBadgeIconId="StatusWarning";
+                headerStatusBar.BackColor=SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(255,244,211);
+                validationState.Text="Gültig mit Warnungen";
+            } else if(rep.Status==CheckStatus.Invalid) {
+                headerBadgeIconId="StatusInvalid";
+                headerStatusBar.BackColor=SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(252,232,230);
+                validationState.Text="Ungültig";
+            } else {
+                headerBadgeIconId="StatusWarning";
+                headerStatusBar.BackColor=SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(245,239,222);
+                validationState.Text=rep.Summary;
+            }
+            headerBadge.Invalidate();
+        }
+        private static List<KeyValuePair<string,string>> BuildInlineReportMetadata(Invoice invoice,CheckReport report,string[] identity,bool isHybrid) {
+            var meta=new List<KeyValuePair<string,string>>();
+            bool cii=invoice.Document!=null && GermanInvoice.IsCii(invoice.Document.DocumentElement);
+            meta.Add(new KeyValuePair<string,string>("Datei",InvoiceEngine.SafeName(invoice.Name)));
+            meta.Add(new KeyValuePair<string,string>("Dokumenttyp",isHybrid ? "ZUGFeRD / Factur-X (Hybrid-PDF)" : (cii ? "XML-Rechnung (CII)" : "XML-Rechnung (UBL)")));
+            if(identity!=null && !String.IsNullOrEmpty(identity[0])) meta.Add(new KeyValuePair<string,string>("Rechnungssteller",identity[0]));
+            if(identity!=null && !String.IsNullOrEmpty(identity[1])) meta.Add(new KeyValuePair<string,string>("Rechnungsnummer",identity[1]));
+            if(identity!=null && !String.IsNullOrEmpty(identity[2])) meta.Add(new KeyValuePair<string,string>("Rechnungsdatum",identity[2]));
+            if(report!=null && !String.IsNullOrEmpty(report.Profile)) meta.Add(new KeyValuePair<string,string>("Prüfwerkzeug / Profil",report.Profile));
+            meta.Add(new KeyValuePair<string,string>("Anwendung",ProductInfo.Title+" "+ProductInfo.Version+" · "+ProductInfo.Publisher));
+            return meta;
+        }
+        private void RebuildEmbeddedReportTab() {
+            reportTabHost.SuspendLayout();
+            try {
+                while(reportTabHost.Controls.Count>0) {
+                    Control old=reportTabHost.Controls[0];
+                    reportTabHost.Controls.RemoveAt(0);
+                    old.Dispose();
+                }
+                Invoice selected=invoices.SelectedItem as Invoice;
+                if(selected==null || selected.LastReport==null) {
+                    var empty=new TableLayoutPanel {Dock=DockStyle.Top,AutoSize=true,ColumnCount=1,Padding=new Padding(20)};
+                    string msg=selected?.Document==null
+                        ? "Für diesen Anhang liegt keine formal prüfbare E-Rechnung vor."
+                        : "Diese Rechnung wurde in dieser Sitzung noch nicht lokal geprüft.";
+                    empty.Controls.Add(new Label {Text=msg,AutoSize=true,Margin=new Padding(0,0,0,10)});
+                    if(selected?.Document!=null) {
+                        var runBtn=new Button {Text="Rechnung jetzt lokal prüfen",AutoSize=true,Enabled=!validationRunning};
+                        WindowBranding.StyleButton(runBtn,true);
+                        runBtn.Click+=async delegate {await ValidateSelected();};
+                        empty.Controls.Add(runBtn);
+                    }
+                    reportTabHost.Controls.Add(empty);
+                    return;
+                }
+                CheckReport report=selected.LastReport;
+                bool isHybrid=selected.OriginalPdf!=null;
+                string[] identity=selected.Document!=null ? GermanInvoice.ReadReportMetadata(selected.Document.DocumentElement) : new string[3];
+                var metadata=BuildInlineReportMetadata(selected,report,identity,isHybrid);
+                var overview=ValidationOverview.Create(report,isHybrid);
+                bool isRestricted=isHybrid && HybridXmlResult.IsRestrictedReport(report);
+                bool isHybridXRechnung=isHybrid && ValidationOverview.IsHybridXRechnung(report);
+
+                var panel=new TableLayoutPanel {Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=1,Padding=new Padding(14)};
+                panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+
+                var banner=new Label {
+                    Text=report.SummaryWithCounts,
+                    AutoSize=true,
+                    Dock=DockStyle.Top,
+                    Font=boldFont,
+                    Padding=new Padding(12,8,12,8),
+                    Margin=new Padding(0,0,0,8),
+                    BackColor=SystemInformation.HighContrast ? SystemColors.Window :
+                        (report.Status==CheckStatus.Valid ? Color.FromArgb(225,243,231) :
+                         (report.Status==CheckStatus.Invalid ? Color.FromArgb(252,232,230) : Color.FromArgb(245,239,222))),
+                    ForeColor=WindowBranding.Ink
+                };
+                panel.Controls.Add(banner);
+
+                var actions=new FlowLayoutPanel {AutoSize=true,WrapContents=true,Dock=DockStyle.Top,Margin=new Padding(0,0,0,8)};
+                var btnDialog=new Button {Text="Im separaten Fenster öffnen",AutoSize=true};
+                var btnPdf=new Button {Text="Als PDF speichern …",AutoSize=true};
+                var btnPdfA=new Button {Text="Als PDF/A-2b speichern …",AutoSize=true};
+                btnDialog.Click+=delegate {ValidationReportDialog.Show(this,report,selected);};
+                btnPdf.Click+=delegate {
+                    string html=HtmlPdfExporter.BuildValidationReportHtml(report,metadata,overview,isHybrid);
+                    string baseName=BuildEffectiveBaseName(selected,identity);
+                    string folder=null;
+                    try {folder=ReadEffectiveStorageFolder();} catch {}
+                    ValidationReportPrint.SaveHtmlPdfOrFallback(this,html,report.Text,baseName+ValidationReportExport.ReportPdfSuffix,folder);
+                };
+                btnPdfA.Click+=delegate {
+                    string baseName=BuildEffectiveBaseName(selected,identity);
+                    string folder=null;
+                    try {folder=ReadEffectiveStorageFolder();} catch {}
+                    ValidationReportDialog.SavePdfA2b(this,report,metadata,overview,isHybrid,baseName+"_Pruefbericht_PDFA2b.pdf",folder);
+                };
+                WindowBranding.StyleButton(btnDialog,false);
+                WindowBranding.StyleButton(btnPdf,false);
+                WindowBranding.StyleButton(btnPdfA,true);
+                actions.Controls.Add(btnPdfA);
+                actions.Controls.Add(btnPdf);
+                actions.Controls.Add(btnDialog);
+                panel.Controls.Add(actions);
+
+                var ovGrid=new DataGridView {
+                    Dock=DockStyle.Top,Height=Math.Min(185,34+24*overview.Count),
+                    ReadOnly=true,RowHeadersVisible=false,AllowUserToAddRows=false,AllowUserToDeleteRows=false,
+                    AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,BackgroundColor=SystemColors.Window,
+                    Margin=new Padding(0,0,0,8)
+                };
+                WindowBranding.StyleGrid(ovGrid);
+                ovGrid.Columns.Add("Area","Prüfbereich");
+                ovGrid.Columns.Add("Status","Status");
+                ovGrid.Columns.Add("Err","Fehler");
+                ovGrid.Columns.Add("Warn","Warnungen");
+                ovGrid.Columns.Add("Hint","Hinweise");
+                foreach(var area in overview) ovGrid.Rows.Add(area.Name,area.StatusText,area.Errors,area.Warnings,area.Hints);
+                ovGrid.ClearSelection();
+                panel.Controls.Add(ovGrid);
+
+                if(report.Findings!=null && report.Findings.Count>0) {
+                    var filterBar=new FlowLayoutPanel {AutoSize=true,Dock=DockStyle.Top,Margin=new Padding(0,0,0,4)};
+                    var filter=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList,Width=150,AccessibleName="Inline-Schweregradfilter"};
+                    filter.Items.AddRange(new object[]{"Alle","Fehler","Warnungen","Hinweise"});
+                    filter.SelectedIndex=0;
+                    var countInfo=new Label {AutoSize=true,Margin=new Padding(8,5,0,0)};
+                    filterBar.Controls.Add(new Label {Text="Schweregrad:",AutoSize=true,Margin=new Padding(0,5,6,0)});
+                    filterBar.Controls.Add(filter);
+                    filterBar.Controls.Add(countInfo);
+                    panel.Controls.Add(filterBar);
+
+                    var fGrid=new DataGridView {
+                        Dock=DockStyle.Top,Height=220,
+                        ReadOnly=true,RowHeadersVisible=false,AllowUserToAddRows=false,AllowUserToDeleteRows=false,
+                        AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,BackgroundColor=SystemColors.Window,
+                        Margin=new Padding(0,0,0,8)
+                    };
+                    WindowBranding.StyleGrid(fGrid);
+                    fGrid.Columns.Add("Level","Schweregrad");
+                    fGrid.Columns.Add("Area","Prüfbereich");
+                    fGrid.Columns.Add("Rule","Regel-ID");
+                    fGrid.Columns.Add("Loc","Fundstelle");
+                    fGrid.Columns.Add("Msg","Erläuterung / Meldung");
+                    Action fillRows=delegate {
+                        fGrid.Rows.Clear();
+                        string selFilter=filter.SelectedItem as string ?? "Alle";
+                        int shown=0;
+                        foreach(var f in report.Findings) {
+                            string lvl=f.GermanLevel;
+                            if(selFilter=="Fehler" && lvl!="Fehler") continue;
+                            if(selFilter=="Warnungen" && lvl!="Warnung") continue;
+                            if(selFilter=="Hinweise" && lvl!="Hinweis" && lvl!="Nicht ausgewiesen") continue;
+                            string area=ValidationOverview.AreaForFinding(f,isHybrid,isRestricted,isHybridXRechnung);
+                            string msg=String.IsNullOrEmpty(f.Explanation) ? f.Message : f.Explanation+" — Original: "+f.Message;
+                            fGrid.Rows.Add(lvl,area,String.IsNullOrWhiteSpace(f.Rule)?"ohne Regelnummer":f.Rule,
+                                String.IsNullOrWhiteSpace(f.Location)?"nicht ausgewiesen":f.Location,msg);
+                            shown++;
+                        }
+                        countInfo.Text=shown+" von "+report.Findings.Count+" Befunden";
+                        fGrid.ClearSelection();
+                    };
+                    filter.SelectedIndexChanged+=delegate {fillRows();};
+                    fillRows();
+                    panel.Controls.Add(fGrid);
+                }
+
+                panel.Controls.Add(new TextBox {
+                    ReadOnly=true,Multiline=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Top,Height=100,
+                    Text=report.Details+(String.IsNullOrEmpty(report.NextStep)?"":"\r\n\r\nNächster Schritt: "+report.NextStep),
+                    Margin=new Padding(0,0,0,8)
+                });
+                panel.Controls.Add(new Label {
+                    Text=CheckReport.Notice,AutoSize=true,MaximumSize=new Size(Math.Max(300,reportTabHost.ClientSize.Width-40),0),
+                    ForeColor=WindowBranding.Ink
+                });
+                reportTabHost.Controls.Add(panel);
+            } finally {
+                reportTabHost.ResumeLayout(true);
+            }
         }
         internal static WorkflowSettings TryLoadWorkflowSettings() {
             try { return WorkflowConfigStore.Load(); }

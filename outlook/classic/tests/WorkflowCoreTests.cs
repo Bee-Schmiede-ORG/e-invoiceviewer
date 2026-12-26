@@ -388,11 +388,126 @@ internal static class WorkflowCoreTests {
         Console.WriteLine("ProcessingLogStore checks passed (500-entry ring buffer cap, reload, clear).");
     }
 
+    private static void TestOutgoingCheckConfig() {
+        string tempDir = Path.Combine(Path.GetTempPath(), "belegvisier-wf-out-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try {
+            string path = Path.Combine(tempDir, "settings.json");
+            // Backward compatibility: JSON without OutgoingCheckMode defaults to 0 (Off).
+            File.WriteAllText(path, "{\"SchemaVersion\":1,\"DatevAddress\":\"\",\"ExpertMode\":false}");
+            WorkflowSettings legacy = WorkflowConfigStore.Load(path);
+            Assert(legacy.OutgoingCheckMode == WorkflowSettings.OutgoingCheckOff, "missing OutgoingCheckMode defaults to Off");
+
+            legacy.OutgoingCheckMode = WorkflowSettings.OutgoingCheckOnErrorsAndWarnings;
+            WorkflowConfigStore.Save(legacy, path);
+            WorkflowSettings reloaded = WorkflowConfigStore.Load(path);
+            Assert(reloaded.OutgoingCheckMode == WorkflowSettings.OutgoingCheckOnErrorsAndWarnings, "OutgoingCheckMode persists across save/load");
+
+            reloaded.OutgoingCheckMode = 99;
+            reloaded.EnsureDefaults();
+            Assert(reloaded.OutgoingCheckMode == WorkflowSettings.OutgoingCheckOff, "out-of-range OutgoingCheckMode clamped to Off");
+        } finally {
+            Directory.Delete(tempDir, true);
+        }
+        Console.WriteLine("OutgoingCheckMode config checks passed (default Off, persistence, clamping).");
+    }
+
+    private static void TestPdfPostProcessor() {
+        string tempDir = Path.Combine(Path.GetTempPath(), "belegvisier-pdfpp-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try {
+            string reportPdfA = Path.Combine(tempDir, "report_pdfa2b.pdf");
+            var report = new CheckReport(
+                CheckStatus.Invalid,
+                "XRechnung 3.0 (Synthetischer Test)",
+                "Synthetischer Befund für PDF/A-2b-Prüflauf.",
+                "1 Fehler, 1 Warnung",
+                new ValidationFinding[] {
+                    new ValidationFinding("BR-CO-16", "error", "Gesamtbetrag stimmt nicht.", "/Invoice/LegalMonetaryTotal", "EN 16931"),
+                    new ValidationFinding("BR-DE-15", "warning", "Leitweg-ID prüfen.", "/Invoice/BuyerReference", "XRechnung")
+                },
+                false).WithCounts(1, 1, 0);
+            var metadata = new List<KeyValuePair<string, string>> {
+                new KeyValuePair<string, string>("Datei", "Synthetisch.xml"),
+                new KeyValuePair<string, string>("SHA-256 (Original)", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+            };
+            var overview = ValidationOverview.Create(report, false);
+            PdfPostProcessor.WriteValidationReportPdfA2b(reportPdfA, report, metadata, overview, false);
+            byte[] pdfABytes = File.ReadAllBytes(reportPdfA);
+            Assert(pdfABytes.Length > 1000 && System.Text.Encoding.ASCII.GetString(pdfABytes, 0, 5) == "%PDF-", "PDF/A-2b output is valid PDF");
+            string pdfAText = System.Text.Encoding.Latin1.GetString(pdfABytes);
+            Assert(pdfAText.Contains("pdfaid:part>2<") && pdfAText.Contains("pdfaid:conformance>B<"), "PDF/A-2b XMP markers present");
+            Assert(pdfAText.Contains("/GTS_PDFA1") && pdfAText.Contains("sRGB IEC61966-2.1"), "PDF/A-2b OutputIntent present");
+
+            // Embed 2 attachments byte-identically (duplicate filename check included).
+            byte[] attXml = System.Text.Encoding.UTF8.GetBytes("<Invoice><ID>RE-TEST-1</ID></Invoice>");
+            byte[] attTxt = System.Text.Encoding.UTF8.GetBytes("Begleitnotiz ohne echte Daten.");
+            string embeddedPdf = Path.Combine(tempDir, "mail_embedded.pdf");
+            PdfPostProcessor.EmbedAttachmentsToFile(reportPdfA, embeddedPdf, new List<PdfAttachmentInput> {
+                new PdfAttachmentInput { FileName = "rechnung.xml", Bytes = attXml },
+                new PdfAttachmentInput { FileName = "rechnung.xml", Bytes = attTxt }
+            });
+
+            using (UglyToad.PdfPig.PdfDocument parsed = UglyToad.PdfPig.PdfDocument.Open(embeddedPdf)) {
+                IReadOnlyList<UglyToad.PdfPig.Content.EmbeddedFile> embeddedFiles;
+                Assert(parsed.Advanced.TryGetEmbeddedFiles(out embeddedFiles), "expected embedded files dictionary");
+                Assert(embeddedFiles.Count == 2, "expected 2 embedded files, got " + embeddedFiles.Count);
+                byte[] found1 = null, found2 = null;
+                foreach (var ef in embeddedFiles) {
+                    byte[] data = ef.Bytes.ToArray();
+                    if (ef.Name == "rechnung.xml") found1 = data;
+                    else if (ef.Name == "rechnung (2).xml") found2 = data;
+                }
+                Assert(found1 != null && System.Linq.Enumerable.SequenceEqual(found1, attXml), "first attachment bytes match exactly");
+                Assert(found2 != null && System.Linq.Enumerable.SequenceEqual(found2, attTxt), "duplicate filename disambiguated & bytes match");
+            }
+
+            // No overwrite allowed.
+            bool overwriteBlocked = false;
+            try {
+                PdfPostProcessor.EmbedAttachmentsToFile(reportPdfA, embeddedPdf, new List<PdfAttachmentInput> {
+                    new PdfAttachmentInput { FileName = "a.txt", Bytes = attTxt }
+                });
+            } catch (IOException) { overwriteBlocked = true; }
+            Assert(overwriteBlocked, "existing target file must not be overwritten");
+
+            // Enforce > 32 file limit.
+            var tooMany = new List<PdfAttachmentInput>();
+            for (int i = 0; i < 33; i++) tooMany.Add(new PdfAttachmentInput { FileName = "f" + i + ".txt", Bytes = new byte[] { 1 } });
+            bool limitBlocked = false;
+            try {
+                PdfPostProcessor.EmbedAttachmentsToFile(reportPdfA, Path.Combine(tempDir, "too_many.pdf"), tooMany);
+            } catch (InvalidDataException) { limitBlocked = true; }
+            Assert(limitBlocked, "max 32 embedded files enforced");
+
+            // Enforce > 20 MiB single file limit.
+            bool sizeBlocked = false;
+            try {
+                PdfPostProcessor.EmbedAttachmentsToFile(reportPdfA, Path.Combine(tempDir, "too_big.pdf"), new List<PdfAttachmentInput> {
+                    new PdfAttachmentInput { FileName = "big.bin", Bytes = new byte[PdfPostProcessor.MaxSingleFileBytes + 1] }
+                });
+            } catch (InvalidDataException) { sizeBlocked = true; }
+            Assert(sizeBlocked, "max 20 MiB single attachment enforced");
+
+            // Reject UNC paths.
+            bool uncBlocked = false;
+            try {
+                PdfPostProcessor.EmbedAttachmentsToFile(@"\\server\share\a.pdf", Path.Combine(tempDir, "unc.pdf"), null);
+            } catch (IOException) { uncBlocked = true; }
+            Assert(uncBlocked, "UNC source path rejected");
+        } finally {
+            Directory.Delete(tempDir, true);
+        }
+        Console.WriteLine("PdfPostProcessor checks passed (PDF/A-2b XMP+OutputIntent, byte-identical embedding, duplicate names, limits, no overwrite, UNC).");
+    }
+
     internal static void Run() {
         TestConfigRoundtripAndSafety();
         TestCriteriaEvaluator();
         TestPlaceholders();
         TestProcessingLog();
+        TestOutgoingCheckConfig();
+        TestPdfPostProcessor();
         Console.WriteLine("All WorkflowCoreTests passed.");
     }
 }

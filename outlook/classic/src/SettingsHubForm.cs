@@ -44,6 +44,7 @@ namespace EInvoiceViewer.OutlookClassic {
 
         private readonly Func<IList<OutlookMailboxInfo>> _listMailboxes;
         private readonly Func<FolderPickResult> _pickFolder;
+        private readonly Func<MailActionResult> _createSampleMails;
 
         private readonly Button[] _navButtons;
         private readonly Panel[] _pages;
@@ -55,6 +56,7 @@ namespace EInvoiceViewer.OutlookClassic {
         private readonly Button _closeButton;
 
         // Overview controls
+        private Panel _welcomeBanner;
         private Label _monitoringCardValue;
         private Label _monitoringCardDetail;
         private Label _mailboxCardValue;
@@ -70,6 +72,7 @@ namespace EInvoiceViewer.OutlookClassic {
         // General controls
         private TextBox _datevAddressText;
         private CheckBox _expertModeCheck;
+        private ComboBox _outgoingCheckModeCombo;
         private CheckBox _warningsAsErrorsCheck;
         private CheckBox _basicAsErrorsCheck;
         private CheckBox _unsupportedAsErrorsCheck;
@@ -102,11 +105,22 @@ namespace EInvoiceViewer.OutlookClassic {
         internal SettingsHubForm(
             WorkflowSettings settings,
             Func<IList<OutlookMailboxInfo>> listMailboxes,
-            Func<FolderPickResult> pickFolder) {
+            Func<FolderPickResult> pickFolder)
+            : this(settings, listMailboxes, pickFolder, PageOverview, null) {
+        }
+
+        internal SettingsHubForm(
+            WorkflowSettings settings,
+            Func<IList<OutlookMailboxInfo>> listMailboxes,
+            Func<FolderPickResult> pickFolder,
+            int initialPage,
+            Func<MailActionResult> createSampleMails) {
             Settings = settings != null ? settings.Clone() : new WorkflowSettings();
             Settings.EnsureDefaults();
             _listMailboxes = listMailboxes;
             _pickFolder = pickFolder;
+            _createSampleMails = createSampleMails;
+            _currentPage = (initialPage >= 0 && initialPage < PageCount) ? initialPage : PageOverview;
 
             _navButtons = new Button[PageCount];
             _pages = new Panel[PageCount];
@@ -272,7 +286,7 @@ namespace EInvoiceViewer.OutlookClassic {
             PopulateGeneralControls();
             RefreshMailboxGrid();
             RefreshOverviewCards();
-            ShowPage(PageOverview);
+            ShowPage(_currentPage);
 
             ResumeLayout(false);
             PerformLayout();
@@ -283,7 +297,17 @@ namespace EInvoiceViewer.OutlookClassic {
             WorkflowSettings settings,
             Func<IList<OutlookMailboxInfo>> listMailboxes,
             Func<FolderPickResult> pickFolder) {
-            using (var form = new SettingsHubForm(settings, listMailboxes, pickFolder)) {
+            return ShowHub(owner, settings, listMailboxes, pickFolder, PageOverview, null);
+        }
+
+        internal static bool ShowHub(
+            IWin32Window owner,
+            WorkflowSettings settings,
+            Func<IList<OutlookMailboxInfo>> listMailboxes,
+            Func<FolderPickResult> pickFolder,
+            int initialPage,
+            Func<MailActionResult> createSampleMails) {
+            using (var form = new SettingsHubForm(settings, listMailboxes, pickFolder, initialPage, createSampleMails)) {
                 form.ShowDialog(owner);
                 return form.Changed;
             }
@@ -480,9 +504,68 @@ namespace EInvoiceViewer.OutlookClassic {
             safetyText.ForeColor = SystemInformation.HighContrast ? SystemColors.ControlText : WindowBranding.Ink;
             safetyBanner.Controls.Add(safetyText);
 
-            stack.Controls.Add(cards, 0, 0);
-            stack.Controls.Add(actionsBox, 0, 1);
-            stack.Controls.Add(safetyBanner, 0, 2);
+            // First-run welcome card (#77)
+            _welcomeBanner = new Panel();
+            _welcomeBanner.Dock = DockStyle.Top;
+            _welcomeBanner.AutoSize = true;
+            _welcomeBanner.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            _welcomeBanner.Padding = new Padding(16, 12, 16, 12);
+            _welcomeBanner.Margin = new Padding(0, 4, 0, 14);
+            _welcomeBanner.BorderStyle = BorderStyle.FixedSingle;
+            _welcomeBanner.BackColor = SystemInformation.HighContrast ? SystemColors.Window : WindowBranding.AccentSoft;
+
+            var welcomeLayout = new TableLayoutPanel();
+            welcomeLayout.ColumnCount = 1;
+            welcomeLayout.RowCount = 3;
+            welcomeLayout.Dock = DockStyle.Fill;
+            welcomeLayout.AutoSize = true;
+
+            var welcomeTitle = new Label();
+            welcomeTitle.Text = "Willkommen bei " + ProductInfo.Title + " – in wenigen Schritten startklar";
+            welcomeTitle.Font = _sectionFont;
+            welcomeTitle.AutoSize = true;
+            welcomeTitle.Margin = new Padding(0, 0, 0, 4);
+            welcomeTitle.ForeColor = SystemInformation.HighContrast ? SystemColors.WindowText : WindowBranding.Ink;
+
+            var welcomeText = new Label();
+            welcomeText.Text = "Es ist noch kein Postfach-Profil eingerichtet. Starten Sie den geführten 5-Schritt-Assistenten oder testen Sie Belegvisier sofort mit synthetischen Beispielrechnungen.";
+            welcomeText.AutoSize = true;
+            welcomeText.MaximumSize = new Size(730, 0);
+            welcomeText.Margin = new Padding(0, 0, 0, 10);
+            welcomeText.ForeColor = SystemInformation.HighContrast ? SystemColors.WindowText : WindowBranding.Ink;
+
+            var welcomeButtons = new FlowLayoutPanel();
+            welcomeButtons.AutoSize = true;
+            welcomeButtons.WrapContents = true;
+            welcomeButtons.Margin = new Padding(0);
+
+            var welcomeWizardBtn = new Button();
+            welcomeWizardBtn.Text = "5-Schritt-Einrichtungsassistent starten";
+            welcomeWizardBtn.AutoSize = true;
+            welcomeWizardBtn.MinimumSize = new Size(230, 32);
+            welcomeWizardBtn.Margin = new Padding(0, 0, 10, 4);
+            welcomeWizardBtn.Click += OnLaunchWizardClick;
+            WindowBranding.StyleButton(welcomeWizardBtn, true);
+
+            var welcomeSampleBtn = new Button();
+            welcomeSampleBtn.Text = "Beispielrechnungen ausprobieren";
+            welcomeSampleBtn.AutoSize = true;
+            welcomeSampleBtn.MinimumSize = new Size(210, 32);
+            welcomeSampleBtn.Margin = new Padding(0, 0, 0, 4);
+            welcomeSampleBtn.Click += OnTrySampleInvoicesClick;
+            WindowBranding.StyleButton(welcomeSampleBtn, false);
+
+            welcomeButtons.Controls.Add(welcomeWizardBtn);
+            welcomeButtons.Controls.Add(welcomeSampleBtn);
+            welcomeLayout.Controls.Add(welcomeTitle, 0, 0);
+            welcomeLayout.Controls.Add(welcomeText, 0, 1);
+            welcomeLayout.Controls.Add(welcomeButtons, 0, 2);
+            _welcomeBanner.Controls.Add(welcomeLayout);
+
+            stack.Controls.Add(_welcomeBanner, 0, 0);
+            stack.Controls.Add(cards, 0, 1);
+            stack.Controls.Add(actionsBox, 0, 2);
+            stack.Controls.Add(safetyBanner, 0, 3);
             page.Controls.Add(stack);
             return page;
         }
@@ -646,6 +729,25 @@ namespace EInvoiceViewer.OutlookClassic {
 
             basicGrid.Controls.Add(datevLabel, 0, bRow);
             basicGrid.Controls.Add(_datevAddressText, 1, bRow++);
+
+            var outgoingLabel = new Label();
+            outgoingLabel.Text = "Ausgangsprüfung vor dem Senden:";
+            outgoingLabel.AutoSize = true;
+            outgoingLabel.Anchor = AnchorStyles.Left;
+            outgoingLabel.Margin = new Padding(0, 6, 10, 6);
+
+            _outgoingCheckModeCombo = new ComboBox();
+            _outgoingCheckModeCombo.DropDownStyle = ComboBoxStyle.DropDownList;
+            _outgoingCheckModeCombo.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            _outgoingCheckModeCombo.Margin = new Padding(0, 3, 0, 6);
+            _outgoingCheckModeCombo.AccessibleName = "Ausgangsprüfung vor dem Senden";
+            _outgoingCheckModeCombo.Items.Add("Aus (keine automatische Prüfung beim Senden)");
+            _outgoingCheckModeCombo.Items.Add("Nur bei Fehlern warnen");
+            _outgoingCheckModeCombo.Items.Add("Bei Fehlern und Warnungen warnen");
+            _outgoingCheckModeCombo.SelectedIndexChanged += OnGeneralFieldChanged;
+
+            basicGrid.Controls.Add(outgoingLabel, 0, bRow);
+            basicGrid.Controls.Add(_outgoingCheckModeCombo, 1, bRow++);
 
             _expertModeCheck = new CheckBox();
             _expertModeCheck.Text = "Expertenmodus aktivieren (erweiterte Einstellungen anzeigen)";
@@ -963,16 +1065,33 @@ namespace EInvoiceViewer.OutlookClassic {
             samplesHint.Margin = new Padding(0, 0, 0, 10);
             samplesHint.ForeColor = WindowBranding.Ink;
 
+            var sampleBtnRow = new FlowLayoutPanel();
+            sampleBtnRow.AutoSize = true;
+            sampleBtnRow.WrapContents = true;
+            sampleBtnRow.Margin = new Padding(0);
+
             var saveSamplesBtn = new Button();
             saveSamplesBtn.Text = "Beispielrechnungen speichern …";
             saveSamplesBtn.AutoSize = true;
             saveSamplesBtn.MinimumSize = new Size(210, 31);
-            saveSamplesBtn.Margin = new Padding(0);
+            saveSamplesBtn.Margin = new Padding(0, 0, 10, 4);
             saveSamplesBtn.Click += OnSaveSampleInvoicesClick;
             WindowBranding.StyleButton(saveSamplesBtn, false);
+            sampleBtnRow.Controls.Add(saveSamplesBtn);
+
+            if (_createSampleMails != null) {
+                var createMailsBtn = new Button();
+                createMailsBtn.Text = "Beispiel-Testmails in Outlook anlegen …";
+                createMailsBtn.AutoSize = true;
+                createMailsBtn.MinimumSize = new Size(250, 31);
+                createMailsBtn.Margin = new Padding(0, 0, 0, 4);
+                createMailsBtn.Click += OnCreateSampleMailsClick;
+                WindowBranding.StyleButton(createMailsBtn, true);
+                sampleBtnRow.Controls.Add(createMailsBtn);
+            }
 
             samplesLayout.Controls.Add(samplesHint, 0, 0);
-            samplesLayout.Controls.Add(saveSamplesBtn, 0, 1);
+            samplesLayout.Controls.Add(sampleBtnRow, 0, 1);
             samplesBox.Controls.Add(samplesLayout);
             samplesBox.Controls.SetChildIndex(samplesLayout, 0);
             stack.Controls.Add(samplesBox, 0, 4);
@@ -1076,6 +1195,9 @@ namespace EInvoiceViewer.OutlookClassic {
             try {
                 Settings.EnsureDefaults();
                 _datevAddressText.Text = Settings.DatevAddress;
+                int modeIndex = Settings.OutgoingCheckMode;
+                if (modeIndex < 0 || modeIndex > 2) modeIndex = 0;
+                _outgoingCheckModeCombo.SelectedIndex = modeIndex;
                 _expertModeCheck.Checked = Settings.ExpertMode;
                 _warningsAsErrorsCheck.Checked = Settings.Criteria.TreatWarningsAsErrors;
                 _basicAsErrorsCheck.Checked = Settings.Criteria.TreatBasicProfilesAsErrors;
@@ -1096,6 +1218,9 @@ namespace EInvoiceViewer.OutlookClassic {
 
         private void PullGeneralControlsIntoSettings() {
             Settings.DatevAddress = _datevAddressText.Text.Trim();
+            Settings.OutgoingCheckMode = (_outgoingCheckModeCombo.SelectedIndex >= 0 && _outgoingCheckModeCombo.SelectedIndex <= 2)
+                ? _outgoingCheckModeCombo.SelectedIndex
+                : WorkflowSettings.OutgoingCheckOff;
             Settings.ExpertMode = _expertModeCheck.Checked;
             Settings.Criteria.TreatWarningsAsErrors = _warningsAsErrorsCheck.Checked;
             Settings.Criteria.TreatBasicProfilesAsErrors = _basicAsErrorsCheck.Checked;
@@ -1126,6 +1251,9 @@ namespace EInvoiceViewer.OutlookClassic {
 
         private void RefreshOverviewCards() {
             int total = Settings.Mailboxes.Count;
+            if (_welcomeBanner != null) {
+                _welcomeBanner.Visible = (total == 0);
+            }
             int active = 0;
             for (int i = 0; i < total; i++) {
                 if (Settings.Mailboxes[i].AutomaticMonitoring) active++;
@@ -1545,6 +1673,41 @@ namespace EInvoiceViewer.OutlookClassic {
                 SetStatus("Verarbeitungsprotokoll geleert.");
             } catch (Exception ex) {
                 MessageBox.Show(this, "Das Protokoll konnte nicht geleert werden:\r\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void OnTrySampleInvoicesClick(object sender, EventArgs e) {
+            try {
+                string folder = Path.GetDirectoryName(typeof(SettingsHubForm).Assembly.Location);
+                string exe = folder != null ? Path.Combine(folder, "OutlookPreview.exe") : null;
+                if (!String.IsNullOrEmpty(exe) && File.Exists(exe)) {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "--samples") { UseShellExecute = false });
+                    SetStatus("Beispielrechnungen im Viewer geöffnet.");
+                    return;
+                }
+            } catch (Exception ex) {
+                Diagnostics.Write("Launch sample viewer failed", ex);
+            }
+            OnSaveSampleInvoicesClick(sender, e);
+        }
+
+        private void OnCreateSampleMailsClick(object sender, EventArgs e) {
+            if (_createSampleMails == null) return;
+            try {
+                MailActionResult res = _createSampleMails();
+                if (res == null) return;
+                if (!res.Succeeded) {
+                    string err = res.Errors.Count > 0 ? String.Join("\r\n", res.Errors.ToArray()) : "Beispiel-Testmails konnten nicht angelegt werden.";
+                    MessageBox.Show(this, err, "Beispiel-Testmails", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                if (res.ExecutedActions.Count > 0) {
+                    string msg = String.Join("\r\n", res.ExecutedActions.ToArray());
+                    SetStatus(msg);
+                    MessageBox.Show(this, msg, "Beispiel-Testmails", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            } catch (Exception ex) {
+                MessageBox.Show(this, "Die Beispiel-Testmails konnten nicht angelegt werden:\r\n" + ex.Message, "Beispiel-Testmails", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 

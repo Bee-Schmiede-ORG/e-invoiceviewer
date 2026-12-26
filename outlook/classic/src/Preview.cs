@@ -54,6 +54,24 @@ namespace EInvoiceViewer.OutlookClassic {
                     SettingsHubForm.ShowHub(null,settings,null,null);
                     return 0;
                 }
+                if(args.Length==1 && args[0]=="--samples") {
+                    string sampleXsl=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"shared","assets","assofattura.xsl");
+                    var sampleList=new List<Invoice>();
+                    sampleList.Add(InvoiceEngine.ReadInvoice(Encoding.UTF8.GetBytes(SampleInvoices.SampleUblXml),SampleInvoices.UblFileName,false));
+                    sampleList.Add(InvoiceEngine.ReadInvoice(Encoding.UTF8.GetBytes(SampleInvoices.SampleCiiXml),SampleInvoices.CiiFileName,false));
+                    sampleList[0].AttachmentKind="XRechnung UBL 3.0 (Beispiel)";
+                    sampleList[1].AttachmentKind="ZUGFeRD / CII EN 16931 (Beispiel)";
+                    for(int i=0;i<sampleList.Count;i++)
+                        sampleList[i].AttachmentNotice="Synthetische Beispielrechnung (keine echten Daten).";
+                    var sampleViewer=new ViewerForm(sampleList,sampleXsl) {
+                        OpenSettingsHubCallback=owner=>{
+                            WorkflowSettings settings=WorkflowConfigStore.Load();
+                            SettingsHubForm.ShowHub(owner,settings,null,null);
+                        }
+                    };
+                    Application.Run(sampleViewer);
+                    return 0;
+                }
                 Guid value;
                 Guid? statusToken=jobMode && args.Length==4 && args[2]=="--status-token" &&
                     Guid.TryParseExact(args[3],"N",out value) ? (Guid?)value : null;
@@ -232,7 +250,15 @@ namespace EInvoiceViewer.OutlookClassic {
                 }
             } finally {JobProtocol.Clean(folder);}
             MarkDuplicates(invoices);
-            checkOnOpen=job.CanCheckImmediately(invoices.Count) && invoices[0].Document!=null;
+            int realCount=0;
+            Invoice firstReal=null;
+            for(int i=0;i<invoices.Count;i++) {
+                if(invoices[i]!=null && invoices[i].AttachmentKind!="Sonstiger Anhang") {
+                    realCount++;
+                    if(firstReal==null) firstReal=invoices[i];
+                }
+            }
+            checkOnOpen=job.CanCheckImmediately(realCount) && firstReal!=null && firstReal.Document!=null;
             promptForCheckSelection=job.CheckOnOpen && !checkOnOpen;
             return invoices;
         }
@@ -570,7 +596,28 @@ namespace EInvoiceViewer.OutlookClassic {
                 string mailHtml=HtmlPdfExporter.BuildMailHtml(
                     request.MailSubject,request.MailSender,request.MailRecipients,request.MailReceivedIso,request.MailBody,request.MailIsHtml);
                 string err;
-                if(HtmlPdfExporter.TryRenderHtmlToPdf(mailHtml,targetPath,out err)) {
+                bool embed=mailOpts.EmbedAttachmentsInPdf && request.MailPdfAttachmentPaths!=null && request.MailPdfAttachmentPaths.Count>0;
+                if(embed) {
+                    string stagedMailPdf=Path.Combine(targetDir,".bs-mail-"+Guid.NewGuid().ToString("N").Substring(0,12)+".pdf");
+                    try {
+                        if(HtmlPdfExporter.TryRenderHtmlToPdf(mailHtml,stagedMailPdf,out err)) {
+                            var attachInputs=new List<PdfAttachmentInput>();
+                            for(int i=0;i<request.MailPdfAttachmentPaths.Count && attachInputs.Count<PdfPostProcessor.MaxEmbeddedFiles;i++) {
+                                string p=request.MailPdfAttachmentPaths[i];
+                                if(String.IsNullOrWhiteSpace(p) || !File.Exists(p)) continue;
+                                string n=request.MailPdfAttachmentNames!=null && i<request.MailPdfAttachmentNames.Count && !String.IsNullOrWhiteSpace(request.MailPdfAttachmentNames[i])
+                                    ? request.MailPdfAttachmentNames[i] : Path.GetFileName(p);
+                                attachInputs.Add(new PdfAttachmentInput {SourcePath=p,FileName=n});
+                            }
+                            PdfPostProcessor.EmbedAttachmentsToFile(stagedMailPdf,targetPath,attachInputs);
+                            AddSavedFile(result,null,targetPath,false);
+                        } else if(!String.IsNullOrEmpty(err)) {
+                            Diagnostics.Write("workflow-check mail PDF with attachments unavailable: "+err);
+                        }
+                    } finally {
+                        try { if(File.Exists(stagedMailPdf)) File.Delete(stagedMailPdf); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+                    }
+                } else if(HtmlPdfExporter.TryRenderHtmlToPdf(mailHtml,targetPath,out err)) {
                     AddSavedFile(result,null,targetPath,false);
                 } else if(ValidationReportPrint.IsPdfPrinterAvailable()) {
                     string plainMail="Betreff: "+request.MailSubject+"\r\nVon: "+request.MailSender+"\r\nAn: "+request.MailRecipients+

@@ -7,7 +7,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="PortableTests.cs;UpdateTempTests.cs;GermanInvoiceSmoke.cs;HybridSmoke.cs;ValidationReportTests.cs;HybridResultTests.cs;WorkflowCoreTests.cs" />
-    <Compile Include="../src/InvoiceCodeLists.cs;../src/GermanInvoice.cs;../src/HybridInvoice.cs;../src/ProductInfo.cs;../src/ReleaseUpdates.cs;../src/InvoiceValidation.cs;../src/HybridXmlResult.cs;../src/ValidationFinding.cs;../src/ValidationReportExport.cs;../src/KositRuleFiles.cs;../src/WorkflowConfig.cs;../src/InvoicePlaceholders.cs;../src/ProcessingLog.cs" />
+    <Compile Include="../src/InvoiceCodeLists.cs;../src/GermanInvoice.cs;../src/HybridInvoice.cs;../src/ProductInfo.cs;../src/ReleaseUpdates.cs;../src/InvoiceValidation.cs;../src/HybridXmlResult.cs;../src/ValidationFinding.cs;../src/ValidationReportExport.cs;../src/KositRuleFiles.cs;../src/WorkflowConfig.cs;../src/InvoicePlaceholders.cs;../src/ProcessingLog.cs;../src/PdfPostProcessor.cs" />
     <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
   </ItemGroup>
 </Project>

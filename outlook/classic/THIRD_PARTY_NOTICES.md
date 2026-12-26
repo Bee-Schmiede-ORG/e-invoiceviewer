@@ -67,3 +67,15 @@ Quellcode: https://github.com/adoptium/jdk21u
   https://github.com/veraPDF/veraPDF-apps/releases/tag/v1.30.4
 - **FeRD ZUGFeRD 2.5.2 / Factur-X 1.09.2** (`ZUGFeRD-2.5.2-rules.zip`):
   Technischer Auszug: 20 XSDs, 5 Schematron-XSLTs und 5 CodeDBs, jeweils bytegleich zur Quelle (https://www.ferd-net.de). Apache-2.0-Lizenztext und Herkunftshinweis liegen im ZIP; keine Spezifikationen, Muster oder Logos. Die CodeDBs sind technische Bestandteile des Schematron-Prüflaufs. Belegvisier ist eine Anwendung der EN-16931-Veröffentlichung; die Wiedergabe der technischen Inhalte erfolgt gemäß den veröffentlichten FeRD-Bedingungen mit Erlaubnis von CEN und DIN als Inhabern der Urheberrechte an der Norm. Keine Produktbilligung durch CEN, DIN, FeRD oder FNFE-MPE.
+
+## PDF-Nachbearbeitung & PDF/A-2b (PDFsharp 6.2.4, MIT)
+
+[PDFsharp 6.2.4](https://www.nuget.org/packages/PDFsharp/6.2.4) (MIT-Lizenz,
+`licenses/PdfSharp-MIT.txt`; bewusst auf dem letzten MIT-lizenzierten 6.2.x-Stand
+festgeschrieben, nicht 6.5+/AGPL) bettet Original-Mailanhänge als `/EmbeddedFiles`
+in lokal erzeugte E-Mail-PDFs ein und erzeugt PDF/A-2b-Prüfberichte. Transitive
+Abhängigkeiten (`Microsoft.Extensions.Logging.Abstractions`,
+`System.Security.Cryptography.Pkcs`, MIT-Lizenz, `licenses/Dotnet-MIT.txt`) sind
+in `packages.lock.json` festgeschrieben. Quellcode:
+https://github.com/empira/PDFsharp
+

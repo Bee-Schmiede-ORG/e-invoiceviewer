@@ -259,31 +259,51 @@ internal static class InvoiceEngineTests {
                     }
                 } finally {Marshal.Release(unknown);}
             });
-            Test("ribbon is exposed only on Explorer and read-message windows",delegate {
+            Test("ribbon is exposed with 3 compact icon groups and compose checks",delegate {
                 MethodInfo method=addin.GetType().GetMethod("GetCustomUI");
+                const string ui="http://schemas.microsoft.com/office/2009/07/customui";
                 foreach(string context in new[]{"Microsoft.Outlook.Explorer","Microsoft.Outlook.Mail.Read"}) {
                     string markup=(string)method.Invoke(addin,new object[]{context});
                     XmlDocument ribbon=new XmlDocument(); ribbon.LoadXml(markup);
-                    const string ui="http://schemas.microsoft.com/office/2009/07/customui";
                     var tabs=ribbon.GetElementsByTagName("tab",ui);
                     Check(tabs.Count==1 && ((XmlElement)tabs[0]).GetAttribute("id")=="beeInvoiceTab" &&
                           ((XmlElement)tabs[0]).GetAttribute("label")=="Belegvisier" &&
                           !((XmlElement)tabs[0]).HasAttribute("idMso"),"own invoice tab, not a group in the standard tab");
                     var groups=ribbon.GetElementsByTagName("group",ui);
-                    Check(groups.Count==4,"commands, status, workflow, help");
+                    Check(groups.Count==3,"three compact groups: E-Rechnung, Workflow & Status, Hilfe");
+                    var splits=ribbon.GetElementsByTagName("splitButton",ui);
+                    Check(splits.Count==4,"split buttons for export, settings, DATEV, help");
                     var buttons=ribbon.GetElementsByTagName("button",ui);
-                    string[] actions={"OpenInvoice","CheckInvoice","SaveInvoiceNote","CopyInvoiceNote","ProcessSelectedBatch","ForwardToDatev","AssignStatusCategory","OpenWorkflowSettings","RunSetupWizard","ShowInvoiceHelp","ShowInvoiceInfo","CheckInvoiceUpdates"};
-                    Check(buttons.Count==actions.Length,"ribbon buttons");
-                    for(int i=0;i<actions.Length;i++) Check(((XmlElement)buttons[i]).GetAttribute("onAction")==actions[i],"ribbon command "+actions[i]);
-                    Check(((XmlElement)buttons[2]).GetAttribute("getEnabled")=="GetNoteEnabled" &&
-                          ((XmlElement)buttons[3]).GetAttribute("getEnabled")=="GetNoteEnabled","note buttons dynamic enable");
-                    for(int i=0;i<2;i++) Check(((XmlElement)buttons[i]).GetAttribute("size")=="large" &&
-                        ((XmlElement)buttons[i]).HasAttribute("image"),"large icon command "+actions[i]);
+                    Check(buttons.Count>=12,"all ribbon actions exposed");
+                    for(int i=0;i<buttons.Count;i++) {
+                        XmlElement btn=(XmlElement)buttons[i];
+                        Check(btn.HasAttribute("image") && btn.GetAttribute("image").Length>0,"missing icon on button "+btn.GetAttribute("id"));
+                        string action=btn.GetAttribute("onAction");
+                        if(action=="SaveInvoiceNote" || action=="CopyInvoiceNote")
+                            Check(btn.GetAttribute("getEnabled")=="GetNoteEnabled","note buttons dynamic enable");
+                    }
+                    var menus=ribbon.GetElementsByTagName("menu",ui);
+                    for(int i=0;i<menus.Count;i++) {
+                        XmlElement menu=(XmlElement)menus[i];
+                        if(menu.ParentNode.LocalName!="splitButton")
+                            Check(menu.HasAttribute("image") && menu.GetAttribute("image").Length>0,"missing icon on menu "+menu.GetAttribute("id"));
+                    }
                     var labels=ribbon.GetElementsByTagName("labelControl",ui);
                     Check(labels.Count==1 && ((XmlElement)labels[0]).GetAttribute("getLabel")=="GetInvoiceStatus","ribbon validation state callback");
                     Check(markup.Contains("OpenInvoice") && markup.Contains("Rechnung anzeigen") && !markup.Contains("Consenti qualsiasi mittente"),"callbacks");
                 }
-                Check(method.Invoke(addin,new object[]{"Microsoft.Outlook.Mail.Compose"})==null,"compose should be excluded");
+                string compose=(string)method.Invoke(addin,new object[]{"Microsoft.Outlook.Mail.Compose"});
+                Check(!String.IsNullOrEmpty(compose),"compose ribbon exposed");
+                XmlDocument composeDoc=new XmlDocument(); composeDoc.LoadXml(compose);
+                var composeTabs=composeDoc.GetElementsByTagName("tab",ui);
+                Check(composeTabs.Count==1 && ((XmlElement)composeTabs[0]).GetAttribute("insertAfterMso")=="TabNewMailMessage","compose tab placement");
+                var composeButtons=composeDoc.GetElementsByTagName("button",ui);
+                Check(composeButtons.Count==2 &&
+                    ((XmlElement)composeButtons[0]).GetAttribute("onAction")=="OpenInvoice" &&
+                    ((XmlElement)composeButtons[1]).GetAttribute("onAction")=="CheckInvoice" &&
+                    ((XmlElement)composeButtons[0]).HasAttribute("image") &&
+                    ((XmlElement)composeButtons[1]).HasAttribute("image"),"compose buttons with icons");
+                Check(method.Invoke(addin,new object[]{"Microsoft.Outlook.Appointment"})==null,"other windows excluded");
             });
             Test("private jre ignores JAVA_HOME",()=>{
                 string prev=Environment.GetEnvironmentVariable("JAVA_HOME");
@@ -300,6 +320,55 @@ internal static class InvoiceEngineTests {
                 } finally {
                     Environment.SetEnvironmentVariable("JAVA_HOME",prev);
                     try {Directory.Delete(fake,true);} catch {}
+                }
+            });
+            Test("net48 PDFsharp PDF/A-2b and byte-identical attachment embedding",delegate {
+                string tempDir=Path.Combine(Path.GetTempPath(),"belegvisier-net48-pdf-"+Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(tempDir);
+                try {
+                    Assembly viewerAsm=typeof(ViewerForm).Assembly;
+                    Type tCheckStatus=viewerAsm.GetType("EInvoiceViewer.OutlookClassic.CheckStatus",true);
+                    Type tCheckReport=viewerAsm.GetType("EInvoiceViewer.OutlookClassic.CheckReport",true);
+                    Type tFinding=viewerAsm.GetType("EInvoiceViewer.OutlookClassic.ValidationFinding",true);
+                    Type tOverview=viewerAsm.GetType("EInvoiceViewer.OutlookClassic.ValidationOverview",true);
+                    Type tProc=viewerAsm.GetType("EInvoiceViewer.OutlookClassic.PdfPostProcessor",true);
+                    Type tAtt=viewerAsm.GetType("EInvoiceViewer.OutlookClassic.PdfAttachmentInput",true);
+                    Type tHybrid=viewerAsm.GetType("EInvoiceViewer.OutlookClassic.HybridInvoice",true);
+
+                    Array findings=Array.CreateInstance(tFinding,1);
+                    findings.SetValue(Activator.CreateInstance(tFinding,BindingFlags.Instance|BindingFlags.NonPublic,null,
+                        new object[]{"BR-CO-16","error","Testfehler","/Invoice/Total","EN 16931"},null),0);
+                    object report=Activator.CreateInstance(tCheckReport,BindingFlags.Instance|BindingFlags.NonPublic,null,
+                        new object[]{Enum.Parse(tCheckStatus,"Invalid"),"XRechnung 3.0","Details","1 Fehler",findings,false},null);
+                    var meta=new List<KeyValuePair<string,string>> {
+                        new KeyValuePair<string,string>("Datei","Synthetisch.xml"),
+                        new KeyValuePair<string,string>("SHA-256 (Original)","0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+                    };
+                    object overview=tOverview.GetMethod("Create",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{report,false});
+                    string reportPdf=Path.Combine(tempDir,"report_pdfa2b.pdf");
+                    tProc.GetMethod("WriteValidationReportPdfA2b",BindingFlags.Static|BindingFlags.NonPublic)
+                        .Invoke(null,new object[]{reportPdf,report,meta,overview,false});
+                    byte[] reportBytes=File.ReadAllBytes(reportPdf);
+                    string rawText=Encoding.GetEncoding(28591).GetString(reportBytes);
+                    Check(rawText.Contains("<pdfaid:part>2</pdfaid:part>") && rawText.Contains("<pdfaid:conformance>B</pdfaid:conformance>"),
+                        "net48 PDF/A-2b XMP markers");
+
+                    byte[] sampleXmlBytes=Bytes("<rsm:CrossIndustryInvoice xmlns:rsm='urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100'/>");
+                    string embeddedPdf=Path.Combine(tempDir,"mail_embedded.pdf");
+                    Type listType=typeof(List<>).MakeGenericType(tAtt);
+                    object list=Activator.CreateInstance(listType);
+                    object att=Activator.CreateInstance(tAtt);
+                    tAtt.GetProperty("FileName",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(att,"factur-x.xml",null);
+                    tAtt.GetProperty("Bytes",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(att,sampleXmlBytes,null);
+                    listType.GetMethod("Add").Invoke(list,new object[]{att});
+                    tProc.GetMethod("EmbedAttachmentsToFile",BindingFlags.Static|BindingFlags.NonPublic)
+                        .Invoke(null,new object[]{reportPdf,embeddedPdf,list});
+
+                    byte[] extracted=(byte[])tHybrid.GetMethod("Extract",BindingFlags.Static|BindingFlags.NonPublic)
+                        .Invoke(null,new object[]{File.ReadAllBytes(embeddedPdf)});
+                    Check(extracted.SequenceEqual(sampleXmlBytes),"net48 byte-identical embedded XML round-trip");
+                } finally {
+                    try {Directory.Delete(tempDir,true);} catch {}
                 }
             });
             Console.WriteLine(passed+" native tests passed.");

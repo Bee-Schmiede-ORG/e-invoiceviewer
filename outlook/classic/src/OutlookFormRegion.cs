@@ -351,6 +351,8 @@ namespace EInvoiceViewer.OutlookClassic {
             brandFont = new Font(baseFont, FontStyle.Bold);
             statusFont = new Font(baseFont, FontStyle.Bold);
             detailFont = new Font(baseFont.FontFamily, Math.Max(7.5F, baseFont.Size - 0.5F), FontStyle.Regular);
+            Height = Math.Max(46, baseFont.Height + 28);
+            MinimumSize = new Size(320, Math.Max(44, baseFont.Height + 26));
 
             accentStrip = new Panel {
                 Dock = DockStyle.Left,
@@ -374,11 +376,13 @@ namespace EInvoiceViewer.OutlookClassic {
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             statusDot = new Panel {
-                Width = 10,
-                Height = 10,
-                Margin = new Padding(0, 10, 6, 0),
-                TabStop = false
+                Width = 18,
+                Height = 18,
+                Margin = new Padding(0, 6, 6, 0),
+                TabStop = false,
+                BackColor = Color.Transparent
             };
+            statusDot.Paint += OnStatusBadgePaint;
 
             brandLabel = new Label {
                 Text = ProductInfo.Title,
@@ -506,22 +510,24 @@ namespace EInvoiceViewer.OutlookClassic {
                 detailLabel.Visible = true;
             }
 
-            bool hasInvoice = status == ReadingPaneStatus.Valid ||
-                status == ReadingPaneStatus.Invalid ||
-                status == ReadingPaneStatus.Restricted ||
-                status == ReadingPaneStatus.TechnicalError;
             bool hasReport = status == ReadingPaneStatus.Valid ||
                 status == ReadingPaneStatus.Invalid ||
                 status == ReadingPaneStatus.Restricted ||
                 status == ReadingPaneStatus.TechnicalError;
+            bool isNoInvoice = status == ReadingPaneStatus.NoInvoice;
+
+            showInvoiceButton.Visible = !isNoInvoice;
+            showReportButton.Visible = hasReport;
+            archiveButton.Visible = !isNoInvoice;
 
             SetButtonEnabled(
                 true,
-                status != ReadingPaneStatus.NoInvoice,
+                !isNoInvoice,
                 hasReport,
-                hasInvoice);
+                !isNoInvoice);
 
             ApplyTheme();
+            statusDot.Invalidate();
             Invalidate();
         }
 
@@ -634,10 +640,11 @@ namespace EInvoiceViewer.OutlookClassic {
 
         private void ApplyTheme() {
             bool highContrast = SystemInformation.HighContrast;
+            Color sysWin = SystemColors.Window;
+            bool isDark = !highContrast && ((sysWin.R * 299 + sysWin.G * 587 + sysWin.B * 114) / 1000 < 128);
             Color surface;
             Color ink;
             Color accent;
-            Color dotColor;
             Color statusInk;
             Color muted;
 
@@ -645,9 +652,34 @@ namespace EInvoiceViewer.OutlookClassic {
                 surface = SystemColors.Window;
                 ink = SystemColors.WindowText;
                 accent = SystemColors.Highlight;
-                dotColor = SystemColors.Highlight;
                 statusInk = SystemColors.WindowText;
                 muted = SystemColors.GrayText;
+            } else if (isDark) {
+                ink = Color.FromArgb(240, 236, 226);
+                muted = Color.FromArgb(182, 178, 168);
+                switch (currentStatus) {
+                    case ReadingPaneStatus.Valid:
+                        surface = Color.FromArgb(22, 48, 36);
+                        accent = Color.FromArgb(72, 180, 120);
+                        statusInk = Color.FromArgb(148, 224, 178);
+                        break;
+                    case ReadingPaneStatus.Invalid:
+                    case ReadingPaneStatus.TechnicalError:
+                        surface = Color.FromArgb(58, 24, 24);
+                        accent = Color.FromArgb(226, 98, 98);
+                        statusInk = Color.FromArgb(250, 165, 165);
+                        break;
+                    case ReadingPaneStatus.NoInvoice:
+                        surface = Color.FromArgb(38, 40, 44);
+                        accent = Color.FromArgb(115, 118, 125);
+                        statusInk = muted;
+                        break;
+                    default:
+                        surface = Color.FromArgb(34, 36, 40);
+                        accent = BrassColor;
+                        statusInk = ink;
+                        break;
+                }
             } else {
                 ink = InkColor;
                 muted = MutedInkColor;
@@ -655,26 +687,22 @@ namespace EInvoiceViewer.OutlookClassic {
                     case ReadingPaneStatus.Valid:
                         surface = ValidTintColor;
                         accent = ValidBadgeColor;
-                        dotColor = ValidBadgeColor;
                         statusInk = ValidBadgeColor;
                         break;
                     case ReadingPaneStatus.Invalid:
                     case ReadingPaneStatus.TechnicalError:
                         surface = InvalidTintColor;
                         accent = InvalidBadgeColor;
-                        dotColor = InvalidBadgeColor;
                         statusInk = InvalidBadgeColor;
                         break;
                     case ReadingPaneStatus.NoInvoice:
                         surface = PaperColor;
                         accent = BorderLineColor;
-                        dotColor = MutedInkColor;
                         statusInk = MutedInkColor;
                         break;
                     default:
                         surface = PaperColor;
                         accent = BrassColor;
-                        dotColor = BrassColor;
                         statusInk = InkColor;
                         break;
                 }
@@ -683,18 +711,33 @@ namespace EInvoiceViewer.OutlookClassic {
             BackColor = surface;
             ForeColor = ink;
             accentStrip.BackColor = accent;
-            statusDot.BackColor = dotColor;
+            statusDot.BackColor = Color.Transparent;
             brandLabel.ForeColor = ink;
             statusLabel.ForeColor = statusInk;
             detailLabel.ForeColor = muted;
 
-            StyleButton(checkAttachmentsButton, highContrast, true);
-            StyleButton(showInvoiceButton, highContrast, false);
-            StyleButton(showReportButton, highContrast, false);
-            StyleButton(archiveButton, highContrast, false);
+            StyleButton(checkAttachmentsButton, highContrast, isDark, true);
+            StyleButton(showInvoiceButton, highContrast, isDark, false);
+            StyleButton(showReportButton, highContrast, isDark, false);
+            StyleButton(archiveButton, highContrast, isDark, false);
         }
 
-        private static void StyleButton(Button button, bool highContrast, bool primary) {
+        private void OnStatusBadgePaint(object sender, PaintEventArgs e) {
+            string iconId = "StatusNeutral";
+            switch (currentStatus) {
+                case ReadingPaneStatus.Valid: iconId = "StatusValid"; break;
+                case ReadingPaneStatus.Invalid:
+                case ReadingPaneStatus.TechnicalError: iconId = "StatusInvalid"; break;
+                case ReadingPaneStatus.Restricted: iconId = "StatusWarning"; break;
+            }
+            using (Bitmap badge = RibbonIcons.Render(iconId, statusDot.Width)) {
+                if (badge != null) {
+                    e.Graphics.DrawImage(badge, 0, 0, statusDot.Width, statusDot.Height);
+                }
+            }
+        }
+
+        private static void StyleButton(Button button, bool highContrast, bool isDark, bool primary) {
             if (highContrast) {
                 button.FlatStyle = FlatStyle.System;
                 button.UseVisualStyleBackColor = true;
@@ -704,11 +747,19 @@ namespace EInvoiceViewer.OutlookClassic {
             button.UseVisualStyleBackColor = false;
             button.FlatStyle = FlatStyle.Flat;
             button.FlatAppearance.BorderSize = 1;
-            button.FlatAppearance.BorderColor = BorderLineColor;
-            button.FlatAppearance.MouseOverBackColor = BrassColor;
-            button.FlatAppearance.MouseDownBackColor = BorderLineColor;
-            button.ForeColor = InkColor;
-            button.BackColor = primary ? BrassColor : Color.White;
+            if (isDark) {
+                button.FlatAppearance.BorderColor = Color.FromArgb(95, 96, 100);
+                button.FlatAppearance.MouseOverBackColor = Color.FromArgb(72, 62, 42);
+                button.FlatAppearance.MouseDownBackColor = Color.FromArgb(92, 78, 50);
+                button.ForeColor = primary ? InkColor : Color.FromArgb(240, 236, 226);
+                button.BackColor = primary ? BrassColor : Color.FromArgb(50, 52, 58);
+            } else {
+                button.FlatAppearance.BorderColor = BorderLineColor;
+                button.FlatAppearance.MouseOverBackColor = BrassColor;
+                button.FlatAppearance.MouseDownBackColor = BorderLineColor;
+                button.ForeColor = InkColor;
+                button.BackColor = primary ? BrassColor : Color.White;
+            }
         }
 
         private void OnBarPaint(object sender, PaintEventArgs e) {

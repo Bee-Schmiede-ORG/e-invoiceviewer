@@ -17,9 +17,33 @@ internal static class ValidationReportDialogTests {
             Test("Technical","Technisch nicht prüfbar");
             Test("NotChecked","Nicht geprüft");
             TestPagination();
-            Console.WriteLine("Validation dialog: four states, structured metadata, result summary, CSV action, PDF pagination, read-only details and Close passed.");
+            TestReadingPaneBar();
+            Console.WriteLine("Validation dialog: four states, structured metadata, result summary, CSV action, PDF pagination, ReadingPaneBar, read-only details and Close passed.");
             return 0;
         } catch(Exception error) {Console.Error.WriteLine(error);return 1;}
+    }
+
+    private static void TestReadingPaneBar() {
+        using(var bar=new ReadingPaneBar()) {
+            if(bar.AutoScaleMode!=AutoScaleMode.Dpi)
+                throw new InvalidOperationException("ReadingPaneBar must use AutoScaleMode.Dpi.");
+            var all=new List<Control>();
+            Collect(bar,all);
+            Button reportBtn=all.Find(c=>c is Button && c.Text=="Prüfbericht") as Button;
+            Button showBtn=all.Find(c=>c is Button && c.Text=="Rechnung anzeigen") as Button;
+            Button archiveBtn=all.Find(c=>c is Button && c.Text=="Ablegen") as Button;
+            Button checkBtn=all.Find(c=>c is Button && c.Text=="Anlagen prüfen") as Button;
+            if(reportBtn==null || showBtn==null || archiveBtn==null || checkBtn==null)
+                throw new InvalidOperationException("ReadingPaneBar buttons missing.");
+            if(bar.Status!=ReadingPaneStatus.NotChecked || reportBtn.Visible)
+                throw new InvalidOperationException("Initial state must be NotChecked with hidden report button.");
+            bar.SetStatus(ReadingPaneStatus.Valid,"1 gültige Rechnung");
+            if(!reportBtn.Visible || !reportBtn.Enabled || !showBtn.Visible || !archiveBtn.Visible)
+                throw new InvalidOperationException("Valid status must show report, invoice, and archive actions.");
+            bar.SetStatus(ReadingPaneStatus.NoInvoice,"Keine E-Rechnung erkannt");
+            if(reportBtn.Visible || showBtn.Visible || archiveBtn.Visible || !checkBtn.Enabled)
+                throw new InvalidOperationException("NoInvoice status must only keep check button.");
+        }
     }
 
     private static void Test(string state,string expectedStatus) {
